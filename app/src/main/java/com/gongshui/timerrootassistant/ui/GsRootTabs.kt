@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.systemBars
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -36,6 +37,7 @@ fun DeviceTab(
     Column(
         modifier = Modifier
             .fillMaxSize()
+            .widthIn(max = 600.dp)
             .verticalScroll(rememberScrollState())
             .windowInsetsPadding(WindowInsets.systemBars)
             .padding(horizontal = 20.dp)
@@ -81,6 +83,7 @@ fun SettingsTab(
     Column(
         modifier = Modifier
             .fillMaxSize()
+            .widthIn(max = 600.dp)
             .verticalScroll(rememberScrollState())
             .windowInsetsPadding(WindowInsets.systemBars)
             .padding(horizontal = 20.dp)

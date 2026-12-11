@@ -69,10 +69,13 @@ fun GsRootApp(
             overlayContent = {
                 CompositionLocalProvider(LocalBlurBackdrop provides LocalGlassBackdrop.current) {
                     Box(Modifier.fillMaxSize()) {
-                        when (state.tab) {
-                            GsTab.Root -> RootTab(state = state, actions = actions)
-                            GsTab.Device -> DeviceTab(state = state, actions = actions)
-                            GsTab.Settings -> SettingsTab(state = state, actions = actions)
+                        // A tablet is wide; the column keeps a readable width.
+                        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
+                            when (state.tab) {
+                                GsTab.Root -> RootTab(state = state, actions = actions)
+                                GsTab.Device -> DeviceTab(state = state, actions = actions)
+                                GsTab.Settings -> SettingsTab(state = state, actions = actions)
+                            }
                         }
                         GsTabBar(
                             state = state,
