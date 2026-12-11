@@ -10,13 +10,11 @@ import androidx.compose.ui.graphics.vector.path
 import androidx.compose.ui.unit.dp
 
 /**
- * Glyphs transcribed from the interface prototype in `design/prototype.html`.
- *
- * They are plain stroke vectors on purpose: the app ships no icon font and no
- * symbol catalog, every glyph is a handful of strokes drawn at the exact
- * geometry the prototype uses.
+ * Stroke glyphs on a 24 point grid, drawn at the same weight the system uses
+ * for its own symbols. The app ships no icon font: every glyph here is a
+ * handful of strokes, which keeps the package small and the weight consistent.
  */
-private fun strokeIcon(name: String, build: PathBuilder.() -> Unit): ImageVector =
+private fun glyph(name: String, build: PathBuilder.() -> Unit): ImageVector =
     ImageVector.Builder(
         name = name,
         defaultWidth = 24.dp,
@@ -33,9 +31,16 @@ private fun strokeIcon(name: String, build: PathBuilder.() -> Unit): ImageVector
         )
     }.build()
 
+/** A full circle drawn as two half arcs. */
+private fun PathBuilder.circle(cx: Float, cy: Float, r: Float) {
+    moveTo(cx - r, cy)
+    arcTo(r, r, 0f, false, true, cx + r, cy)
+    arcTo(r, r, 0f, false, true, cx - r, cy)
+    close()
+}
+
 object GsIcons {
-    /** Wireless debugging switch. */
-    val Wifi: ImageVector = strokeIcon("Wifi") {
+    val Wifi: ImageVector = glyph("Wifi") {
         moveTo(5f, 12.5f)
         arcTo(10f, 10f, 0f, false, true, 19f, 12.5f)
         moveTo(8.5f, 16f)
@@ -44,8 +49,7 @@ object GsIcons {
         lineTo(12.01f, 19.5f)
     }
 
-    /** Wireless debugging pairing. */
-    val Link: ImageVector = strokeIcon("Link") {
+    val Link: ImageVector = glyph("Link") {
         moveTo(10f, 14f)
         arcTo(4f, 4f, 0f, false, false, 15.7f, 14f)
         lineTo(18.7f, 11f)
@@ -58,8 +62,7 @@ object GsIcons {
         lineTo(12f, 17.7f)
     }
 
-    /** Shizuku service. */
-    val Server: ImageVector = strokeIcon("Server") {
+    val Server: ImageVector = glyph("Server") {
         moveTo(4f, 5f)
         lineTo(20f, 5f)
         lineTo(20f, 11f)
@@ -76,8 +79,7 @@ object GsIcons {
         lineTo(7.51f, 16f)
     }
 
-    /** Permission grant. */
-    val Shield: ImageVector = strokeIcon("Shield") {
+    val Shield: ImageVector = glyph("Shield") {
         moveTo(12f, 3f)
         lineTo(19f, 6f)
         lineTo(19f, 11.5f)
@@ -90,8 +92,7 @@ object GsIcons {
         lineTo(15.5f, 10f)
     }
 
-    /** Start the exploit chain. */
-    val Bolt: ImageVector = strokeIcon("Bolt") {
+    val Bolt: ImageVector = glyph("Bolt") {
         moveTo(13f, 2f)
         lineTo(5f, 13.5f)
         lineTo(10.5f, 13.5f)
@@ -101,26 +102,26 @@ object GsIcons {
         close()
     }
 
-    val Check: ImageVector = strokeIcon("Check") {
+    val Check: ImageVector = glyph("Check") {
         moveTo(5f, 12.5f)
         lineTo(9.5f, 17f)
         lineTo(19f, 7.5f)
     }
 
-    val Close: ImageVector = strokeIcon("Close") {
+    val Close: ImageVector = glyph("Close") {
         moveTo(6f, 6f)
         lineTo(18f, 18f)
         moveTo(18f, 6f)
         lineTo(6f, 18f)
     }
 
-    val Chevron: ImageVector = strokeIcon("Chevron") {
+    val Chevron: ImageVector = glyph("Chevron") {
         moveTo(9f, 6f)
         lineTo(15f, 12f)
         lineTo(9f, 18f)
     }
 
-    val Terminal: ImageVector = strokeIcon("Terminal") {
+    val Terminal: ImageVector = glyph("Terminal") {
         moveTo(5f, 7f)
         lineTo(10f, 12f)
         lineTo(5f, 17f)
@@ -128,7 +129,7 @@ object GsIcons {
         lineTo(19f, 17f)
     }
 
-    val Share: ImageVector = strokeIcon("Share") {
+    val Share: ImageVector = glyph("Share") {
         moveTo(12f, 15f)
         lineTo(12f, 4f)
         moveTo(8f, 8f)
@@ -140,8 +141,7 @@ object GsIcons {
         lineTo(19f, 13f)
     }
 
-    /** Device panel. */
-    val Device: ImageVector = strokeIcon("Device") {
+    val Device: ImageVector = glyph("Device") {
         moveTo(4f, 5f)
         lineTo(20f, 5f)
         lineTo(20f, 17f)
@@ -151,8 +151,7 @@ object GsIcons {
         lineTo(15f, 20f)
     }
 
-    /** Diagnostics panel. */
-    val Document: ImageVector = strokeIcon("Document") {
+    val Document: ImageVector = glyph("Document") {
         moveTo(7f, 3f)
         lineTo(14f, 3f)
         lineTo(18f, 7f)
@@ -168,30 +167,59 @@ object GsIcons {
         lineTo(15f, 16f)
     }
 
-    /** Appearance panel. */
-    val Moon: ImageVector = strokeIcon("Moon") {
+    val Sliders: ImageVector = glyph("Sliders") {
+        moveTo(4f, 7f)
+        lineTo(10f, 7f)
+        moveTo(16f, 7f)
+        lineTo(20f, 7f)
+        circle(13f, 7f, 2f)
+        moveTo(4f, 17f)
+        lineTo(7f, 17f)
+        moveTo(13f, 17f)
+        lineTo(20f, 17f)
+        circle(10f, 17f, 2f)
+    }
+
+    val Info: ImageVector = glyph("Info") {
+        circle(12f, 12f, 8.5f)
+        moveTo(12f, 11f)
+        lineTo(12f, 16.5f)
+        moveTo(12f, 8f)
+        lineTo(12.01f, 8f)
+    }
+
+    val Restart: ImageVector = glyph("Restart") {
+        moveTo(20f, 12f)
+        arcTo(8f, 8f, 0f, true, true, 12f, 4f)
+        moveTo(12f, 4f)
+        lineTo(15f, 7f)
+        lineTo(12f, 10f)
+    }
+
+    val Moon: ImageVector = glyph("Moon") {
         moveTo(20f, 14.5f)
         arcTo(8.5f, 8.5f, 0f, true, true, 9.5f, 4f)
         arcTo(8.5f, 8.5f, 0f, false, false, 20f, 14.5f)
         close()
     }
 
-    /** More panel. */
-    val Ellipsis: ImageVector = strokeIcon("Ellipsis") {
-        moveTo(6f, 12f)
-        lineTo(6.01f, 12f)
-        moveTo(12f, 12f)
-        lineTo(12.01f, 12f)
-        moveTo(18f, 12f)
-        lineTo(18.01f, 12f)
-    }
-
-    /** Restart device after a failed attempt. */
-    val Restart: ImageVector = strokeIcon("Restart") {
-        moveTo(20f, 12f)
-        arcTo(8f, 8f, 0f, true, true, 12f, 4f)
-        moveTo(12f, 4f)
-        lineTo(15f, 7f)
-        lineTo(12f, 10f)
+    val Sun: ImageVector = glyph("Sun") {
+        circle(12f, 12f, 4f)
+        moveTo(12f, 3f)
+        lineTo(12f, 5f)
+        moveTo(12f, 19f)
+        lineTo(12f, 21f)
+        moveTo(3f, 12f)
+        lineTo(5f, 12f)
+        moveTo(19f, 12f)
+        lineTo(21f, 12f)
+        moveTo(5.6f, 5.6f)
+        lineTo(7f, 7f)
+        moveTo(17f, 17f)
+        lineTo(18.4f, 18.4f)
+        moveTo(5.6f, 18.4f)
+        lineTo(7f, 17f)
+        moveTo(17f, 7f)
+        lineTo(18.4f, 5.6f)
     }
 }

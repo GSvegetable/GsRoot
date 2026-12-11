@@ -1,7 +1,5 @@
 package com.gongshui.timerrootassistant
 
-import android.content.ClipData
-import android.content.ClipboardManager
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Build
@@ -22,13 +20,12 @@ import com.gongshui.timerrootassistant.adb.AdbServerStarter
 import com.gongshui.timerrootassistant.adb.PreferenceAdbKeyStore
 import com.gongshui.timerrootassistant.root.RootController
 import com.gongshui.timerrootassistant.ui.Appearance
-import com.gongshui.timerrootassistant.ui.GhostAction
 import com.gongshui.timerrootassistant.ui.GsRootActions
 import com.gongshui.timerrootassistant.ui.GsRootApp
 import com.gongshui.timerrootassistant.ui.GsRootConfirm
-import com.gongshui.timerrootassistant.ui.GsRootMode
-import com.gongshui.timerrootassistant.ui.GsRootPanel
 import com.gongshui.timerrootassistant.ui.GsRootUiState
+import com.gongshui.timerrootassistant.ui.GsSheet
+import com.gongshui.timerrootassistant.ui.GsTab
 import com.gongshui.timerrootassistant.ui.SetupStep
 import rikka.shizuku.Shizuku
 import java.text.SimpleDateFormat
@@ -55,9 +52,10 @@ class MainActivity : ComponentActivity(), GsRootActions {
     private val report = StringBuilder()
 
     private var appearanceMode by mutableStateOf(Appearance.System)
+    private var tab by mutableStateOf(GsTab.Root)
+    private var sheet by mutableStateOf<GsSheet?>(null)
+    private var sheetStep by mutableStateOf(0)
     private var setupStep by mutableStateOf(0)
-    private var mode by mutableStateOf(GsRootMode.Home)
-    private var panel by mutableStateOf<GsRootPanel?>(null)
     private var toast by mutableStateOf<String?>(null)
     private var confirm by mutableStateOf<GsRootConfirm?>(null)
     private var pairingPort by mutableStateOf("")
@@ -89,6 +87,7 @@ class MainActivity : ComponentActivity(), GsRootActions {
                     if (grantResult == PackageManager.PERMISSION_GRANTED && setupStep < SetupStep.Ready) {
                         setupStep = SetupStep.Ready
                     }
+                    sheet = null
                     refreshShizukuStatus()
                 }
             }
@@ -114,8 +113,10 @@ class MainActivity : ComponentActivity(), GsRootActions {
                     isDark = isDark,
                     appearance = appearanceMode,
                     versionName = appVersionName(),
+                    tab = tab,
+                    sheet = sheet,
+                    sheetStep = sheetStep,
                     setupStep = setupStep,
-                    mode = effectiveMode(),
                     rootPhase = rootController.phase,
                     rootTitle = rootController.phaseTitle,
                     rootDetail = rootController.phaseDetail,
@@ -127,7 +128,6 @@ class MainActivity : ComponentActivity(), GsRootActions {
                     pairingPort = pairingPort,
                     pairingCode = pairingCode,
                     connectPort = connectPort,
-                    panel = panel,
                     toast = toast,
                     confirm = confirm,
                 ),
@@ -153,13 +153,6 @@ class MainActivity : ComponentActivity(), GsRootActions {
         Shizuku.removeRequestPermissionResultListener(permissionResultListener)
         pairingExecutor.shutdownNow()
         super.onDestroy()
-    }
-
-    private fun effectiveMode(): GsRootMode = when {
-        rootController.needsReboot && mode != GsRootMode.Terminal -> GsRootMode.Failure
-        rootController.rootReady && mode == GsRootMode.Running -> GsRootMode.Home
-        rootController.phase == RootController.Phase.FAILED && mode == GsRootMode.Running -> GsRootMode.Failure
-        else -> mode
     }
 
     private fun appVersionName(): String = runCatching {
@@ -190,6 +183,11 @@ class MainActivity : ComponentActivity(), GsRootActions {
         getSharedPreferences(PREFS_NAME, MODE_PRIVATE).edit().putInt("adb_port", port).apply()
     }
 
+    private fun advanceTo(step: Int) {
+        if (setupStep < step) setupStep = step
+        sheet = null
+    }
+
     private fun refreshShizukuStatus() {
         if (!Shizuku.pingBinder()) {
             shizukuStatus = "内置 Shizuku 服务：尚未启动或连接不可用。"
@@ -216,14 +214,41 @@ class MainActivity : ComponentActivity(), GsRootActions {
         }
     }
 
-    // ------------------------------------------------------------ preparation
+    // ------------------------------------------------------------ navigation
+
+    override fun selectTab(target: GsTab) {
+        tab = target
+    }
+
+    override fun openStep(step: Int) {
+        sheetStep = step.coerceIn(0, SetupStep.entries.lastIndex)
+        sheet = GsSheet.Step
+    }
+
+    override fun closeSheet() {
+        sheet = null
+    }
+
+    override fun openTerminal() {
+        sheet = GsSheet.Terminal
+    }
+
+    override fun openLog() {
+        sheet = GsSheet.Log
+    }
+
+    override fun openRisk() {
+        sheet = GsSheet.Risk
+    }
+
+    // ----------------------------------------------------------- preparation
 
     override fun openWirelessSettings() {
         // Prefer the OEM's dedicated wireless-debugging page. Android does not
         // expose a supported API for scrolling or tapping inside Settings.
         val direct = Intent("android.settings.WIRELESS_DEBUGGING_SETTINGS")
         if (runCatching { startActivity(direct) }.isSuccess) {
-            if (setupStep < 1) setupStep = 1
+            advanceTo(1)
             return
         }
         if (runCatching {
@@ -234,7 +259,7 @@ class MainActivity : ComponentActivity(), GsRootActions {
         } else {
             showToast("无法直接打开设置，请搜索「无线调试」")
         }
-        if (setupStep < 1) setupStep = 1
+        advanceTo(1)
     }
 
     override fun pair() {
@@ -267,8 +292,7 @@ class MainActivity : ComponentActivity(), GsRootActions {
                 val error = result.exceptionOrNull()
                 if (result.isSuccess) {
                     appendReportLine("无线调试配对成功。只完成 ADB 配对，不代表 Shizuku Server 已启动。")
-                    if (setupStep < 2) setupStep = 2
-                    mode = GsRootMode.Home
+                    advanceTo(2)
                     showToast("配对成功")
                 } else {
                     val reason = when (error) {
@@ -291,7 +315,7 @@ class MainActivity : ComponentActivity(), GsRootActions {
             return
         }
         if (Shizuku.pingBinder()) {
-            if (setupStep < SetupStep.Ready) setupStep = SetupStep.Ready
+            advanceTo(SetupStep.Ready)
             showToast("Shizuku 已在线")
             return
         }
@@ -323,8 +347,7 @@ class MainActivity : ComponentActivity(), GsRootActions {
                     val outputText = result.getOrNull().orEmpty().trim()
                     if (outputText.isNotBlank()) appendReportLine(outputText)
                     rememberAdbPort(port)
-                    if (setupStep < 3) setupStep = 3
-                    mode = GsRootMode.Home
+                    advanceTo(3)
                     refreshShizukuStatus()
                     showToast("Shizuku 已启动")
                 } else {
@@ -353,7 +376,7 @@ class MainActivity : ComponentActivity(), GsRootActions {
         }
         try {
             if (Shizuku.checkSelfPermission() == PackageManager.PERMISSION_GRANTED) {
-                if (setupStep < SetupStep.Ready) setupStep = SetupStep.Ready
+                advanceTo(SetupStep.Ready)
                 showToast("已获得授权")
             } else if (Shizuku.shouldShowRequestPermissionRationale()) {
                 showToast("你此前拒绝了授权请求，再次请求会显示确认界面")
@@ -386,23 +409,15 @@ class MainActivity : ComponentActivity(), GsRootActions {
             return
         }
         confirm = GsRootConfirm(
-            title = "确认执行 Root 利用链",
-            message = "· 适用目标：iQOO Pad 2（iPA2453）。\n" +
-                "· 以 ADB Shell（uid 2000）执行，无线调试需保持连接。\n" +
-                "· 将 SELinux 切至 permissive，停用 vivo 反 root 探针；重启后恢复。\n" +
-                "· 成功为内存态临时 Root，不含完整 capability、KernelSU 集成与重启持久化。\n" +
-                "· 失败可能残留失效节点或内核临时状态，需重启后继续；勿连续执行。",
+            title = "获取 Root？",
+            message = "将在本机运行 V19.1 利用链，过程中会关闭 SELinux 强制并停用 vivo 反 root 探针，重启后自动恢复。",
             confirmLabel = "开始执行",
-            onConfirm = {
-                mode = GsRootMode.Running
-                rootController.start(port)
-            },
+            onConfirm = { rootController.start(port) },
         )
     }
 
     override fun stopRoot() {
         rootController.stopSession()
-        mode = GsRootMode.Home
     }
 
     override fun rebootDevice() {
@@ -459,13 +474,10 @@ class MainActivity : ComponentActivity(), GsRootActions {
                 if (isFinishing || isDestroyed) return@runOnUiThread
                 lines.forEach { appendReportLine(it) }
                 appendReportLine("本检查仅验证现有 su 通道，不会尝试获取 Root 权限。")
-                panel = GsRootPanel.Diagnostics
+                tab = GsTab.Device
+                showToast("检查完成，结果在诊断报告里")
             }
         }
-    }
-
-    override fun showRebootNote() {
-        showToast("重启设备后重新打开 GsRoot")
     }
 
     override fun shareReport() {
@@ -478,21 +490,7 @@ class MainActivity : ComponentActivity(), GsRootActions {
         startActivity(Intent.createChooser(intent, "分享诊断报告"))
     }
 
-    // ---------------------------------------------------------------- panels
-
-    override fun togglePanel(target: GsRootPanel) {
-        panel = if (panel == target) null else target
-    }
-
-    override fun dismissPanel() {
-        panel = null
-    }
-
-    override fun focusStep(step: Int) {
-        setupStep = step.coerceIn(0, SetupStep.Ready)
-        mode = GsRootMode.Setup
-        panel = null
-    }
+    // ------------------------------------------------------------------ misc
 
     override fun setAppearance(value: Appearance) {
         appearanceMode = value
@@ -506,29 +504,6 @@ class MainActivity : ComponentActivity(), GsRootActions {
         confirm = null
     }
 
-    override fun ghost(action: GhostAction) {
-        when (action) {
-            GhostAction.Report -> panel = GsRootPanel.Diagnostics
-            GhostAction.Reboot -> showRebootNote()
-        }
-    }
-
-    override fun openSetup() {
-        mode = GsRootMode.Setup
-    }
-
-    override fun openTerminal() {
-        mode = GsRootMode.Terminal
-    }
-
-    override fun openFailure() {
-        mode = GsRootMode.Failure
-    }
-
-    override fun backHome() {
-        mode = GsRootMode.Home
-    }
-
     override fun onPairingPortChange(value: String) {
         pairingPort = value.filter { it.isDigit() }.take(5)
     }
@@ -540,8 +515,6 @@ class MainActivity : ComponentActivity(), GsRootActions {
     override fun onConnectPortChange(value: String) {
         connectPort = value.filter { it.isDigit() }.take(5)
     }
-
-    // ------------------------------------------------------------ diagnostics
 
     private fun runDiagnostics() {
         report.setLength(0)
@@ -589,12 +562,6 @@ class MainActivity : ComponentActivity(), GsRootActions {
         } catch (_: Exception) {
             "不可用"
         }
-
-    private fun copyReport() {
-        val text = report.toString().ifBlank { "请先运行检测。" }
-        val clipboard = getSystemService(CLIPBOARD_SERVICE) as ClipboardManager
-        clipboard.setPrimaryClip(ClipData.newPlainText("GsRoot 关键诊断报告", text))
-    }
 
     companion object {
         private const val PREFS_NAME = "gsroot_preferences"

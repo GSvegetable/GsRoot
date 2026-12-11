@@ -5,8 +5,7 @@ GsRoot 是 vivo iQOO Pad 2（iPA2453 / DPD2345）的临时 Root 应用：把已�
 一次按钮，就能看到利用过程，并在成功后直接使用应用内的 uid 0 终端。不需要 PC、
 Termux 或 adb 命令行。
 
-- 界面：Jetpack Compose + [Glasmio](https://github.com/NEORUAA/Glasmio)（iOS 27 液态玻璃复刻框架），
-  设计稿在 `design/prototype.html`。
+- 界面：Jetpack Compose + [Glasmio](https://github.com/NEORUAA/Glasmio)（iOS 27 液态玻璃复刻框架）。
 - 利用链：`GSvegetable/TimerRoot-vivo` 的 `ipa2453/timer_vivo19`（V19.1）。
 - 结果：内存态临时 root（uid=0），**重启即失效**；不含完整 capability、KernelSU 集成与重启持久化。
 
@@ -29,7 +28,7 @@ Termux 或 adb 命令行。
 | `adbpairing/` | 无线调试配对与 ADB TLS 客户端：上游 ADB/Shizuku starter 源码由脚本生成 |
 | `third_party/Shizuku/` | 固定版本的 Shizuku 子模块（服务端 / starter / API / provider） |
 | `scripts/` | 上游源码的身份改写与生成脚本 |
-| `design/prototype.html` | 界面原型（单文件，双击打开） |
+| `design/prototype.html` | 早先的界面探索（单文件，双击打开）；当前界面已按 Apple 的做法重做 |
 | `.github/workflows/build-apk.yml` | CI：编译 debug APK 并复核载荷 md5 |
 
 ## 载荷与完整性
@@ -74,6 +73,19 @@ CI 会额外复核：包名与版本号、应用名、`lib/arm64-v8a/libadb.so` 
 > Shizuku 的嵌套 `api` 子模块在上游声明的是 SSH 地址。CI 与本地克隆都需要把
 > `git@github.com:` 重写为 HTTPS：
 > `git config --global url."https://github.com/".insteadOf "git@github.com:"`。
+
+## 界面
+
+一个表盘、一个动作，其它都是列表：
+
+- **Root**：一块随状态变色的玻璃表盘（准备中 / 就绪 / 执行中带进度环 / 已获得 / 失败），
+  一句话说明现状，一张分组列表（准备四步、执行阶段或结果事实），一个主按钮，
+  外加一个次要入口（这次操作会发生什么 / 实时日志）。
+- **设备**：硬件信息与诊断报告，可一键分享。
+- **设置**：外观、关于、设备操作。
+
+每一步的表单、Root 终端、日志与风险说明都在底部弹出的 sheet 里，主界面不堆叠。
+内容落在系统背景上，只有悬浮控件是玻璃。
 
 ## 应用内流程
 

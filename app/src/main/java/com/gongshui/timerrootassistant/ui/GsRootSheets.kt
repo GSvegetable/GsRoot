@@ -1,0 +1,281 @@
+package com.gongshui.timerrootassistant.ui
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Icon
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.kyant.capsule.ContinuousRoundedRectangle
+import io.github.neoruaa.glasmio.core.GlasmioTheme
+import io.github.neoruaa.glasmio.core.IosTypography
+import io.github.neoruaa.glasmio.ui.GlasmioButton
+import io.github.neoruaa.glasmio.ui.GlasmioButtonSize
+import io.github.neoruaa.glasmio.ui.GlasmioGroupedList
+import io.github.neoruaa.glasmio.ui.GlasmioGroupedTableFooter
+import io.github.neoruaa.glasmio.ui.GlasmioIconButton
+import io.github.neoruaa.glasmio.ui.GlasmioListRow
+import io.github.neoruaa.glasmio.ui.GlasmioTextField
+
+private data class StepContent(
+    val body: String,
+    val cta: String,
+    val note: String,
+)
+
+private fun stepContent(step: Int): StepContent = when (step) {
+    0 -> StepContent(
+        body = "进入「设置 › 开发者选项 › 无线调试」并打开开关。",
+        cta = "打开无线调试设置",
+        note = "打开后返回这里，GsRoot 会继续下一步。",
+    )
+
+    1 -> StepContent(
+        body = "在系统页面点「使用配对码配对设备」，把页面上的端口和 6 位配对码填在这里。",
+        cta = "配对",
+        note = "连接目标固定为本机 127.0.0.1，不会连接外部主机。",
+    )
+
+    2 -> StepContent(
+        body = "回到无线调试主页面，读取「IP 地址和端口」里的端口。它与配对端口不同。",
+        cta = "启动服务",
+        note = "只会启动内置 Shizuku 服务，不会执行任意命令，也不会修改分区。",
+    )
+
+    else -> StepContent(
+        body = "服务在线后申请授权，是否允许由你决定。",
+        cta = "申请授权",
+        note = "拒绝不会影响设备，只是不执行后续操作。",
+    )
+}
+
+/** One preparation step, with only the fields that step needs. */
+@Composable
+internal fun StepSheet(
+    state: GsRootUiState,
+    actions: GsRootActions,
+) {
+    val colors = GlasmioTheme.colors
+    val step = state.sheetStep.coerceIn(0, SetupStep.entries.lastIndex)
+    val content = stepContent(step)
+
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 20.dp)
+            .padding(bottom = 28.dp),
+    ) {
+        Text(text = content.body, style = IosTypography.subheadline, color = colors.secondaryContent)
+        Spacer(Modifier.height(18.dp))
+
+        if (step == 1) {
+            Field(label = "配对端口") {
+                GlasmioTextField(
+                    value = state.pairingPort,
+                    onValueChange = { actions.onPairingPortChange(it) },
+                    placeholder = "例如 37123",
+                )
+            }
+            Spacer(Modifier.height(14.dp))
+            Field(label = "配对码") {
+                GlasmioTextField(
+                    value = state.pairingCode,
+                    onValueChange = { actions.onPairingCodeChange(it) },
+                    placeholder = "6 位数字",
+                )
+            }
+            Spacer(Modifier.height(18.dp))
+        }
+
+        if (step == 2) {
+            Field(label = "连接端口") {
+                GlasmioTextField(
+                    value = state.connectPort,
+                    onValueChange = { actions.onConnectPortChange(it) },
+                    placeholder = "无线调试主页面的端口",
+                )
+            }
+            Spacer(Modifier.height(18.dp))
+        }
+
+        GlasmioButton(
+            onClick = {
+                when (step) {
+                    0 -> actions.openWirelessSettings()
+                    1 -> actions.pair()
+                    2 -> actions.startService()
+                    else -> actions.requestPermission()
+                }
+            },
+            size = GlasmioButtonSize.Large,
+            modifier = Modifier.fillMaxWidth(),
+        ) {
+            Text(text = content.cta, style = IosTypography.headline, color = colors.accent)
+        }
+        Spacer(Modifier.height(12.dp))
+        Text(text = content.note, style = IosTypography.caption1, color = colors.secondaryContent)
+    }
+}
+
+@Composable
+private fun Field(label: String, content: @Composable () -> Unit) {
+    val colors = GlasmioTheme.colors
+    Column {
+        Text(text = label, style = IosTypography.caption1, color = colors.secondaryContent)
+        Spacer(Modifier.height(6.dp))
+        content()
+    }
+}
+
+/** The uid 0 shell. */
+@Composable
+internal fun TerminalSheet(
+    state: GsRootUiState,
+    actions: GsRootActions,
+) {
+    val colors = GlasmioTheme.colors
+    var command by remember { mutableStateOf("") }
+
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 20.dp)
+            .padding(bottom = 28.dp),
+    ) {
+        Text(
+            text = "uid=0(root) · 退出后重启即失效",
+            style = IosTypography.subheadline,
+            color = colors.secondaryContent,
+        )
+        Spacer(Modifier.height(14.dp))
+        TerminalBlock(text = state.terminalText)
+        Spacer(Modifier.height(14.dp))
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            GlasmioTextField(
+                value = command,
+                onValueChange = { command = it },
+                placeholder = "输入 root 命令",
+                modifier = Modifier.weight(1f),
+            )
+            GlasmioIconButton(onClick = {
+                val value = command.trim()
+                if (value.isNotEmpty()) {
+                    actions.sendCommand(value)
+                    command = ""
+                }
+            }) {
+                Icon(
+                    imageVector = GsIcons.Chevron,
+                    contentDescription = "发送",
+                    tint = colors.accent,
+                    modifier = Modifier.size(16.dp),
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun TerminalBlock(text: String) {
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .heightIn(min = 180.dp, max = 320.dp)
+            .clip(ContinuousRoundedRectangle(18.dp))
+            .background(Color(0xFF0A0A0C))
+            .padding(horizontal = 16.dp, vertical = 14.dp)
+            .verticalScroll(rememberScrollState()),
+    ) {
+        Text(
+            text = text.ifBlank { "root@iPA2453:/# " },
+            style = IosTypography.caption1.copy(
+                fontFamily = FontFamily.Monospace,
+                fontSize = 12.sp,
+                lineHeight = 19.sp,
+            ),
+            color = Color(0xFFD6D6DB),
+        )
+    }
+}
+
+/** Everything the chain printed, without interpretation. */
+@Composable
+internal fun LogSheet(state: GsRootUiState) {
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 20.dp)
+            .padding(bottom = 28.dp),
+    ) {
+        MonoBlock(text = state.terminalText.ifBlank { "等待输出…" }, maxHeight = 420.dp)
+    }
+}
+
+/** What running the chain does to the tablet, stated before it runs. */
+@Composable
+internal fun RiskSheet(actions: GsRootActions) {
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 20.dp)
+            .padding(bottom = 28.dp),
+    ) {
+        GlasmioGroupedList(Modifier.fillMaxWidth()) {
+            GlasmioListRow(title = "适用目标", detail = "iQOO Pad 2（iPA2453）", showTopSeparator = false)
+            GlasmioListRow(title = "执行身份", detail = "ADB Shell（uid 2000）")
+            GlasmioListRow(title = "系统改动", detail = "SELinux permissive · 停用反 root 探针")
+            GlasmioListRow(title = "恢复方式", detail = "重启后自动恢复")
+            GlasmioListRow(title = "失败后果", detail = "需重启清理，勿连续执行")
+        }
+        GlasmioGroupedTableFooter("本应用不修改分区、boot 镜像或启动设置。")
+    }
+}
+
+@Composable
+internal fun MonoBlock(text: String, maxHeight: Dp) {
+    val colors = GlasmioTheme.colors
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .heightIn(max = maxHeight)
+            .clip(ContinuousRoundedRectangle(16.dp))
+            .background(colors.container)
+            .padding(14.dp)
+            .verticalScroll(rememberScrollState()),
+    ) {
+        Text(
+            text = text,
+            style = IosTypography.caption1.copy(
+                fontFamily = FontFamily.Monospace,
+                fontSize = 11.sp,
+                lineHeight = 17.sp,
+            ),
+            color = colors.secondaryContent,
+        )
+    }
+}
