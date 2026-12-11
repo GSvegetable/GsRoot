@@ -54,7 +54,7 @@ class MainActivity : ComponentActivity(), GsRootActions {
     private val toastHandler = Handler(Looper.getMainLooper())
     private val report = StringBuilder()
 
-    private var appearance by mutableStateOf(Appearance.System)
+    private var appearanceMode by mutableStateOf(Appearance.System)
     private var setupStep by mutableStateOf(0)
     private var mode by mutableStateOf(GsRootMode.Home)
     private var panel by mutableStateOf<GsRootPanel?>(null)
@@ -98,13 +98,13 @@ class MainActivity : ComponentActivity(), GsRootActions {
         super.onCreate(savedInstanceState)
         val stored = getSharedPreferences(PREFS_NAME, MODE_PRIVATE)
             .getString("appearance", Appearance.System.name)
-        appearance = runCatching { Appearance.valueOf(stored ?: Appearance.System.name) }
+        appearanceMode = runCatching { Appearance.valueOf(stored ?: Appearance.System.name) }
             .getOrDefault(Appearance.System)
         adbPort = loadAdbPort()
         adbPort?.let { rootController.setPort(it) }
 
         setContent {
-            val isDark = when (appearance) {
+            val isDark = when (appearanceMode) {
                 Appearance.System -> isSystemInDarkTheme()
                 Appearance.Light -> false
                 Appearance.Dark -> true
@@ -112,7 +112,7 @@ class MainActivity : ComponentActivity(), GsRootActions {
             GsRootApp(
                 state = GsRootUiState(
                     isDark = isDark,
-                    appearance = appearance,
+                    appearance = appearanceMode,
                     versionName = appVersionName(),
                     setupStep = setupStep,
                     mode = effectiveMode(),
@@ -495,7 +495,7 @@ class MainActivity : ComponentActivity(), GsRootActions {
     }
 
     override fun setAppearance(value: Appearance) {
-        appearance = value
+        appearanceMode = value
         getSharedPreferences(PREFS_NAME, MODE_PRIVATE)
             .edit()
             .putString("appearance", value.name)
