@@ -83,6 +83,7 @@ dependencies {
     implementation("io.github.neoruaa.glasmio:glasmio-core:0.1.6")
     implementation("io.github.neoruaa.glasmio:glasmio-glass:0.1.6")
     implementation("io.github.neoruaa.glasmio:glasmio-ui:0.1.6")
+    implementation("io.github.neoruaa.glasmio:glasmio-scaffold:0.1.6")
 
     implementation(project(":api"))
     implementation(project(":provider"))
