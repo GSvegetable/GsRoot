@@ -19,17 +19,21 @@ import io.github.neoruaa.glasmio.core.glasmioTypography
 @Composable
 internal fun gsTypography(): Typography {
     val base = glasmioTypography()
-    val display = remember {
-        FontFamily(
-            Font(
-                resId = R.font.playfair_display,
-                weight = FontWeight.Black,
-                variationSettings = FontVariation.Settings(FontVariation.weight(900)),
-            ),
-        )
-    }
+    val display = gsDisplayFont()
     return base.copy(
         displayLarge = base.displayLarge.copy(fontFamily = display, fontWeight = FontWeight.Black),
         headlineLarge = base.headlineLarge.copy(fontFamily = display, fontWeight = FontWeight.Black),
+    )
+}
+
+/** The wordmark face: Playfair Display Black. */
+@Composable
+internal fun gsDisplayFont(): FontFamily = remember {
+    FontFamily(
+        Font(
+            resId = R.font.playfair_display,
+            weight = FontWeight.Black,
+            variationSettings = FontVariation.Settings(FontVariation.weight(900)),
+        ),
     )
 }

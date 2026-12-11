@@ -43,7 +43,10 @@ internal fun GsSidebar(
             leading = {
                 Text(
                     text = "GsRoot",
-                    style = IosTypography.headline,
+                    style = IosTypography.headline.copy(
+                        fontFamily = gsDisplayFont(),
+                        fontWeight = androidx.compose.ui.text.font.FontWeight.Black,
+                    ),
                     modifier = Modifier.padding(start = 12.dp),
                 )
             },

@@ -11,6 +11,8 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.boundsInWindow
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.unit.dp
 import io.github.neoruaa.glasmio.core.GlasmioTheme
 import io.github.neoruaa.glasmio.glass.LocalBlurBackdrop
@@ -92,7 +94,12 @@ fun GsRootApp(
                             onSelected = { actions.selectTab(it) },
                             onSidebarToggle = { adaptive.toggleSidebar() },
                             sidebarToggleLabel = if (adaptive.sidebarExpanded) "隐藏侧栏" else "显示侧栏",
-                            modifier = Modifier.widthIn(max = minOf(560.dp, availableWidth)),
+                            modifier = Modifier
+                                .widthIn(max = minOf(560.dp, availableWidth))
+                                .onGloballyPositioned {
+                                    // The morph needs the capsule's window bounds.
+                                    adaptive.tabBarBounds.value = it.boundsInWindow()
+                                },
                         )
                     },
                     topBarPreferredWidth = minOf(
