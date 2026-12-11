@@ -52,7 +52,6 @@ import io.github.neoruaa.glasmio.glass.GlassSurface
 import io.github.neoruaa.glasmio.glass.LocalBlurBackdrop
 import io.github.neoruaa.glasmio.glass.LocalGlassBackdrop
 import io.github.neoruaa.glasmio.glass.GlasmioBackdropHost
-import io.github.neoruaa.glasmio.glass.LocalBlurBackdrop
 import io.github.neoruaa.glasmio.ui.GlasmioAlertButtonRole
 import io.github.neoruaa.glasmio.ui.GlasmioAlertButtonSpec
 import io.github.neoruaa.glasmio.ui.GlasmioAlertDialog
@@ -204,8 +203,7 @@ private fun StatusIsland(
         modifier = modifier
             .width(if (expanded) 430.dp else 236.dp)
             .height(if (expanded) 306.dp else 42.dp)
-            .clip(ContinuousRoundedRectangle(if (expanded) 32.dp else 21.dp))
-            .clickable { expanded = !expanded },
+            .clip(ContinuousRoundedRectangle(if (expanded) 32.dp else 21.dp)),
         shape = ContinuousRoundedRectangle(if (expanded) 32.dp else 21.dp),
         onClick = { expanded = !expanded },
         contentAlignment = Alignment.TopStart,
