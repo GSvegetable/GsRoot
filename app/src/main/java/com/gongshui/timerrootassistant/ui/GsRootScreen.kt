@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -103,6 +104,7 @@ private fun GsRootScreen(
     Box(Modifier.fillMaxSize()) {
         StatusIsland(
             state = state,
+            actions = actions,
             modifier = Modifier
                 .align(Alignment.TopCenter)
                 .windowInsetsPadding(WindowInsets.systemBars)
@@ -193,6 +195,7 @@ private fun GsRootScreen(
 @Composable
 private fun StatusIsland(
     state: GsRootUiState,
+    actions: GsRootActions,
     modifier: Modifier = Modifier,
 ) {
     var expanded by remember { mutableStateOf(false) }
@@ -453,7 +456,7 @@ private fun InfoPanel(
                 GsRootPanel.Diagnostics -> {
                     PanelTitle("诊断报告", "只读检测，不会修改系统。")
                     Spacer(Modifier.height(12.dp))
-                    MonoBlock(state.reportText.ifBlank { "尚未生成报告。" })
+                    MonoReportBlock(state.reportText.ifBlank { "尚未生成报告。" })
                     Spacer(Modifier.height(14.dp))
                     GlasmioButton(onClick = { actions.shareReport() }) {
                         Text("分享报告", style = IosTypography.body, color = colors.accent)
@@ -542,7 +545,7 @@ private fun FactRow(label: String, value: String) {
 }
 
 @Composable
-private fun MonoBlock(text: String) {
+private fun MonoReportBlock(text: String) {
     val colors = GlasmioTheme.colors
     Box(
         modifier = Modifier
@@ -565,7 +568,7 @@ private fun MonoBlock(text: String) {
 }
 
 @Composable
-private fun Segment(label: String, selected: Boolean, onClick: () -> Unit) {
+private fun RowScope.Segment(label: String, selected: Boolean, onClick: () -> Unit) {
     val colors = GlasmioTheme.colors
     Box(
         modifier = Modifier
