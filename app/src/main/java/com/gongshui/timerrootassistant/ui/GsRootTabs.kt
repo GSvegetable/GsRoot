@@ -6,9 +6,9 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.systemBars
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
@@ -17,7 +17,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import io.github.neoruaa.glasmio.core.GlasmioTheme
 import io.github.neoruaa.glasmio.core.IosTypography
@@ -36,14 +35,14 @@ fun DeviceTab(
     val colors = GlasmioTheme.colors
     Column(
         modifier = Modifier
-            .fillMaxSize()
             .widthIn(max = 600.dp)
+            .fillMaxSize()
             .verticalScroll(rememberScrollState())
-            .windowInsetsPadding(WindowInsets.systemBars)
+            .windowInsetsPadding(WindowInsets.navigationBars)
             .padding(horizontal = 20.dp)
-            .padding(top = 28.dp, bottom = 128.dp),
+            .padding(top = 6.dp, bottom = 40.dp),
     ) {
-        Text(text = "设备", style = IosTypography.largeTitle, color = colors.content)
+        Text(text = GsTab.Device.title, style = IosTypography.largeTitle, color = colors.content)
         Spacer(Modifier.height(4.dp))
         Text(
             text = "只读信息，来自系统公开属性。",
@@ -82,14 +81,14 @@ fun SettingsTab(
     val colors = GlasmioTheme.colors
     Column(
         modifier = Modifier
-            .fillMaxSize()
             .widthIn(max = 600.dp)
+            .fillMaxSize()
             .verticalScroll(rememberScrollState())
-            .windowInsetsPadding(WindowInsets.systemBars)
+            .windowInsetsPadding(WindowInsets.navigationBars)
             .padding(horizontal = 20.dp)
-            .padding(top = 28.dp, bottom = 128.dp),
+            .padding(top = 6.dp, bottom = 40.dp),
     ) {
-        Text(text = "设置", style = IosTypography.largeTitle, color = colors.content)
+        Text(text = GsTab.Settings.title, style = IosTypography.largeTitle, color = colors.content)
         Spacer(Modifier.height(22.dp))
 
         GlasmioSectionTitle("外观")

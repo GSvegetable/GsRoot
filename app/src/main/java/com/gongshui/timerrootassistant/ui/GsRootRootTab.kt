@@ -1,18 +1,19 @@
 package com.gongshui.timerrootassistant.ui
 
-import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.systemBars
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
@@ -23,23 +24,19 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import io.github.neoruaa.glasmio.core.GlassColors
 import io.github.neoruaa.glasmio.core.GlasmioTheme
 import io.github.neoruaa.glasmio.core.IosTypography
 import io.github.neoruaa.glasmio.glass.GlassEmphasis
-import io.github.neoruaa.glasmio.glass.GlassSurface
 import io.github.neoruaa.glasmio.ui.GlasmioButton
 import io.github.neoruaa.glasmio.ui.GlasmioButtonSize
 
 /**
- * The main screen: one disc that says where you are, one sentence under it,
+ * The main screen: the app name, one line that says where the chain stands,
  * one list, one button. Everything else lives in a sheet.
  */
 @Composable
@@ -52,30 +49,41 @@ fun RootTab(
 
     Column(
         modifier = Modifier
-            .fillMaxSize()
             .widthIn(max = 600.dp)
+            .fillMaxSize()
             .verticalScroll(rememberScrollState())
-            .windowInsetsPadding(WindowInsets.systemBars)
+            .windowInsetsPadding(WindowInsets.navigationBars)
             .padding(horizontal = 20.dp)
-            .padding(top = 36.dp, bottom = 128.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
+            .padding(top = 6.dp, bottom = 40.dp),
     ) {
-        HeroDisc(model = hero, progress = state.progress)
-        Spacer(Modifier.height(26.dp))
         Text(
-            text = hero.title,
+            text = GsTab.Root.title,
             style = IosTypography.largeTitle,
             color = colors.content,
-            textAlign = TextAlign.Center,
         )
-        Spacer(Modifier.height(6.dp))
-        Text(
-            text = hero.subtitle,
-            style = IosTypography.subheadline,
-            color = colors.secondaryContent,
-            textAlign = TextAlign.Center,
-        )
-        Spacer(Modifier.height(28.dp))
+        Spacer(Modifier.height(16.dp))
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            HeroBadge(model = hero)
+            Spacer(Modifier.width(12.dp))
+            Column {
+                Text(
+                    text = hero.title,
+                    style = IosTypography.title3,
+                    color = colors.content,
+                )
+                Spacer(Modifier.height(2.dp))
+                Text(
+                    text = hero.subtitle,
+                    style = IosTypography.subheadline,
+                    color = colors.secondaryContent,
+                )
+            }
+        }
+        if (state.running) {
+            Spacer(Modifier.height(16.dp))
+            ProgressTrack(progress = state.progress)
+        }
+        Spacer(Modifier.height(24.dp))
 
         when {
             state.running -> StageList(state = state)
@@ -144,56 +152,52 @@ internal fun SetupStep.icon(): ImageVector = when (this) {
     SetupStep.Permission -> GsIcons.Shield
 }
 
+private fun toneColor(tone: HeroTone, colors: GlassColors): Color = when (tone) {
+    HeroTone.Neutral -> colors.secondaryContent
+    HeroTone.Accent, HeroTone.Running -> colors.accent
+    HeroTone.Success -> Color(0xFF34C759)
+    HeroTone.Failure -> Color(0xFFFF3B30)
+}
+
+/** The state of the chain, told with one glyph. */
 @Composable
-private fun HeroDisc(
-    model: HeroModel,
-    progress: Float,
-) {
+private fun HeroBadge(model: HeroModel) {
     val colors = GlasmioTheme.colors
-    val tint = when (model.tone) {
-        HeroTone.Neutral -> colors.secondaryContent
-        HeroTone.Accent, HeroTone.Running -> colors.accent
-        HeroTone.Success -> Color(0xFF34C759)
-        HeroTone.Failure -> Color(0xFFFF3B30)
+    val tint = toneColor(model.tone, colors)
+    Box(
+        modifier = Modifier
+            .size(30.dp)
+            .clip(CircleShape)
+            .background(tint.copy(alpha = 0.14f)),
+        contentAlignment = Alignment.Center,
+    ) {
+        Icon(
+            imageVector = model.icon,
+            contentDescription = null,
+            tint = tint,
+            modifier = Modifier.size(16.dp),
+        )
     }
-    Box(contentAlignment = Alignment.Center, modifier = Modifier.size(132.dp)) {
-        GlassSurface(
-            modifier = Modifier.size(132.dp),
-            shape = CircleShape,
-        ) {
-            Icon(
-                imageVector = model.icon,
-                contentDescription = null,
-                tint = tint,
-                modifier = Modifier.size(44.dp),
-            )
-        }
-        if (model.tone == HeroTone.Running) {
-            Canvas(Modifier.size(132.dp)) {
-                val stroke = 5.dp.toPx()
-                val inset = stroke / 2f
-                val arcSize = Size(size.width - stroke, size.height - stroke)
-                val topLeft = Offset(inset, inset)
-                drawArc(
-                    color = tint.copy(alpha = 0.22f),
-                    startAngle = 0f,
-                    sweepAngle = 360f,
-                    useCenter = false,
-                    topLeft = topLeft,
-                    size = arcSize,
-                    style = Stroke(stroke, cap = StrokeCap.Round),
-                )
-                drawArc(
-                    color = tint,
-                    startAngle = -90f,
-                    sweepAngle = 360f * progress.coerceIn(0f, 1f),
-                    useCenter = false,
-                    topLeft = topLeft,
-                    size = arcSize,
-                    style = Stroke(stroke, cap = StrokeCap.Round),
-                )
-            }
-        }
+}
+
+/** How far the chain has come. */
+@Composable
+private fun ProgressTrack(progress: Float) {
+    val colors = GlasmioTheme.colors
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(4.dp)
+            .clip(CircleShape)
+            .background(colors.container),
+    ) {
+        Box(
+            modifier = Modifier
+                .fillMaxWidth(progress.coerceIn(0f, 1f))
+                .fillMaxSize()
+                .clip(CircleShape)
+                .background(colors.accent),
+        )
     }
 }
 

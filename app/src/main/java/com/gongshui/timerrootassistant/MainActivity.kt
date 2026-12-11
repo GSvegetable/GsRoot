@@ -1,6 +1,7 @@
 package com.gongshui.timerrootassistant
 
 import android.content.Intent
+import android.content.res.Configuration
 import android.content.pm.PackageManager
 import android.os.Build
 import android.os.Bundle
@@ -498,6 +499,17 @@ class MainActivity : ComponentActivity(), GsRootActions {
             .edit()
             .putString("appearance", value.name)
             .apply()
+    }
+
+    override fun toggleAppearance() {
+        val systemDark = (resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) ==
+            Configuration.UI_MODE_NIGHT_YES
+        val currentDark = when (appearanceMode) {
+            Appearance.System -> systemDark
+            Appearance.Light -> false
+            Appearance.Dark -> true
+        }
+        setAppearance(if (currentDark) Appearance.Light else Appearance.Dark)
     }
 
     override fun dismissConfirm() {

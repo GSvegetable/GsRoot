@@ -15,11 +15,11 @@ enum class SetupStep(val title: String) {
     }
 }
 
-/** Destinations in the tab bar. */
-enum class GsTab(val label: String) {
-    Root("Root"),
-    Device("设备"),
-    Settings("设置"),
+/** Destinations in the capsule at the top of the interface. */
+enum class GsTab(val label: String, val title: String) {
+    Root("获取 Root", "GsRoot"),
+    Device("设备", "设备"),
+    Settings("设置", "设置"),
 }
 
 /** Sheets that sit above the tab content. */
@@ -115,6 +115,7 @@ interface GsRootActions {
     fun shareReport() {}
     fun checkRootChannel() {}
     fun setAppearance(value: Appearance) {}
+    fun toggleAppearance() {}
     fun dismissConfirm() {}
     fun onPairingPortChange(value: String) {}
     fun onPairingCodeChange(value: String) {}
