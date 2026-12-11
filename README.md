@@ -112,5 +112,7 @@ CI 会额外复核：包名与版本号、应用名、`lib/arm64-v8a/libadb.so` 
 ## 第三方
 
 - [Glasmio](https://github.com/NEORUAA/Glasmio) — Apache-2.0，iOS 27 液态玻璃 Compose 框架。
+  `ui/GsTopTabs.kt` 与 `ui/GsNavigationTabMotion.kt` 是该框架 0.1.6 顶栏实现的移植版：
+  去掉搜索与侧栏动作，玻璃背板、原生透镜与拖拽手感保持原样。
 - [Shizuku](https://github.com/RikkaApps/Shizuku) — Apache-2.0，固定版本子模块。
 - 上游 ADB pairing 客户端与 Shizuku starter 源码，Apache-2.0，随 `adbpairing/` 打包。
