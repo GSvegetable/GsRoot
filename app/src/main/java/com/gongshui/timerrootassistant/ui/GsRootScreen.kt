@@ -353,7 +353,7 @@ private fun HeadlineBlock(
                 onClick = { copy.ghost!!.let { actions.ghost(it) } },
                 modifier = Modifier,
             ) {
-                Text(copy.ghost, style = IosTypography.body, color = colors.accent)
+                Text(copy.ghostLabel, style = IosTypography.body, color = colors.accent)
             }
         }
     }

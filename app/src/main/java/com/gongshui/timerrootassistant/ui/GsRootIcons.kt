@@ -33,7 +33,7 @@ private fun strokeIcon(name: String, build: PathBuilder.() -> Unit): ImageVector
         )
     }.build()
 
-val GsIcons = object {
+object GsIcons {
     /** Wireless debugging switch. */
     val Wifi: ImageVector = strokeIcon("Wifi") {
         moveTo(5f, 12.5f)

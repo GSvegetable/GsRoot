@@ -36,6 +36,7 @@ data class HeadlineCopy(
     val subtitle: String,
     val chips: List<String> = emptyList(),
     val ghost: GhostAction? = null,
+    val ghostLabel: String = "",
 )
 
 data class GsRootConfirm(
@@ -93,12 +94,14 @@ data class GsRootUiState(
             subtitle = "uid=0 · 内存态 · 重启后失效",
             chips = listOf("uid=0", "SELinux permissive", "capability 受限", "重启失效"),
             ghost = GhostAction.Report,
+            ghostLabel = "查看本次报告",
         )
 
         needsReboot -> HeadlineCopy(
             title = "本次没有成功",
             subtitle = "设备需要重启后才能再次尝试。",
             ghost = GhostAction.Reboot,
+            ghostLabel = "重启说明",
         )
 
         running -> HeadlineCopy(

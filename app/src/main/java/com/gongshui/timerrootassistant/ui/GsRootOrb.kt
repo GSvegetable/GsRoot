@@ -146,7 +146,7 @@ private fun SetupCard(
             Field("配对端口") {
                 GlasmioTextField(
                     value = state.pairingPort,
-                    onValueChange = actions.onPairingPortChange,
+                    onValueChange = { actions.onPairingPortChange(it) },
                     placeholder = "例如 37123",
                     trailing = { Text("已自动找到", style = IosTypography.caption1, color = colors.accent) },
                 )
@@ -155,7 +155,7 @@ private fun SetupCard(
             Field("配对码") {
                 GlasmioTextField(
                     value = state.pairingCode,
-                    onValueChange = actions.onPairingCodeChange,
+                    onValueChange = { actions.onPairingCodeChange(it) },
                     placeholder = "6 位数字",
                 )
             }
@@ -166,7 +166,7 @@ private fun SetupCard(
             Field("连接端口") {
                 GlasmioTextField(
                     value = state.connectPort,
-                    onValueChange = actions.onConnectPortChange,
+                    onValueChange = { actions.onConnectPortChange(it) },
                     placeholder = "无线调试主页面的端口",
                 )
             }
