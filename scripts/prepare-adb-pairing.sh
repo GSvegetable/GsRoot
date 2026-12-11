@@ -130,6 +130,14 @@ for name in ("AdbPairingClient.kt", "AdbKey.kt", "AdbException.kt", "AdbClient.k
 
     path.write_text(source, encoding="utf-8")
 
+android = root / "cpp/android.cpp"
+source = android.read_text(encoding="utf-8")
+old = "#include <cstring>\n#include <climits>"
+new = "#include <cstring>\n#include <cstdlib>\n#include <climits>"
+if old not in source:
+    raise SystemExit("Pinned android.cpp include block changed unexpectedly")
+android.write_text(source.replace(old, new, 1), encoding="utf-8")
+
 starter = root / "cpp/starter.cpp"
 source = starter.read_text(encoding="utf-8")
 old = '#define PACKAGE_NAME "moe.shizuku.privileged.api"'
