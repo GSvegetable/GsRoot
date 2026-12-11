@@ -64,6 +64,10 @@ gradle --no-daemon --parallel :adbpairing:externalNativeBuildDebug :app:assemble
 
 产物：`app/build/outputs/apk/debug/app-debug.apk`。
 
+> debug APK 约 80 MB：里面打包了完整的 Shizuku 服务端、内置 ADB 客户端、Compose 与
+> Glasmio，而且 debug 构建不做 R8 与资源压缩。未使用的 SF Symbol 字体资产（75 MB）
+> 已在打包阶段剔除。发布版走 R8 + 资源压缩后体积会低一个数量级。
+
 CI 会额外复核：包名与版本号、应用名、`lib/arm64-v8a/libadb.so` 与 `libshizuku.so`
 存在且只有 arm64-v8a、关键类在 dex 内、两个载荷的 md5 与上表一致。
 
