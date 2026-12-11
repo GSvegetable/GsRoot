@@ -25,7 +25,7 @@ android {
     }
     buildFeatures { compose = true }
     androidResources {
-        ignoreAssetsPattern = "glasmio/sfcompose/*"
+        ignoreAssetsPattern = "*.sfc"
     }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_21
@@ -49,6 +49,23 @@ val copyShizukuStarter by tasks.registering(Copy::class) {
 
 tasks.matching { it.name == "mergeDebugJniLibFolders" }.configureEach {
     dependsOn(copyShizukuStarter)
+}
+
+// Glasmio packages a catalogue of SF Symbol fonts that this app never
+// renders; they are seventy megabytes of payload. Drop them once the asset
+// merge has produced them.
+val dropUnusedSymbolFonts by tasks.registering {
+    val intermediates = layout.buildDirectory.dir("intermediates")
+    doLast {
+        val root = intermediates.get().asFile
+        if (!root.exists()) return@doLast
+        root.walkTopDown()
+            .filter { it.isDirectory && it.name == "sfcompose" }
+            .forEach { it.deleteRecursively() }
+    }
+}
+tasks.matching { it.name == "mergeDebugAssets" || it.name == "mergeReleaseAssets" }.configureEach {
+    finalizedBy(dropUnusedSymbolFonts)
 }
 
 dependencies {
