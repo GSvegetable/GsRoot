@@ -8,7 +8,6 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.layout
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
@@ -94,7 +93,6 @@ private fun TopTabCapsule(
     )
 
     GlassSurface(
-        modifier = Modifier.height(44.dp),
         shape = ContinuousRoundedRectangle(22.dp),
     ) {
         Box {
@@ -137,7 +135,7 @@ private fun TopTabCapsule(
                                 selected = selected,
                                 role = Role.Tab,
                             ) { actions.selectTab(tab) }
-                            .padding(horizontal = 16.dp, vertical = 8.dp),
+                            .padding(horizontal = 16.dp, vertical = 7.dp),
                     )
                 }
             }

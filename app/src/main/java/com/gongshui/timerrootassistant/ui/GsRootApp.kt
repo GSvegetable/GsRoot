@@ -2,13 +2,9 @@ package com.gongshui.timerrootassistant.ui
 
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.systemBars
-import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -62,11 +58,7 @@ fun GsRootApp(
                             GsTopBar(
                                 state = state,
                                 actions = actions,
-                                modifier = Modifier.windowInsetsPadding(
-                                    WindowInsets.systemBars.only(
-                                        WindowInsetsSides.Top + WindowInsetsSides.Horizontal,
-                                    ),
-                                ),
+                                modifier = Modifier.statusBarsPadding(),
                             )
                             // A tablet is wide; the column keeps a readable width.
                             Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
