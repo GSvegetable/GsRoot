@@ -40,7 +40,7 @@ internal fun StepList(
                         text = when {
                             done -> "已完成"
                             current -> "进行中"
-                            else -> "待完成"
+                            else -> "待处理"
                         },
                         style = IosTypography.subheadline,
                         color = if (current) colors.accent else colors.secondaryContent,
@@ -170,7 +170,7 @@ internal fun RootFacts() {
 @Composable
 internal fun FailureFacts(state: GsRootUiState) {
     GlasmioGroupedList(Modifier.fillMaxWidth()) {
-        GlasmioListRow(title = "已完成", detail = "自检 · 部署 · profile 自检", showTopSeparator = false)
+        GlasmioListRow(title = "已执行", detail = "自检 · 部署 · profile 自检", showTopSeparator = false)
         GlasmioListRow(title = "中断于", detail = state.rootTitle.ifBlank { "利用链" })
         GlasmioListRow(title = "下一步", detail = "重启设备后再试")
     }

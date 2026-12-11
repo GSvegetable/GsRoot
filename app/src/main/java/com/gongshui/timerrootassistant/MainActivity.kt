@@ -65,7 +65,7 @@ class MainActivity : ComponentActivity(), GsRootActions {
     private var reportText by mutableStateOf("尚未检测。")
     private var deviceFacts by mutableStateOf<List<Pair<String, String>>>(emptyList())
     private var adbPort by mutableStateOf<Int?>(null)
-    private var shizukuStatus by mutableStateOf("Shizuku：尚未检测")
+    private var shizukuStatus by mutableStateOf("无线配对：尚未检测")
 
     private val permissionRequestCode = 1001
 
@@ -81,9 +81,9 @@ class MainActivity : ComponentActivity(), GsRootActions {
                 runOnUiThread {
                     appendReportLine(
                         if (grantResult == PackageManager.PERMISSION_GRANTED)
-                            "Shizuku 授权：用户已允许 GsRoot。"
+                            "服务授权：用户已允许 GsRoot。"
                         else
-                            "Shizuku 授权：用户未允许，未执行任何特权操作。",
+                            "服务授权：用户未允许，未执行任何特权操作。",
                     )
                     if (grantResult == PackageManager.PERMISSION_GRANTED && setupStep < SetupStep.Ready) {
                         setupStep = SetupStep.Ready
@@ -191,7 +191,7 @@ class MainActivity : ComponentActivity(), GsRootActions {
 
     private fun refreshShizukuStatus() {
         if (!Shizuku.pingBinder()) {
-            shizukuStatus = "内置 Shizuku 服务：尚未启动或连接不可用。"
+            shizukuStatus = "无线配对：尚未建立。"
             return
         }
         try {
@@ -205,8 +205,8 @@ class MainActivity : ComponentActivity(), GsRootActions {
                     else -> "UID " + uid + "（其他身份）"
                 }
             }
-            shizukuStatus = "服务在线 · 运行身份：" + identity +
-                " · 本应用授权：" + if (permission) "已授权" else "尚未授权"
+            shizukuStatus = "无线配对：已建立 · 身份：" + identity +
+                " · 应用授权：" + if (permission) "已授权" else "未授权"
             if (permission && setupStep < SetupStep.Ready) {
                 setupStep = SetupStep.Ready
             }
@@ -278,7 +278,7 @@ class MainActivity : ComponentActivity(), GsRootActions {
             showToast("请等待当前配对操作结束")
             return
         }
-        appendReportLine("开始无线调试配对：本机端口 " + port + "。配对码不会写入诊断报告。")
+        appendReportLine("开始无线配对：本机端口 " + port + "。配对码不会写入诊断报告。")
         pairingExecutor.execute {
             val result = runCatching {
                 val keyStore = PreferenceAdbKeyStore(getSharedPreferences("adb_pairing_keys", MODE_PRIVATE))
@@ -292,7 +292,7 @@ class MainActivity : ComponentActivity(), GsRootActions {
                 if (isFinishing || isDestroyed) return@runOnUiThread
                 val error = result.exceptionOrNull()
                 if (result.isSuccess) {
-                    appendReportLine("无线调试配对成功。只完成 ADB 配对，不代表 Shizuku Server 已启动。")
+                    appendReportLine("无线配对握手完成。配对只授权本机 ADB 访问，尚未建立无线连接。")
                     advanceTo(2)
                     showToast("配对成功")
                 } else {
@@ -317,7 +317,7 @@ class MainActivity : ComponentActivity(), GsRootActions {
         }
         if (Shizuku.pingBinder()) {
             advanceTo(SetupStep.Ready)
-            showToast("Shizuku 已在线")
+            showToast("无线配对已建立")
             return
         }
         if (!pairingInProgress.compareAndSet(false, true)) {
@@ -327,7 +327,7 @@ class MainActivity : ComponentActivity(), GsRootActions {
         val binderLatch = CountDownLatch(1)
         val binderListener = Shizuku.OnBinderReceivedListener { binderLatch.countDown() }
         Shizuku.addBinderReceivedListener(binderListener)
-        appendReportLine("用户已确认通过本机 ADB TLS 连接启动 Shizuku；目标端口：" + port + "。")
+        appendReportLine("无线配对：启动本机服务；目标端口：" + port + "。")
         pairingExecutor.execute {
             val result = runCatching {
                 val output = AdbServerStarter(this).start(port)
@@ -344,13 +344,13 @@ class MainActivity : ComponentActivity(), GsRootActions {
                 Shizuku.removeBinderReceivedListener(binderListener)
                 if (isFinishing || isDestroyed) return@runOnUiThread
                 if (result.isSuccess) {
-                    appendReportLine("Shizuku Server 已通过 ADB Shell 启动，Binder 已连接。")
+                    appendReportLine("无线配对已建立，本机服务在线。")
                     val outputText = result.getOrNull().orEmpty().trim()
                     if (outputText.isNotBlank()) appendReportLine(outputText)
                     rememberAdbPort(port)
                     advanceTo(3)
                     refreshShizukuStatus()
-                    showToast("Shizuku 已启动")
+                    showToast("无线配对已建立")
                 } else {
                     val error = result.exceptionOrNull()
                     val detail = when (error) {
@@ -359,11 +359,11 @@ class MainActivity : ComponentActivity(), GsRootActions {
                         is java.net.SocketTimeoutException ->
                             "ADB TLS 连接或启动响应超时。请检查无线调试状态后重试。"
                         is java.util.concurrent.TimeoutException ->
-                            "启动器已执行，但没有收到 Shizuku Binder。不要连续重复启动。"
+                            "启动器已执行，但没有收到服务连接。不要连续重复启动。"
                         else ->
                             "启动失败（" + (error?.javaClass?.simpleName ?: "未知错误") + "）。"
                     }
-                    appendReportLine("Shizuku 启动失败：" + detail)
+                    appendReportLine("无线配对失败：" + detail)
                     showToast(detail)
                 }
             }
@@ -372,7 +372,7 @@ class MainActivity : ComponentActivity(), GsRootActions {
 
     override fun requestPermission() {
         if (!Shizuku.pingBinder()) {
-            showToast("Shizuku 尚未连接，请先完成配对与启动")
+            showToast("无线配对尚未建立")
             return
         }
         try {
@@ -546,7 +546,7 @@ class MainActivity : ComponentActivity(), GsRootActions {
         appendReportLine("[内核]")
         appendReportLine("内核版本：" + readProperty("os.version"))
         appendReportLine("")
-        appendReportLine("[Shizuku]")
+        appendReportLine("[无线配对]")
         appendReportLine(shizukuStatus)
         appendReportLine("注意：UID 2000 是 ADB Shell，不是 Root。")
         appendReportLine("")
@@ -557,7 +557,7 @@ class MainActivity : ComponentActivity(), GsRootActions {
             if (target) "设备标识中发现目标型号线索；仍需核对完整构建指纹与内核版本。"
             else "当前公开设备标识未直接匹配目标型号；不能据此判断是否兼容。",
         )
-        appendReportLine("本检测只读取公开设备属性与 Shizuku 状态，不修改系统。")
+        appendReportLine("本检测只读取公开设备属性与无线配对状态，不修改系统。")
 
         deviceFacts = listOf(
             "型号" to (Build.MODEL + " · " + Build.DEVICE),

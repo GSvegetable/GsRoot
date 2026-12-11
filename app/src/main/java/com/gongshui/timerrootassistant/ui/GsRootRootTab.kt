@@ -4,6 +4,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
@@ -36,66 +37,63 @@ import io.github.neoruaa.glasmio.ui.GlasmioButton
 import io.github.neoruaa.glasmio.ui.GlasmioButtonSize
 
 /**
- * The main screen: the app name, one line that says where the chain stands,
- * one list, one button. Everything else lives in a sheet.
+ * The main screen: one line that says where the chain stands, one list, one
+ * button. Everything else lives in a sheet.
  */
 @Composable
 fun RootTab(
     state: GsRootUiState,
     actions: GsRootActions,
+    padding: PaddingValues,
 ) {
     val colors = GlasmioTheme.colors
     val hero = heroOf(state)
 
-    Column(
-        modifier = Modifier
-            .widthIn(max = 600.dp)
-            .fillMaxSize()
-            .verticalScroll(rememberScrollState())
-            .windowInsetsPadding(WindowInsets.navigationBars)
-            .padding(horizontal = 20.dp)
-            .padding(top = 22.dp, bottom = 40.dp),
-    ) {
-        Text(
-            text = GsTab.Root.title,
-            style = IosTypography.largeTitle,
-            color = colors.content,
-        )
-        Spacer(Modifier.height(16.dp))
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            HeroBadge(model = hero)
-            Spacer(Modifier.width(12.dp))
-            Column {
-                Text(
-                    text = hero.title,
-                    style = IosTypography.title3,
-                    color = colors.content,
-                )
-                Spacer(Modifier.height(2.dp))
-                Text(
-                    text = hero.subtitle,
-                    style = IosTypography.subheadline,
-                    color = colors.secondaryContent,
-                )
+    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
+        Column(
+            modifier = Modifier
+                .widthIn(max = 600.dp)
+                .fillMaxSize()
+                .verticalScroll(rememberScrollState())
+                .windowInsetsPadding(WindowInsets.navigationBars)
+                .padding(padding)
+                .padding(bottom = 40.dp),
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                HeroBadge(model = hero)
+                Spacer(Modifier.width(12.dp))
+                Column {
+                    Text(
+                        text = hero.title,
+                        style = IosTypography.title3,
+                        color = colors.content,
+                    )
+                    Spacer(Modifier.height(2.dp))
+                    Text(
+                        text = hero.subtitle,
+                        style = IosTypography.subheadline,
+                        color = colors.secondaryContent,
+                    )
+                }
             }
-        }
-        if (state.running) {
-            Spacer(Modifier.height(16.dp))
-            ProgressTrack(progress = state.progress)
-        }
-        Spacer(Modifier.height(24.dp))
+            if (state.running) {
+                Spacer(Modifier.height(16.dp))
+                ProgressTrack(progress = state.progress)
+            }
+            Spacer(Modifier.height(24.dp))
 
-        when {
-            state.running -> StageList(state = state)
-            state.rootReady -> RootFacts()
-            state.failed -> FailureFacts(state = state)
-            else -> StepList(state = state, actions = actions)
-        }
+            when {
+                state.running -> StageList(state = state)
+                state.rootReady -> RootFacts()
+                state.failed -> FailureFacts(state = state)
+                else -> StepList(state = state, actions = actions)
+            }
 
-        Spacer(Modifier.height(22.dp))
-        PrimaryAction(state = state, actions = actions)
-        Spacer(Modifier.height(10.dp))
-        TertiaryAction(state = state, actions = actions)
+            Spacer(Modifier.height(22.dp))
+            PrimaryAction(state = state, actions = actions)
+            Spacer(Modifier.height(10.dp))
+            TertiaryAction(state = state, actions = actions)
+        }
     }
 }
 
@@ -112,36 +110,36 @@ private fun heroOf(state: GsRootUiState): HeroModel = when {
     state.rootReady -> HeroModel(
         tone = HeroTone.Success,
         icon = GsIcons.Check,
-        title = "已获得临时 Root",
+        title = "已授权",
         subtitle = "uid=0 · 内存态 · 重启后失效",
     )
 
     state.failed -> HeroModel(
         tone = HeroTone.Failure,
         icon = GsIcons.Close,
-        title = "本次没有成功",
-        subtitle = "设备需要重启后才能再次尝试",
+        title = "未完成",
+        subtitle = "需要重启后才能重试",
     )
 
     state.running -> HeroModel(
         tone = HeroTone.Running,
         icon = GsIcons.Bolt,
-        title = "正在获取 Root",
-        subtitle = state.rootTitle.ifBlank { "利用链运行中" } + " · 全程约 30 秒",
+        title = "执行中",
+        subtitle = state.rootTitle.ifBlank { "利用链运行中" } + " · 约 30 秒",
     )
 
     state.ready -> HeroModel(
         tone = HeroTone.Accent,
         icon = GsIcons.Bolt,
-        title = "准备就绪",
+        title = "就绪",
         subtitle = "V19.1 · 仅适配 iQOO Pad 2",
     )
 
     else -> HeroModel(
         tone = HeroTone.Neutral,
         icon = state.nextStep.icon(),
-        title = "还差 " + (SetupStep.Ready - state.setupStep) + " 步",
-        subtitle = "下一步：" + state.nextStep.title,
+        title = "未就绪",
+        subtitle = state.nextStep.pending,
     )
 }
 
@@ -216,9 +214,9 @@ private fun PrimaryAction(
     val action = when {
         state.rootReady -> PrimaryActionModel("打开终端", true, false) { actions.openTerminal() }
         state.failed -> PrimaryActionModel("重启设备", true, true) { actions.rebootDevice() }
-        state.running -> PrimaryActionModel("请勿关闭应用", false, false) {}
+        state.running -> PrimaryActionModel("执行中", false, false) {}
         state.ready -> PrimaryActionModel("获取 Root", true, false) { actions.startRoot() }
-        else -> PrimaryActionModel("继续", true, false) { actions.openStep(state.setupStep) }
+        else -> PrimaryActionModel(state.nextStep.action, true, false) { actions.openStep(state.setupStep) }
     }
     GlasmioButton(
         onClick = action.onClick,
@@ -239,9 +237,9 @@ private fun TertiaryAction(
 ) {
     val colors = GlasmioTheme.colors
     val (label, onClick) = when {
-        state.running -> "查看实时日志" to { actions.openLog() }
-        state.rootReady || state.failed -> "查看完整日志" to { actions.openLog() }
-        else -> "这次操作会发生什么" to { actions.openRisk() }
+        state.running -> "实时日志" to { actions.openLog() }
+        state.rootReady || state.failed -> "完整日志" to { actions.openLog() }
+        else -> "执行范围" to { actions.openRisk() }
     }
     Text(
         text = label,

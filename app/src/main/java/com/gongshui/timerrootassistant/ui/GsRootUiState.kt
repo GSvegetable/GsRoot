@@ -3,11 +3,11 @@ package com.gongshui.timerrootassistant.ui
 import com.gongshui.timerrootassistant.root.RootController
 
 /** The four things that have to be true before the chain may run. */
-enum class SetupStep(val title: String) {
-    Wireless("打开无线调试"),
-    Pairing("配对无线调试"),
-    Service("启动内置 Shizuku"),
-    Permission("授予 GsRoot 权限");
+enum class SetupStep(val title: String, val pending: String, val action: String) {
+    Wireless("无线调试", "无线调试未开启", "打开系统设置"),
+    Pairing("配对码", "配对码未填写", "填写配对码"),
+    Service("无线配对", "无线配对未建立", "建立连接"),
+    Permission("权限", "权限未授予", "申请权限");
 
     companion object {
         /** Every step is done; the exploit chain may run. */

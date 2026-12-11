@@ -39,6 +39,29 @@ private fun PathBuilder.circle(cx: Float, cy: Float, r: Float) {
     close()
 }
 
+/** A filled disc. */
+private fun PathBuilder.dot(cx: Float, cy: Float, r: Float) {
+    moveTo(cx - r, cy)
+    arcTo(r, r, 0f, false, true, cx + r, cy)
+    arcTo(r, r, 0f, false, true, cx - r, cy)
+    close()
+}
+
+/** Solid glyphs, for marks that are discs rather than strokes. */
+private fun filledGlyph(name: String, build: PathBuilder.() -> Unit): ImageVector =
+    ImageVector.Builder(
+        name = name,
+        defaultWidth = 24.dp,
+        defaultHeight = 24.dp,
+        viewportWidth = 24f,
+        viewportHeight = 24f,
+    ).apply {
+        path(
+            fill = SolidColor(Color.Black),
+            pathBuilder = build,
+        )
+    }.build()
+
 object GsIcons {
     val Wifi: ImageVector = glyph("Wifi") {
         moveTo(5f, 12.5f)
@@ -203,6 +226,12 @@ object GsIcons {
         close()
     }
 
+    val More: ImageVector = filledGlyph("More") {
+        dot(6f, 12f, 1.7f)
+        dot(12f, 12f, 1.7f)
+        dot(18f, 12f, 1.7f)
+    }
+
     val Sun: ImageVector = glyph("Sun") {
         circle(12f, 12f, 4f)
         moveTo(12f, 3f)
@@ -222,4 +251,11 @@ object GsIcons {
         moveTo(17f, 7f)
         lineTo(18.4f, 5.6f)
     }
+}
+
+/** The mark that stands for a destination in the primary column. */
+internal fun GsTab.icon(): ImageVector = when (this) {
+    GsTab.Root -> GsIcons.Bolt
+    GsTab.Device -> GsIcons.Device
+    GsTab.Settings -> GsIcons.Sliders
 }

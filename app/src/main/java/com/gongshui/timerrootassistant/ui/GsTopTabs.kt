@@ -6,18 +6,19 @@ package com.gongshui.timerrootassistant.ui
  * glasmio-ui/src/main/java/io/github/neoruaa/glasmio/ui/GlasmioTabBar.kt),
  * Copyright the Glasmio authors, licensed under the Apache License 2.0.
  *
- * GsRoot has neither a search field nor a primary sidebar, so the trailing
- * search action and the leading sidebar action are removed and an item
- * carries only a key and a label. Everything that shapes the feel is
- * unchanged: the navigation glass backplate, the native control lens that
- * lifts and refracts the selected tab, the press highlight that follows the
- * indicator, and the drag motion between tabs.
+ * GsRoot has no search field, so the trailing search action is removed and an
+ * item carries only a key and a label. The leading sidebar action is kept:
+ * it drives the framework's tab morph into the primary column. Everything
+ * that shapes the feel is unchanged: the navigation glass backplate, the
+ * native control lens that lifts and refracts the selected tab, the press
+ * highlight that follows the indicator, and the drag motion between tabs.
  */
 
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.EaseOut
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Row
@@ -33,6 +34,7 @@ import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -49,7 +51,10 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.layer.drawLayer
+import androidx.compose.ui.graphics.rememberGraphicsLayer
 import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.layout
@@ -68,6 +73,7 @@ import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.toIntSize
 import com.kyant.capsule.ContinuousRoundedRectangle
 import com.kyant.shapes.Capsule
 import io.github.neoruaa.glasmio.core.IosTypography
@@ -90,6 +96,8 @@ import io.github.neoruaa.glasmio.glass.render.drawPlainBackdrop
 import io.github.neoruaa.glasmio.glass.render.isRuntimeShaderSupported
 import io.github.neoruaa.glasmio.glass.render.rememberGlassMaterialContext
 import io.github.neoruaa.glasmio.glass.warmupNativeSheetGlass
+import io.github.neoruaa.glasmio.ui.GlasmioSidebarToggleIcon
+import io.github.neoruaa.glasmio.ui.LocalGlasmioTabBarPresentation
 import kotlinx.coroutines.launch
 import kotlin.math.PI
 import kotlin.math.abs
@@ -108,11 +116,13 @@ object GsTopTabDefaults {
     val Height = 44.dp
     val ContentPadding = 4.dp
     val IndicatorHeight = 36.dp
+    val ActionWidth = 54.dp
 
     /** The bar hugs this width; a caller's smaller maximum width compresses its cells. */
     @Composable
-    fun <T> preferredWidth(items: List<GsTabEntry<T>>): Dp =
-        tabBarNaturalWidths(items).fold(ContentPadding * 2) { total, width -> total + width }
+    fun <T> preferredWidth(items: List<GsTabEntry<T>>, showsSidebar: Boolean = false): Dp =
+        tabBarNaturalWidths(items).fold(ContentPadding * 2) { total, width -> total + width } +
+            if (showsSidebar) ActionWidth else 0.dp
 }
 
 @Composable
@@ -150,11 +160,18 @@ fun <T> GsTopTabs(
     onSelected: (T) -> Unit,
     modifier: Modifier = Modifier,
     onReselect: ((T) -> Unit)? = null,
+    onSidebarToggle: (() -> Unit)? = null,
+    sidebarToggleLabel: String = "显示侧边栏",
     backdrop: Backdrop = LocalGlassBackdrop.current,
 ) {
     require(items.map { it.key }.distinct().size == items.size) { "Duplicate tab keys" }
     val colors = LocalGlassColors.current
     val appearance = LocalGlassAppearance.current
+    val presentation = LocalGlasmioTabBarPresentation.current
+    val isInteractive = presentation.interactive
+    SideEffect { presentation.onMaterialEndpoint(colors, appearance) }
+    val previewLayer = rememberGraphicsLayer()
+    val previewDisplayLayer = rememberGraphicsLayer()
     val labelsBackdrop = rememberLayerBackdrop()
     val trackBackdrop = rememberLayerBackdrop()
     val indicatorBackdrop = rememberCombinedBackdrop(backdrop, trackBackdrop)
@@ -172,20 +189,57 @@ fun <T> GsTopTabs(
     var coordinates by remember { mutableStateOf<LayoutCoordinates?>(null) }
     val labelStyle = IosTypography.body.copy(fontWeight = FontWeight.SemiBold)
     val naturalWidths = tabBarNaturalWidths(items)
-    val naturalWidth = naturalWidths.fold(GsTopTabDefaults.ContentPadding * 2) { total, width -> total + width }
+    val sidebarWidth = if (onSidebarToggle != null) GsTopTabDefaults.ActionWidth else 0.dp
+    val naturalWidth = naturalWidths.fold(GsTopTabDefaults.ContentPadding * 2 + sidebarWidth) { total, width -> total + width }
 
     BoxWithConstraints(
         modifier.width(naturalWidth).swipeBackExcluded().height(GsTopTabDefaults.Height)
-            .selectableGroup()
-            .onGloballyPositioned { coordinates = it },
+            .graphicsLayer {
+                // The hidden source must still draw while exporting its unattenuated preview.
+                alpha = if (presentation.capturesPreview) 1f else presentation.contentAlpha().coerceIn(0f, 1f)
+            }
+            .drawWithContent {
+                if (presentation.capturesPreview) {
+                    clipRect(0f, 0f, 0f, 0f) { this@drawWithContent.drawContent() }
+                    presentation.onPreviewLayer(previewLayer, size.toIntSize())
+                    if (presentation.drawsContentInPlace) {
+                        val opacity = presentation.contentAlpha().coerceIn(0f, 1f)
+                        if (opacity >= 1f) drawLayer(previewLayer)
+                        else if (opacity > 0f) {
+                            // Apply opacity to a display wrapper, never to the exported layer.
+                            previewDisplayLayer.record { drawLayer(previewLayer) }
+                            previewDisplayLayer.alpha = opacity
+                            drawLayer(previewDisplayLayer)
+                        }
+                    }
+                } else if (presentation.drawsContentInPlace) drawContent()
+            }
+            .then(if (isInteractive) Modifier.selectableGroup() else Modifier.clearAndSetSemantics { })
+            .layout { measurable, constraints ->
+                val child = measurable.measure(constraints)
+                layout(child.width, child.height) {
+                    // Keep the hidden endpoint placed so its exact capsule bounds remain
+                    // available after actions or insets change with the sidebar expanded.
+                    child.placeWithLayer(0, 0, previewLayer)
+                }
+            }
+            .onGloballyPositioned {
+                coordinates = it
+                presentation.onSurfaceBounds(it.boundsInWindow())
+            },
     ) {
         val surfaceWidthPx = constraints.maxWidth.toFloat()
         val paddingPx = with(density) { GsTopTabDefaults.ContentPadding.toPx() }
         val totalWidthPx = (surfaceWidthPx - paddingPx * 2f).coerceAtLeast(1f)
+        val actionCount = if (onSidebarToggle != null) 1 else 0
+        val actionWidthPx = if (actionCount == 0) 0f
+        else minOf(with(density) { GsTopTabDefaults.ActionWidth.toPx() }, totalWidthPx / actionCount)
+        val sidebarWidthPx = actionWidthPx
         val labelWidthsPx = naturalWidths.map { with(density) { it.toPx() } }
-        val labelRatio = totalWidthPx / labelWidthsPx.sum().coerceAtLeast(1f)
+        val labelSpace = (totalWidthPx - actionWidthPx * actionCount).coerceAtLeast(.001f)
+        val labelRatio = labelSpace / labelWidthsPx.sum().coerceAtLeast(1f)
         val widthsPx = labelWidthsPx.map { (it * labelRatio).coerceAtLeast(.001f) }
-        val lefts = widthsPx.runningFold(0f, Float::plus).dropLast(1)
+        val lefts = widthsPx.runningFold(sidebarWidthPx, Float::plus).dropLast(1)
         val centers = widthsPx.indices.map { lefts[it] + widthsPx[it] / 2f }
         val currentWidths by rememberUpdatedState(widthsPx)
         val currentCenters by rememberUpdatedState(centers)
@@ -240,11 +294,16 @@ fun <T> GsTopTabs(
             derivedStateOf { animation.widthPx.roundToInt().coerceAtLeast(1) }
         }
         var previousSelection by remember(animation) { mutableIntStateOf(selectedIndex) }
-        LaunchedEffect(animation, selectedIndex, centers, widthsPx) {
+        LaunchedEffect(animation, isInteractive, selectedIndex, centers, widthsPx) {
             val selectionChanged = previousSelection != selectedIndex
             previousSelection = selectedIndex
             val index = selectedIndex.coerceAtLeast(0)
-            if (selectionChanged || !animation.isDragging) {
+            if (!isInteractive) {
+                // Keep the sidebar transition's hidden tab preview at its current endpoint.
+                animation.cancelPress()
+                animation.snapTo(centers[index], widthsPx[index])
+                dragOffset.snapTo(0f)
+            } else if (selectionChanged || !animation.isDragging) {
                 if (selectionChanged || animation.isMoving) {
                     animation.moveTo(centers[index], widthsPx[index])
                 } else {
@@ -273,6 +332,7 @@ fun <T> GsTopTabs(
         val highlight = remember(scope, animation) {
             InteractiveHighlight(scope) { size, _ -> Offset(highlightCenterX(), size.height / 2f) }
         }
+        LaunchedEffect(highlight, isInteractive) { if (!isInteractive) highlight.cancelPress() }
         val longDimension = with(density) { surfaceWidthPx.toDp().value }.coerceAtLeast(44f)
         val springProgress = if (longDimension < 120f) 0f else ((longDimension - 44f) / 116f).coerceIn(0f, 1f)
         val pressed = highlight.isPressed
@@ -291,6 +351,7 @@ fun <T> GsTopTabs(
         }
         Box(Modifier.fillMaxSize().graphicsLayer {
                 translationX = panelOffset()
+                alpha = if (presentation.backgroundVisible()) 1f else 0f
             }
             .then(if (appearance.usesBackdrop) Modifier.layerBackdrop(trackBackdrop) else Modifier)
             .navigationGlassBackground(
@@ -305,6 +366,16 @@ fun <T> GsTopTabs(
 
         @Composable
         fun RowScope.Labels(interactive: Boolean) {
+            if (onSidebarToggle != null) Box(
+                Modifier.weight(sidebarWidthPx).fillMaxHeight().clip(Capsule())
+                    .then(if (interactive && isInteractive) Modifier
+                        .semantics { contentDescription = sidebarToggleLabel }
+                        .clickable(interactionSource = null, indication = null, role = Role.Button,
+                            onClick = onSidebarToggle) else Modifier),
+                contentAlignment = Alignment.Center,
+            ) {
+                GlasmioSidebarToggleIcon(tint = colors.content)
+            }
             tabs.forEachIndexed { index, item ->
                 val selected = index == selectedIndex
                 Box(
@@ -314,7 +385,7 @@ fun <T> GsTopTabs(
                             scaleX = scale
                             scaleY = scale
                         })
-                        .then(if (interactive) Modifier
+                        .then(if (interactive && isInteractive) Modifier
                             .semantics { contentDescription = item.contentDescription }
                             .selectable(selected, interactionSource = null, indication = null, role = Role.Tab,
                                 onClick = { onUserSelected(item.key) }) else Modifier),
@@ -385,7 +456,7 @@ fun <T> GsTopTabs(
         Box(
             Modifier.fillMaxSize()
                 .padding(
-                    start = with(density) { paddingPx.toDp() },
+                    start = with(density) { (paddingPx + sidebarWidthPx).toDp() },
                     end = GsTopTabDefaults.ContentPadding,
                 )
                 .then(animation.gestureModifier(highlight)),

@@ -47,27 +47,27 @@ private data class StepContent(
 
 private fun stepContent(step: Int): StepContent = when (step) {
     0 -> StepContent(
-        body = "进入「设置 › 开发者选项 › 无线调试」并打开开关。",
-        cta = "打开无线调试设置",
-        note = "打开后返回这里，GsRoot 会继续下一步。",
+        body = "系统开发者选项中的无线调试开关。",
+        cta = "打开系统设置",
+        note = "仅读取状态，不修改系统设置。",
     )
 
     1 -> StepContent(
-        body = "在系统页面点「使用配对码配对设备」，把页面上的端口和 6 位配对码填在这里。",
+        body = "无线调试页面的配对端口与 6 位配对码。",
         cta = "配对",
         note = "连接目标固定为本机 127.0.0.1，不会连接外部主机。",
     )
 
     2 -> StepContent(
-        body = "回到无线调试主页面，读取「IP 地址和端口」里的端口。它与配对端口不同。",
-        cta = "启动服务",
-        note = "只会启动内置 Shizuku 服务，不会执行任意命令，也不会修改分区。",
+        body = "无线调试主页面的连接端口，与配对端口不同。",
+        cta = "建立连接",
+        note = "只启动本机服务，不执行任意命令，也不修改分区。",
     )
 
     else -> StepContent(
-        body = "服务在线后申请授权，是否允许由你决定。",
-        cta = "申请授权",
-        note = "拒绝不会影响设备，只是不执行后续操作。",
+        body = "服务在线后申请 GsRoot 的运行权限。",
+        cta = "申请权限",
+        note = "拒绝不影响设备，只是不执行后续操作。",
     )
 }
 

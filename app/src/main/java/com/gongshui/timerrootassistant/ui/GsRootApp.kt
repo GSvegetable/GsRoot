@@ -1,130 +1,186 @@
 package com.gongshui.timerrootassistant.ui
 
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.statusBarsPadding
-import androidx.compose.material3.Text
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.ui.Alignment
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.drawWithContent
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.unit.dp
-import com.kyant.capsule.ContinuousRoundedRectangle
 import io.github.neoruaa.glasmio.core.GlasmioTheme
-import io.github.neoruaa.glasmio.core.IosTypography
-import io.github.neoruaa.glasmio.glass.GlassSurface
-import io.github.neoruaa.glasmio.glass.GlasmioBackdropHost
 import io.github.neoruaa.glasmio.glass.LocalBlurBackdrop
-import io.github.neoruaa.glasmio.glass.LocalGlassBackdrop
+import io.github.neoruaa.glasmio.glass.rememberGlasmioMenuAnchorState
+import io.github.neoruaa.glasmio.glass.render.backdrops.rememberLayerBackdrop
+import io.github.neoruaa.glasmio.scaffold.GlasmioAdaptiveNavigationScaffold
+import io.github.neoruaa.glasmio.scaffold.GlasmioNavigationLayout
+import io.github.neoruaa.glasmio.scaffold.GlasmioNavigationScaffold
+import io.github.neoruaa.glasmio.scaffold.navigation.GlasmioNavHeaderMotion
+import io.github.neoruaa.glasmio.scaffold.GlasmioNavigationOperation
+import io.github.neoruaa.glasmio.scaffold.rememberGlasmioAdaptiveNavigationState
 import io.github.neoruaa.glasmio.ui.GlasmioAlertButtonRole
 import io.github.neoruaa.glasmio.ui.GlasmioAlertButtonSpec
 import io.github.neoruaa.glasmio.ui.GlasmioAlertDialog
 import io.github.neoruaa.glasmio.ui.GlasmioBottomSheet
+import io.github.neoruaa.glasmio.ui.GlasmioMenu
+import io.github.neoruaa.glasmio.ui.GlasmioMenuItem
 
 /**
- * The whole GsRoot interface: a wallpaper, a capsule of destinations at the
- * top, and sheets for anything that needs its own space.
+ * The whole GsRoot interface.
  *
- * Nothing here is glass on glass: content sits on the system background,
- * controls float above it.
+ * The navigation lives in the framework's own shell: the destinations sit in a
+ * capsule at the top of the toolbar, and the leading sidebar action morphs
+ * that capsule into the primary column. Everything below is the page.
  */
 @Composable
 fun GsRootApp(
     state: GsRootUiState,
     actions: GsRootActions,
 ) {
-    GlasmioTheme(isDark = state.isDark) {
-        GlasmioBackdropHost(
-            modifier = Modifier.fillMaxSize(),
-            sampledContentClipped = true,
-            sampledContent = { source ->
-                GsRootStage(
-                    isDark = state.isDark,
-                    modifier = Modifier
-                        .drawWithContent {
-                            if (drawContext.graphicsLayer === source.graphicsLayer) drawContent()
-                        }
-                        .graphicsLayer(),
-                )
-            },
-            overlayContent = {
-                CompositionLocalProvider(LocalBlurBackdrop provides LocalGlassBackdrop.current) {
-                    Box(Modifier.fillMaxSize()) {
-                        Column(Modifier.fillMaxSize()) {
-                            GsTopBar(
+    GlasmioTheme(isDark = state.isDark, typography = gsTypography()) {
+        val adaptive = rememberGlasmioAdaptiveNavigationState()
+        val navigationBackdrop = rememberLayerBackdrop()
+        val menuAnchor = rememberGlasmioMenuAnchorState()
+        var menuExpanded by remember { mutableStateOf(false) }
+        var committedTab by remember { mutableStateOf(state.tab) }
+        val headerMotion = remember { GlasmioNavHeaderMotion(state.tab) { _, _, _ -> GlasmioNavigationOperation.Tab } }
+        val entries = remember { GsTab.entries.map { GsTabEntry(it, it.label) } }
+
+        // The title belongs to the page, so a destination change publishes the
+        // new key to the header registry.
+        androidx.compose.runtime.LaunchedEffect(state.tab) {
+            if (committedTab != state.tab) {
+                committedTab = state.tab
+                headerMotion.finish(state.tab)
+            }
+        }
+
+        CompositionLocalProvider(LocalBlurBackdrop provides navigationBackdrop) {
+            GlasmioAdaptiveNavigationScaffold(
+                state = adaptive,
+                contentBackdrop = navigationBackdrop,
+                layout = GlasmioNavigationLayout.TopTabs,
+                sidebar = {
+                    GsSidebar(
+                        state = state,
+                        actions = actions,
+                        onCollapse = { adaptive.sidebarExpanded = false },
+                    )
+                },
+            ) {
+                GlasmioNavigationScaffold(
+                    motion = headerMotion,
+                    contentBackdrop = navigationBackdrop,
+                    header = { entryKey ->
+                        key(entryKey) {
+                            gsHeaderSpec(
                                 state = state,
                                 actions = actions,
-                                modifier = Modifier.statusBarsPadding(),
+                                menuAnchor = menuAnchor,
+                                onOpenMenu = { menuExpanded = true },
                             )
-                            // A tablet is wide; the column keeps a readable width.
-                            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
-                                when (state.tab) {
-                                    GsTab.Root -> RootTab(state = state, actions = actions)
-                                    GsTab.Device -> DeviceTab(state = state, actions = actions)
-                                    GsTab.Settings -> SettingsTab(state = state, actions = actions)
-                                }
-                                if (state.toast != null) {
-                                    Toast(
-                                        text = state.toast,
-                                        modifier = Modifier
-                                            .align(Alignment.TopCenter)
-                                            .padding(top = 10.dp),
-                                    )
-                                }
-                            }
                         }
+                    },
+                    topBar = { availableWidth ->
+                        GsTopTabs(
+                            items = entries,
+                            selectedKey = state.tab,
+                            onSelected = { actions.selectTab(it) },
+                            onSidebarToggle = { adaptive.toggleSidebar() },
+                            sidebarToggleLabel = if (adaptive.sidebarExpanded) "隐藏侧栏" else "显示侧栏",
+                            modifier = Modifier.widthIn(max = minOf(560.dp, availableWidth)),
+                        )
+                    },
+                    topBarPreferredWidth = minOf(
+                        560.dp,
+                        GsTopTabDefaults.preferredWidth(entries, showsSidebar = true),
+                    ),
+                ) { padding ->
+                    GsPage(
+                        state = state,
+                        actions = actions,
+                        padding = padding,
+                    )
+                }
 
-                        val sheet = state.sheet
-                        if (sheet != null) {
-                            GlasmioBottomSheet(
-                                onDismissRequest = { actions.closeSheet() },
-                                title = sheetTitle(state),
-                            ) {
-                                when (sheet) {
-                                    GsSheet.Step -> StepSheet(state = state, actions = actions)
-                                    GsSheet.Terminal -> TerminalSheet(state = state, actions = actions)
-                                    GsSheet.Log -> LogSheet(state = state)
-                                    GsSheet.Risk -> RiskSheet(actions = actions)
-                                }
-                            }
-                        }
-
-                        val confirm = state.confirm
-                        if (confirm != null) {
-                            GlasmioAlertDialog(
-                                visible = true,
-                                title = confirm.title,
-                                message = confirm.message,
-                                onDismissRequest = { actions.dismissConfirm() },
-                                buttons = listOf(
-                                    GlasmioAlertButtonSpec(
-                                        label = "取消",
-                                        onClick = { actions.dismissConfirm() },
-                                        role = GlasmioAlertButtonRole.Cancel,
-                                    ),
-                                    GlasmioAlertButtonSpec(
-                                        label = confirm.confirmLabel,
-                                        onClick = {
-                                            actions.dismissConfirm()
-                                            confirm.onConfirm()
-                                        },
-                                        role = if (confirm.destructive) {
-                                            GlasmioAlertButtonRole.Destructive
-                                        } else {
-                                            GlasmioAlertButtonRole.Default
-                                        },
-                                    ),
-                                ),
-                            )
+                val sheet = state.sheet
+                if (sheet != null) {
+                    GlasmioBottomSheet(
+                        onDismissRequest = { actions.closeSheet() },
+                        title = sheetTitle(state),
+                    ) {
+                        when (sheet) {
+                            GsSheet.Step -> StepSheet(state = state, actions = actions)
+                            GsSheet.Terminal -> TerminalSheet(state = state, actions = actions)
+                            GsSheet.Log -> LogSheet(state = state)
+                            GsSheet.Risk -> RiskSheet(actions = actions)
                         }
                     }
                 }
-            },
-        )
+
+                val confirm = state.confirm
+                if (confirm != null) {
+                    GlasmioAlertDialog(
+                        visible = true,
+                        title = confirm.title,
+                        message = confirm.message,
+                        onDismissRequest = { actions.dismissConfirm() },
+                        buttons = listOf(
+                            GlasmioAlertButtonSpec(
+                                label = "取消",
+                                onClick = { actions.dismissConfirm() },
+                                role = GlasmioAlertButtonRole.Cancel,
+                            ),
+                            GlasmioAlertButtonSpec(
+                                label = confirm.confirmLabel,
+                                onClick = {
+                                    actions.dismissConfirm()
+                                    confirm.onConfirm()
+                                },
+                                role = if (confirm.destructive) {
+                                    GlasmioAlertButtonRole.Destructive
+                                } else {
+                                    GlasmioAlertButtonRole.Default
+                                },
+                            ),
+                        ),
+                    )
+                }
+
+                GlasmioMenu(
+                    expanded = menuExpanded,
+                    onExpandedChange = { menuExpanded = it },
+                    itemCount = 3,
+                    menuAnchorState = menuAnchor,
+                    expandFromAnchor = androidx.compose.ui.Alignment.End,
+                    anchor = {},
+                ) { backdrop, close ->
+                    GlasmioMenuItem(
+                        title = "分享诊断报告",
+                        onClick = { actions.shareReport(); close() },
+                        backdrop = backdrop,
+                        icon = { GsMenuIcon(GsIcons.Share) },
+                    )
+                    GlasmioMenuItem(
+                        title = "检查 Root 通道",
+                        onClick = { actions.checkRootChannel(); close() },
+                        backdrop = backdrop,
+                        icon = { GsMenuIcon(GsIcons.Shield) },
+                    )
+                    GlasmioMenuItem(
+                        title = "重启设备",
+                        onClick = { actions.rebootDevice(); close() },
+                        destructive = true,
+                        backdrop = backdrop,
+                        icon = { GsMenuIcon(GsIcons.Restart) },
+                    )
+                }
+            }
+        }
     }
 }
 
@@ -132,22 +188,6 @@ private fun sheetTitle(state: GsRootUiState): String = when (state.sheet) {
     GsSheet.Step -> SetupStep.entries[state.sheetStep.coerceIn(0, SetupStep.entries.lastIndex)].title
     GsSheet.Terminal -> "Root 终端"
     GsSheet.Log -> "实时日志"
-    GsSheet.Risk -> "这次操作会发生什么"
+    GsSheet.Risk -> "执行范围"
     null -> ""
-}
-
-@Composable
-private fun Toast(text: String, modifier: Modifier = Modifier) {
-    val colors = GlasmioTheme.colors
-    GlassSurface(
-        modifier = modifier,
-        shape = ContinuousRoundedRectangle(22.dp),
-    ) {
-        Text(
-            text = text,
-            style = IosTypography.subheadline,
-            color = colors.content,
-            modifier = Modifier.padding(horizontal = 18.dp, vertical = 10.dp),
-        )
-    }
 }

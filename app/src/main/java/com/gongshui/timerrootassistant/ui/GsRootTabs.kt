@@ -1,6 +1,8 @@
 package com.gongshui.timerrootassistant.ui
 
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
@@ -16,6 +18,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import io.github.neoruaa.glasmio.core.GlasmioTheme
@@ -31,43 +34,44 @@ import io.github.neoruaa.glasmio.ui.GlasmioSectionTitle
 fun DeviceTab(
     state: GsRootUiState,
     actions: GsRootActions,
+    padding: PaddingValues,
 ) {
     val colors = GlasmioTheme.colors
-    Column(
-        modifier = Modifier
-            .widthIn(max = 600.dp)
-            .fillMaxSize()
-            .verticalScroll(rememberScrollState())
-            .windowInsetsPadding(WindowInsets.navigationBars)
-            .padding(horizontal = 20.dp)
-            .padding(top = 22.dp, bottom = 40.dp),
-    ) {
-        Text(text = GsTab.Device.title, style = IosTypography.largeTitle, color = colors.content)
-        Spacer(Modifier.height(4.dp))
-        Text(
-            text = "只读信息，来自系统公开属性。",
-            style = IosTypography.subheadline,
-            color = colors.secondaryContent,
-        )
-        Spacer(Modifier.height(22.dp))
+    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
+        Column(
+            modifier = Modifier
+                .widthIn(max = 600.dp)
+                .fillMaxSize()
+                .verticalScroll(rememberScrollState())
+                .windowInsetsPadding(WindowInsets.navigationBars)
+                .padding(padding)
+                .padding(bottom = 40.dp),
+        ) {
+            Text(
+                text = "只读信息，来自系统公开属性。",
+                style = IosTypography.subheadline,
+                color = colors.secondaryContent,
+            )
+            Spacer(Modifier.height(22.dp))
 
-        GlasmioSectionTitle("硬件")
-        GlasmioGroupedList(Modifier.fillMaxWidth()) {
-            state.deviceFacts.forEachIndexed { index, fact ->
-                GlasmioListRow(
-                    title = fact.first,
-                    detail = fact.second,
-                    showTopSeparator = index != 0,
-                )
+            GlasmioSectionTitle("硬件")
+            GlasmioGroupedList(Modifier.fillMaxWidth()) {
+                state.deviceFacts.forEachIndexed { index, fact ->
+                    GlasmioListRow(
+                        title = fact.first,
+                        detail = fact.second,
+                        showTopSeparator = index != 0,
+                    )
+                }
             }
-        }
 
-        Spacer(Modifier.height(24.dp))
-        GlasmioSectionTitle("诊断报告")
-        MonoBlock(text = state.reportText.ifBlank { "尚未生成报告。" }, maxHeight = 320.dp)
-        Spacer(Modifier.height(14.dp))
-        GlasmioButton(onClick = { actions.shareReport() }, modifier = Modifier.fillMaxWidth()) {
-            Text(text = "分享报告", style = IosTypography.headline, color = colors.accent)
+            Spacer(Modifier.height(24.dp))
+            GlasmioSectionTitle("诊断报告")
+            MonoBlock(text = state.reportText.ifBlank { "尚未生成报告。" }, maxHeight = 320.dp)
+            Spacer(Modifier.height(14.dp))
+            GlasmioButton(onClick = { actions.shareReport() }, modifier = Modifier.fillMaxWidth()) {
+                Text(text = "分享报告", style = IosTypography.headline, color = colors.accent)
+            }
         }
     }
 }
@@ -77,66 +81,68 @@ fun DeviceTab(
 fun SettingsTab(
     state: GsRootUiState,
     actions: GsRootActions,
+    padding: PaddingValues,
 ) {
     val colors = GlasmioTheme.colors
-    Column(
-        modifier = Modifier
-            .widthIn(max = 600.dp)
-            .fillMaxSize()
-            .verticalScroll(rememberScrollState())
-            .windowInsetsPadding(WindowInsets.navigationBars)
-            .padding(horizontal = 20.dp)
-            .padding(top = 22.dp, bottom = 40.dp),
-    ) {
-        Text(text = GsTab.Settings.title, style = IosTypography.largeTitle, color = colors.content)
-        Spacer(Modifier.height(22.dp))
+    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
+        Column(
+            modifier = Modifier
+                .widthIn(max = 600.dp)
+                .fillMaxSize()
+                .verticalScroll(rememberScrollState())
+                .windowInsetsPadding(WindowInsets.navigationBars)
+                .padding(padding)
+                .padding(bottom = 40.dp),
+        ) {
+            Spacer(Modifier.height(22.dp))
 
-        GlasmioSectionTitle("外观")
-        GlasmioGroupedList(Modifier.fillMaxWidth()) {
-            Appearance.entries.forEachIndexed { index, option ->
-                val selected = state.appearance == option
+            GlasmioSectionTitle("外观")
+            GlasmioGroupedList(Modifier.fillMaxWidth()) {
+                Appearance.entries.forEachIndexed { index, option ->
+                    val selected = state.appearance == option
+                    GlasmioListRow(
+                        title = option.label,
+                        trailing = {
+                            if (selected) {
+                                Icon(
+                                    imageVector = GsIcons.Check,
+                                    contentDescription = null,
+                                    tint = colors.accent,
+                                    modifier = Modifier.size(18.dp),
+                                )
+                            }
+                        },
+                        onClick = { actions.setAppearance(option) },
+                        showTopSeparator = index != 0,
+                    )
+                }
+            }
+
+            Spacer(Modifier.height(24.dp))
+            GlasmioSectionTitle("关于")
+            GlasmioGroupedList(Modifier.fillMaxWidth()) {
+                GlasmioListRow(title = "版本", detail = state.versionName, showTopSeparator = false)
+                GlasmioListRow(title = "利用载荷", detail = "timer_vivo19")
+                GlasmioListRow(title = "内核 profile", detail = "V19.1 · iPA2453")
+            }
+            GlasmioGroupedTableFooter("载荷与 profile 的 md5 由 CI 与设备端各校验一次。")
+
+            Spacer(Modifier.height(24.dp))
+            GlasmioSectionTitle("设备")
+            GlasmioGroupedList(Modifier.fillMaxWidth()) {
                 GlasmioListRow(
-                    title = option.label,
-                    trailing = {
-                        if (selected) {
-                            Icon(
-                                imageVector = GsIcons.Check,
-                                contentDescription = null,
-                                tint = colors.accent,
-                                modifier = Modifier.size(18.dp),
-                            )
-                        }
-                    },
-                    onClick = { actions.setAppearance(option) },
-                    showTopSeparator = index != 0,
+                    title = "检查现有 Root 通道",
+                    detail = "只读",
+                    onClick = { actions.checkRootChannel() },
+                    showTopSeparator = false,
+                )
+                GlasmioListRow(
+                    title = "重启设备",
+                    titleColor = colors.destructive,
+                    onClick = { actions.rebootDevice() },
                 )
             }
+            GlasmioGroupedTableFooter("临时 Root 只存在于内存，重启即失效。")
         }
-
-        Spacer(Modifier.height(24.dp))
-        GlasmioSectionTitle("关于")
-        GlasmioGroupedList(Modifier.fillMaxWidth()) {
-            GlasmioListRow(title = "版本", detail = state.versionName, showTopSeparator = false)
-            GlasmioListRow(title = "利用载荷", detail = "timer_vivo19")
-            GlasmioListRow(title = "内核 profile", detail = "V19.1 · iPA2453")
-        }
-        GlasmioGroupedTableFooter("载荷与 profile 的 md5 由 CI 与设备端各校验一次。")
-
-        Spacer(Modifier.height(24.dp))
-        GlasmioSectionTitle("设备")
-        GlasmioGroupedList(Modifier.fillMaxWidth()) {
-            GlasmioListRow(
-                title = "检查现有 Root 通道",
-                detail = "只读",
-                onClick = { actions.checkRootChannel() },
-                showTopSeparator = false,
-            )
-            GlasmioListRow(
-                title = "重启设备",
-                titleColor = colors.destructive,
-                onClick = { actions.rebootDevice() },
-            )
-        }
-        GlasmioGroupedTableFooter("临时 Root 只存在于内存，重启即失效。")
     }
 }
