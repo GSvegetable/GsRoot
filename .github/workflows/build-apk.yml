@@ -1,0 +1,199 @@
+name: Build GsRoot APK
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - "main"
+    paths:
+      - "app/**"
+      - "adbpairing/**"
+      - "scripts/**"
+      - "third_party/Shizuku"
+      - ".gitmodules"
+      - "build.gradle.kts"
+      - "settings.gradle.kts"
+      - "gradle.properties"
+      - ".github/workflows/build-apk.yml"
+  pull_request:
+    branches:
+      - "main"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: gsroot-apk-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - name: Checkout source
+        uses: actions/checkout@v4
+        with:
+          submodules: false
+
+      - name: Checkout pinned submodules
+        # The nested Shizuku-API submodule is declared with an SSH URL upstream.
+        # Rewrite it to HTTPS so the checkout works without a deploy key.
+        shell: bash
+        run: |
+          set -euo pipefail
+          git config --global url."https://github.com/".insteadOf "git@github.com:"
+          git submodule sync --recursive
+          git submodule update --init --recursive --depth 1
+
+      - name: Set up Java 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+        with:
+          cmdline-tools-version: 15859902
+          packages: platform-tools
+          log-accepted-android-sdk-licenses: false
+
+      - name: Install Android SDK packages
+        run: |
+          sdkmanager "platform-tools" "platforms;android-37.1" "build-tools;37.0.0" "build-tools;36.0.0" "ndk;29.0.13113456" "cmake;3.31.0"
+
+      - name: Set up Gradle 9.9.3
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "9.9.3"
+
+      - name: Verify pinned upstream revisions
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git -C third_party/Shizuku rev-parse HEAD)" = "b844bc491f1790c72328e1a8e5b2349f8978f0ea"
+          test "$(git -C third_party/Shizuku/api rev-parse HEAD)" = "a27f6e4151ba7b39965ca47edb2bf0aeed7102e5"
+
+      - name: Apply GsRoot package identity to Shizuku sources
+        run: bash scripts/apply-shizuku-identity.sh
+
+      - name: Prepare pinned upstream ADB and starter sources
+        run: bash scripts/prepare-adb-pairing.sh
+
+      - name: Adapt pinned Shizuku API build for Gradle 9
+        shell: bash
+        run: |
+          set -euo pipefail
+          api_build="third_party/Shizuku/api/demo-hidden-api-stub/build.gradle"
+          python3 - "$api_build" <<'PY'
+          from pathlib import Path
+          import sys
+          path = Path(sys.argv[1])
+          source = path.read_text()
+          old = 'sourceCompatibility = "11"\ntargetCompatibility = "11"'
+          new = '''java {
+              sourceCompatibility = JavaVersion.VERSION_11
+              targetCompatibility = JavaVersion.VERSION_11
+          }'''
+          if old in source:
+              path.write_text(source.replace(old, new, 1))
+          elif new not in source:
+              raise SystemExit("Unexpected pinned Shizuku API build.gradle; refusing an unsafe patch")
+          PY
+
+      - name: Adapt pinned Shizuku server for AGP 9 built-in Kotlin
+        shell: bash
+        run: |
+          set -euo pipefail
+          server_build="third_party/Shizuku/server/build.gradle"
+          python3 - "$server_build" <<'PY'
+          from pathlib import Path
+          import sys
+
+          path = Path(sys.argv[1])
+          lines = path.read_text().splitlines(keepends=True)
+          target = "id 'org.jetbrains.kotlin.android'"
+          matches = [i for i, line in enumerate(lines) if line.strip() == target]
+          if len(matches) == 1:
+              del lines[matches[0]]
+              path.write_text("".join(lines))
+          elif len(matches) == 0:
+              pass
+          else:
+              raise SystemExit("Multiple Kotlin Android plugin declarations; refusing an unsafe patch")
+          PY
+
+      - name: Build native components and debug APK
+        # Run both task sets in one Gradle invocation: avoids starting a second JVM
+        # and configuring the full multi-project Shizuku build twice.
+        run: gradle --no-daemon --parallel --build-cache clean :adbpairing:externalNativeBuildDebug :app:assembleDebug
+
+      - name: Verify APK payloads and application identity
+        shell: bash
+        run: |
+          set -euo pipefail
+          APK="app/build/outputs/apk/debug/app-debug.apk"
+          test -s "$APK"
+          "$ANDROID_HOME/build-tools/37.0.0/aapt" dump badging "$APK" | grep -Fq "package: name='com.gongshui.timerrootassistant' versionCode='19' versionName='0.6.0'"
+          "$ANDROID_HOME/build-tools/36.0.0/aapt" dump badging "$APK" | grep -Fq "application-label:'GsRoot'"
+          entries="$(unzip -Z1 "$APK")"
+          grep -Fxq "lib/arm64-v8a/libadb.so" <<< "$entries"
+          grep -Fxq "lib/arm64-v8a/libshizuku.so" <<< "$entries"
+          if grep -Eq '^lib/(armeabi-v7a|x86|x86_64)/' <<< "$entries"; then
+            echo "Unexpected native ABI payload found" >&2
+            exit 1
+          fi
+
+          tmp="$(mktemp -d)"
+          trap 'rm -rf "$tmp"' EXIT
+          unzip -p "$APK" lib/arm64-v8a/libshizuku.so > "$tmp/libshizuku.so"
+          unzip -p "$APK" lib/arm64-v8a/libadb.so > "$tmp/libadb.so"
+          readelf -h "$tmp/libshizuku.so" | grep -q 'Class:.*ELF64'
+          readelf -h "$tmp/libadb.so" | grep -q 'Class:.*ELF64'
+          readelf -l "$tmp/libshizuku.so" | grep -q '/system/bin/linker64'
+
+          found_pairing_class=false
+          found_starter_class=false
+          found_shell_session=false
+          found_root_controller=false
+          while IFS= read -r dex; do
+            dex_strings="$(unzip -p "$APK" "$dex" | strings)"
+            if grep -q "AdbPairingClient" <<< "$dex_strings"; then
+              found_pairing_class=true
+            fi
+            if grep -q "AdbServerStarter" <<< "$dex_strings"; then
+              found_starter_class=true
+            fi
+            if grep -q "AdbShellSession" <<< "$dex_strings"; then
+              found_shell_session=true
+            fi
+            if grep -q "RootController" <<< "$dex_strings"; then
+              found_root_controller=true
+            fi
+          done < <(grep -E '^classes([0-9]+)?\.dex$' <<< "$entries")
+          test "$found_pairing_class" = true
+          test "$found_starter_class" = true
+          test "$found_shell_session" = true
+          test "$found_root_controller" = true
+
+          # The exploit payload has to be shipped bit identical: the app
+          # verifies the same md5 again on the device before it runs anything.
+          for asset in assets/payload/timer_vivo19 assets/payload/timer.conf assets/payload/gsroot_bootstrap.sh; do
+            grep -Fxq "$asset" <<< "$entries"
+          done
+          unzip -p "$APK" assets/payload/timer_vivo19 > "$tmp/timer_vivo19"
+          echo "14cad18d7895ffc2cbf35c9b262288b9  $tmp/timer_vivo19" | md5sum -c -
+          unzip -p "$APK" assets/payload/timer.conf > "$tmp/timer.conf"
+          echo "253d615fb2b1b48b5359441663fe6cc4  $tmp/timer.conf" | md5sum -c -
+
+          echo "GsRoot APK verification passed."
+          sha256sum "$APK"
+
+      - name: Upload APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: GsRoot-debug-apk
+          path: app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+          retention-days: 14

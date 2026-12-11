@@ -1,24 +1,98 @@
 # GsRoot
 
-iQOO Pad 2（iPA2453 / DPD2345）临时 Root 工具的 Android 应用。
+GsRoot 是 vivo iQOO Pad 2（iPA2453 / DPD2345）的临时 Root 应用：把已经实机验证过的
+**V19.1** 利用链接进一个 Android 应用，使用者只需要在应用里完成无线调试配对，然后点
+一次按钮，就能看到利用过程，并在成功后直接使用应用内的 uid 0 终端。不需要 PC、
+Termux 或 adb 命令行。
 
-目标：让拿到设备的人用最少的步骤跑通 V19.1 利用链。
+- 界面：Jetpack Compose + [Glasmio](https://github.com/NEORUAA/Glasmio)（iOS 27 液态玻璃复刻框架），
+  设计稿在 `design/prototype.html`。
+- 利用链：`GSvegetable/TimerRoot-vivo` 的 `ipa2453/timer_vivo19`（V19.1）。
+- 结果：内存态临时 root（uid=0），**重启即失效**；不含完整 capability、KernelSU 集成与重启持久化。
 
-口径：临时 uid=0 root，重启后失效；完整 capability、KernelSU 集成、重启持久化都不在范围内。
+## 适用范围
 
-## 目录
+| 项目 | 值 |
+| --- | --- |
+| 机型 | vivo iQOO Pad 2（iPA2453 / DPD2345） |
+| 内核 | `6.1.172-android14-11-maybe-dirty`（16k 页变体 `-4k` 亦可） |
+| Android | 12 及以上（`minSdk 31`，AGSL 折射需要 API 33） |
+| ABI | 仅 `arm64-v8a` |
+
+其它机型会被应用内的身份门禁直接拒绝：此时尚未向设备写入任何东西。
+
+## 仓库结构
 
 | 路径 | 说明 |
-|---|---|
-| `app/src/main/java/com/gongshui/timerrootassistant/MainActivity.kt` | 主界面（Compose） |
-| `app/src/main/java/com/gongshui/timerrootassistant/glassmenu/` | 玻璃菜单绘制 |
-| `design/prototype.html` | 界面重构原型，单文件，双击打开 |
+| --- | --- |
+| `app/` | 应用模块：界面（`ui/`）、root 流程（`root/`）、内置载荷（`assets/payload/`） |
+| `adbpairing/` | 无线调试配对与 ADB TLS 客户端：上游 ADB/Shizuku starter 源码由脚本生成 |
+| `third_party/Shizuku/` | 固定版本的 Shizuku 子模块（服务端 / starter / API / provider） |
+| `scripts/` | 上游源码的身份改写与生成脚本 |
+| `design/prototype.html` | 界面原型（单文件，双击打开） |
+| `.github/workflows/build-apk.yml` | CI：编译 debug APK 并复核载荷 md5 |
 
-## 状态
+## 载荷与完整性
 
-- 本仓库目前只包含从 vivo-iqoo 迁出的 2 个源文件，**不是完整工程**：`adb/`、`root/`、`glassmenu/` 的其余类，以及 Gradle / Manifest 构建配置尚未迁入。
-- `design/prototype.html` 是新的界面方向原型（液态玻璃舞台），尚未落到 Compose。
+| 文件 | 来源 | 校验 |
+| --- | --- | --- |
+| `assets/payload/timer_vivo19` | `TimerRoot-vivo` 的 `ipa2453/timer_vivo19`（V19.1） | md5 `14cad18d7895ffc2cbf35c9b262288b9` |
+| `assets/payload/timer.conf` | V19.1 实机验证时使用的 kernel profile | md5 `253d615fb2b1b48b5359441663fe6cc4` |
+| `assets/payload/gsroot_bootstrap.sh` | 本仓库 | root 证明 + 持久 root 命令通道 |
 
-## 来源
+> **不要**用 `TimerRoot-vivo` 主分支当前的 `ipa2453/timer.conf`（md5 `2a3a6ecc…`）替换它。
+> 那份 profile 属于后来基于上游代码的链（`cred_req = 0xb8`），而 V19.1 需要的是
+> 2026-12-05 那一版（`cred_req = 0xb0`），否则找不到 cred_jar 分配，一步都走不下去。
+> CI 会复核 APK 内这两个 md5。
 
-原位于 `GSvegetable/vivo-iqoo` 的 `TimerRootAssistant/` 目录，2026-12-12 迁出。
+应用在设备端会再校验一次二进制 md5，并且先执行只读的 `target` / `selfcheck`，
+自检不通过就不执行利用。
+
+## 构建
+
+需要 JDK 21、Android SDK 37.1、NDK 29.0.13113456、CMake 3.31.0、Gradle 9.9.3。
+
+```sh
+# 1) 准备固定版本的 Shizuku 源码
+git submodule update --init --recursive
+bash scripts/apply-shizuku-identity.sh
+bash scripts/prepare-adb-pairing.sh
+
+# 2) 编译
+gradle --no-daemon --parallel :adbpairing:externalNativeBuildDebug :app:assembleDebug
+```
+
+产物：`app/build/outputs/apk/debug/app-debug.apk`。
+
+CI 会额外复核：包名与版本号、应用名、`lib/arm64-v8a/libadb.so` 与 `libshizuku.so`
+存在且只有 arm64-v8a、关键类在 dex 内、两个载荷的 md5 与上表一致。
+
+> Shizuku 的嵌套 `api` 子模块在上游声明的是 SSH 地址。CI 与本地克隆都需要把
+> `git@github.com:` 重写为 HTTPS：
+> `git config --global url."https://github.com/".insteadOf "git@github.com:"`。
+
+## 应用内流程
+
+1. **身份门禁**：读取 `uname -r`、`ro.product.model`、`ro.product.device`、构建指纹、
+   `id -u`；机型或内核不匹配立即停止。
+2. **载荷部署**：把二进制、kernel profile、引导脚本推到 `/data/local/tmp`，分块 base64
+   传输（按 76 字节折行，pty 行规程上限），设备端再校验 md5。
+3. **profile 自检**：`timer_vivo19 … target` 与 `… selfcheck`（均为只读）。
+4. **利用**：`timer_vivo19 --conf timer.conf --protocol 3 shell`，独占一条 ADB 流。
+5. **Root 会话**：成功后应用内终端接管该流，成为 uid 0 的交互式 shell；引导脚本另外
+   建立 `/data/local/tmp/rootsh` 通道。
+
+## 已知限制
+
+- 成功结果是内存态的临时 root：uid=0，但 capability 只有 bounding set，SELinux 域仍是
+  `u:r:shell:s0`（permissive）。
+- 利用链会把 SELinux 切到 permissive 并停用 vivo 的反 root 探针，两者都要重启才恢复。
+- 利用失败且内核仍持有失效 timer 节点时必须重启设备；应用会提示，不要连续重复执行。
+- 无线调试端口在设备重启后会变化，需要重新读取并重新配对。
+- 目前只产出 debug APK，尚未使用发布密钥签名。
+
+## 第三方
+
+- [Glasmio](https://github.com/NEORUAA/Glasmio) — Apache-2.0，iOS 27 液态玻璃 Compose 框架。
+- [Shizuku](https://github.com/RikkaApps/Shizuku) — Apache-2.0，固定版本子模块。
+- 上游 ADB pairing 客户端与 Shizuku starter 源码，Apache-2.0，随 `adbpairing/` 打包。
