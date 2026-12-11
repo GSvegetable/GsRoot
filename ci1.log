@@ -1,0 +1,968 @@
+﻿2026-12-11T21:44:31.4401026Z Current runner version: '2.338.2'
+2026-12-11T21:44:31.4429397Z ##[group]Runner Image Provisioner
+2026-12-11T21:44:31.4430464Z Hosted Compute Agent
+2026-12-11T21:44:31.4431179Z Version: 20261111.635
+2026-12-11T21:44:31.4432239Z Commit: b8a594ea514ff44cadb5342986c68b1eac6e22ed
+2026-12-11T21:44:31.4433148Z Build Date: 2026-11-11T01:49:01Z
+2026-12-11T21:44:31.4434086Z Worker ID: {a0bba93f-cc9e-433d-963a-b6b0b77be23b}
+2026-12-11T21:44:31.4434986Z Region: eastus
+2026-12-11T21:44:31.4435717Z Cloud: Azure
+2026-12-11T21:44:31.4436358Z ##[endgroup]
+2026-12-11T21:44:31.4438196Z ##[group]Operating System
+2026-12-11T21:44:31.4438984Z Ubuntu
+2026-12-11T21:44:31.4439762Z 26.04.1
+2026-12-11T21:44:31.4440442Z LTS
+2026-12-11T21:44:31.4441144Z ##[endgroup]
+2026-12-11T21:44:31.4442013Z ##[group]Runner Image
+2026-12-11T21:44:31.4442713Z Image: ubuntu-26.04
+2026-12-11T21:44:31.4443433Z Version: 20261129.15.1
+2026-12-11T21:44:31.4445116Z Included Software: https://github.com/actions/runner-images/blob/ubuntu26/20261129.15/images/ubuntu/Ubuntu2604-Readme.md
+2026-12-11T21:44:31.4447240Z Image Release: https://github.com/actions/runner-images/releases/tag/ubuntu26%2F20261129.15
+2026-12-11T21:44:31.4448524Z ##[endgroup]
+2026-12-11T21:44:31.4450019Z ##[group]GITHUB_TOKEN Permissions
+2026-12-11T21:44:31.4452274Z Contents: read
+2026-12-11T21:44:31.4453058Z Metadata: read
+2026-12-11T21:44:31.4453748Z ##[endgroup]
+2026-12-11T21:44:31.4456271Z Secret source: Actions
+2026-12-11T21:44:31.4457426Z Cache mode: write
+2026-12-11T21:44:31.4458590Z Prepare workflow directory
+2026-12-11T21:44:31.4829863Z Prepare all required actions
+2026-12-11T21:44:31.4909949Z Getting action download info
+2026-12-11T21:44:31.7766849Z Download action repository 'actions/checkout@v4' (SHA:11d5960a326750d5838078e36cf38b85af677262)
+2026-12-11T21:44:31.8477832Z Download action repository 'actions/setup-java@v4' (SHA:cf277c60eb25467037889841efdb72551f06f6c3)
+2026-12-11T21:44:32.1026788Z Download action repository 'android-actions/setup-android@v3' (SHA:9fc6c4e9069bf8d3d10b2204b1fb8f6ef7065407)
+2026-12-11T21:44:32.2094659Z Download action repository 'gradle/actions@v4' (SHA:ed408507eac070d1f99cc633dbcf757c94c7933a)
+2026-12-11T21:44:32.9759575Z Download action repository 'actions/upload-artifact@v4' (SHA:ea165f8d65b6e75b540449e92b4886f43607fa02)
+2026-12-11T21:44:33.2659030Z Complete job name: build
+2026-12-11T21:44:33.3678373Z ##[group]Run actions/checkout@v4
+2026-12-11T21:44:33.3679517Z with:
+2026-12-11T21:44:33.3680211Z   submodules: false
+2026-12-11T21:44:33.3681002Z   repository: GSvegetable/GsRoot
+2026-12-11T21:44:33.3688073Z   token: ***
+2026-12-11T21:44:33.3688803Z   ssh-strict: true
+2026-12-11T21:44:33.3689544Z   ssh-user: git
+2026-12-11T21:44:33.3690290Z   persist-credentials: true
+2026-12-11T21:44:33.3691110Z   clean: true
+2026-12-11T21:44:33.3692428Z   sparse-checkout-cone-mode: true
+2026-12-11T21:44:33.3693312Z   fetch-depth: 1
+2026-12-11T21:44:33.3694034Z   fetch-tags: false
+2026-12-11T21:44:33.3694793Z   show-progress: true
+2026-12-11T21:44:33.3695556Z   lfs: false
+2026-12-11T21:44:33.3696300Z   set-safe-directory: true
+2026-12-11T21:44:33.3697153Z   allow-unsafe-pr-checkout: false
+2026-12-11T21:44:33.3698274Z ##[endgroup]
+2026-12-11T21:44:33.6259395Z Syncing repository: GSvegetable/GsRoot
+2026-12-11T21:44:33.6262149Z ##[group]Getting Git version info
+2026-12-11T21:44:33.6263485Z Working directory is '/home/runner/work/GsRoot/GsRoot'
+2026-12-11T21:44:33.6265217Z [command]/usr/bin/git version
+2026-12-11T21:44:33.6280379Z git version 2.56.1
+2026-12-11T21:44:33.6297747Z ##[endgroup]
+2026-12-11T21:44:33.6311052Z Temporarily overriding HOME='/home/runner/work/_temp/8dce8161-d07c-4e55-841f-1733230a52c4' before making global git config changes
+2026-12-11T21:44:33.6315061Z Adding repository directory to the temporary git global config as a safe directory
+2026-12-11T21:44:33.6318301Z [command]/usr/bin/git config --global --add safe.directory /home/runner/work/GsRoot/GsRoot
+2026-12-11T21:44:33.6379690Z Deleting the contents of '/home/runner/work/GsRoot/GsRoot'
+2026-12-11T21:44:33.6383013Z ##[group]Initializing the repository
+2026-12-11T21:44:33.6387064Z [command]/usr/bin/git init /home/runner/work/GsRoot/GsRoot
+2026-12-11T21:44:33.6476626Z hint: Using 'master' as the name for the initial branch. This default branch name
+2026-12-11T21:44:33.6479521Z hint: will change to "main" in Git 3.0. To configure the initial branch name
+2026-12-11T21:44:33.6482371Z hint: to use in all of your new repositories, which will suppress this warning,
+2026-12-11T21:44:33.6484513Z hint: call:
+2026-12-11T21:44:33.6485744Z hint:
+2026-12-11T21:44:33.6487209Z hint: 	git config --global init.defaultBranch <name>
+2026-12-11T21:44:33.6488848Z hint:
+2026-12-11T21:44:33.6490382Z hint: Names commonly chosen instead of 'master' are 'main', 'trunk' and
+2026-12-11T21:44:33.6492979Z hint: 'development'. The just-created branch can be renamed via this command:
+2026-12-11T21:44:33.6494905Z hint:
+2026-12-11T21:44:33.6496354Z hint: 	git branch -m <name>
+2026-12-11T21:44:33.6497689Z hint:
+2026-12-11T21:44:33.6499378Z hint: Disable this message with "git config set advice.defaultBranchName false"
+2026-12-11T21:44:33.6501599Z Initialized empty Git repository in /home/runner/work/GsRoot/GsRoot/.git/
+2026-12-11T21:44:33.6505674Z [command]/usr/bin/git remote add origin https://github.com/GSvegetable/GsRoot
+2026-12-11T21:44:33.6569052Z ##[endgroup]
+2026-12-11T21:44:33.6570815Z ##[group]Disabling automatic garbage collection
+2026-12-11T21:44:33.6598814Z [command]/usr/bin/git config --local gc.auto 0
+2026-12-11T21:44:33.6634157Z ##[endgroup]
+2026-12-11T21:44:33.6635920Z ##[group]Setting up auth
+2026-12-11T21:44:33.6640194Z [command]/usr/bin/git config --local --name-only --get-regexp core\.sshCommand
+2026-12-11T21:44:33.6673526Z [command]/usr/bin/git submodule foreach --recursive sh -c "git config --local --name-only --get-regexp 'core\.sshCommand' && git config --local --unset-all 'core.sshCommand' || :"
+2026-12-11T21:44:33.7101752Z [command]/usr/bin/git config --local --name-only --get-regexp http\.https\:\/\/github\.com\/\.extraheader
+2026-12-11T21:44:33.7131704Z [command]/usr/bin/git submodule foreach --recursive sh -c "git config --local --name-only --get-regexp 'http\.https\:\/\/github\.com\/\.extraheader' && git config --local --unset-all 'http.https://github.com/.extraheader' || :"
+2026-12-11T21:44:33.7363055Z [command]/usr/bin/git config --local --name-only --get-regexp ^includeIf\.gitdir:
+2026-12-11T21:44:33.7391067Z [command]/usr/bin/git submodule foreach --recursive git config --local --show-origin --name-only --get-regexp remote.origin.url
+2026-12-11T21:44:33.7617400Z [command]/usr/bin/git config --local http.https://github.com/.extraheader AUTHORIZATION: basic ***
+2026-12-11T21:44:33.7652084Z ##[endgroup]
+2026-12-11T21:44:33.7653525Z ##[group]Fetching the repository
+2026-12-11T21:44:33.7661370Z [command]/usr/bin/git -c protocol.version=2 fetch --no-tags --prune --no-recurse-submodules --depth=1 origin +942e5e5b03784ad9cca56ce3931769284667a176:refs/remotes/origin/main
+2026-12-11T21:44:33.9936774Z From https://github.com/GSvegetable/GsRoot
+2026-12-11T21:44:33.9937583Z  * [new ref]         942e5e5b03784ad9cca56ce3931769284667a176 -> origin/main
+2026-12-11T21:44:33.9940249Z ##[endgroup]
+2026-12-11T21:44:33.9940901Z ##[group]Determining the checkout info
+2026-12-11T21:44:33.9943558Z ##[endgroup]
+2026-12-11T21:44:33.9948870Z [command]/usr/bin/git sparse-checkout disable
+2026-12-11T21:44:34.0057793Z [command]/usr/bin/git config --local --unset-all extensions.worktreeConfig
+2026-12-11T21:44:34.0082998Z ##[group]Checking out the ref
+2026-12-11T21:44:34.0087697Z [command]/usr/bin/git checkout --progress --force -B main refs/remotes/origin/main
+2026-12-11T21:44:34.0259119Z Switched to a new branch 'main'
+2026-12-11T21:44:34.0264548Z branch 'main' set up to track 'origin/main'.
+2026-12-11T21:44:34.0268688Z ##[endgroup]
+2026-12-11T21:44:34.0307449Z [command]/usr/bin/git log -1 --format=%H
+2026-12-11T21:44:34.0328373Z 942e5e5b03784ad9cca56ce3931769284667a176
+2026-12-11T21:44:34.0516439Z ##[group]Run set -euo pipefail
+2026-12-11T21:44:34.0517004Z [36;1mset -euo pipefail[0m
+2026-12-11T21:44:34.0517405Z [36;1mgit config --global url."https://github.com/".insteadOf "git@github.com:"[0m
+2026-12-11T21:44:34.0517820Z [36;1mgit submodule sync --recursive[0m
+2026-12-11T21:44:34.0518141Z [36;1mgit submodule update --init --recursive --depth 1[0m
+2026-12-11T21:44:34.0552058Z shell: /usr/bin/bash --noprofile --norc -e -o pipefail {0}
+2026-12-11T21:44:34.0552422Z ##[endgroup]
+2026-12-11T21:44:34.1067900Z Submodule 'third_party/Shizuku' (https://github.com/RikkaApps/Shizuku.git) registered for path 'third_party/Shizuku'
+2026-12-11T21:44:34.1132391Z Cloning into '/home/runner/work/GsRoot/GsRoot/third_party/Shizuku'...
+2026-12-11T21:44:34.4442491Z Submodule path 'third_party/Shizuku': checked out 'b844bc491f1790c72328e1a8e5b2349f8978f0ea'
+2026-12-11T21:44:34.4460237Z Submodule 'api' (git@github.com:RikkaApps/Shizuku-API.git) registered for path 'third_party/Shizuku/api'
+2026-12-11T21:44:34.4483421Z Cloning into '/home/runner/work/GsRoot/GsRoot/third_party/Shizuku/api'...
+2026-12-11T21:44:34.9179277Z From https://github.com/RikkaApps/Shizuku-API
+2026-12-11T21:44:34.9180134Z  * branch            a27f6e4151ba7b39965ca47edb2bf0aeed7102e5 -> FETCH_HEAD
+2026-12-11T21:44:34.9300234Z Submodule path 'third_party/Shizuku/api': checked out 'a27f6e4151ba7b39965ca47edb2bf0aeed7102e5'
+2026-12-11T21:44:34.9434970Z ##[group]Run actions/setup-java@v4
+2026-12-11T21:44:34.9435241Z with:
+2026-12-11T21:44:34.9435453Z   distribution: temurin
+2026-12-11T21:44:34.9435686Z   java-version: 21
+2026-12-11T21:44:34.9435913Z   java-package: jdk
+2026-12-11T21:44:34.9436140Z   check-latest: false
+2026-12-11T21:44:34.9436404Z   server-id: github
+2026-12-11T21:44:34.9436625Z   server-username: GITHUB_ACTOR
+2026-12-11T21:44:34.9436886Z   server-password: GITHUB_TOKEN
+2026-12-11T21:44:34.9437136Z   overwrite-settings: true
+2026-12-11T21:44:34.9437390Z   job-status: success
+2026-12-11T21:44:34.9439361Z   token: ***
+2026-12-11T21:44:34.9439593Z ##[endgroup]
+2026-12-11T21:44:35.0783349Z ##[warning]setup-java v4 is deprecated and will no longer receive updates. Please migrate to actions/setup-java@v5.
+2026-12-11T21:44:35.0791344Z ##[group]Installed distributions
+2026-12-11T21:44:35.0887534Z Resolved Java 21.0.13+2 from tool-cache
+2026-12-11T21:44:35.0888026Z Setting Java 21.0.13+2 as the default
+2026-12-11T21:44:35.0895931Z (node:2308) [DEP0040] DeprecationWarning: The `punycode` module is deprecated. Please use a userland alternative instead.
+2026-12-11T21:44:35.0896923Z (Use `node --trace-deprecation ...` to show where the warning was created)
+2026-12-11T21:44:35.0898896Z Creating toolchains.xml for JDK version 21 from temurin
+2026-12-11T21:44:35.0952709Z Writing to /home/runner/.m2/toolchains.xml
+2026-12-11T21:44:35.0953216Z 
+2026-12-11T21:44:35.0953452Z Java configuration:
+2026-12-11T21:44:35.0953809Z   Distribution: temurin
+2026-12-11T21:44:35.0954163Z   Version: 21.0.13+2
+2026-12-11T21:44:35.0954662Z   Path: /opt/hostedtoolcache/Java_Temurin-Hotspot_jdk/21.0.13-2/x64
+2026-12-11T21:44:35.0955058Z 
+2026-12-11T21:44:35.0955576Z ##[endgroup]
+2026-12-11T21:44:35.0972026Z Creating settings.xml with server-id: github
+2026-12-11T21:44:35.0999765Z Writing to /home/runner/.m2/settings.xml
+2026-12-11T21:44:35.1171711Z ##[group]Run android-actions/setup-android@v3
+2026-12-11T21:44:35.1172279Z with:
+2026-12-11T21:44:35.1172588Z   cmdline-tools-version: 15859902
+2026-12-11T21:44:35.1172860Z   packages: platform-tools
+2026-12-11T21:44:35.1173128Z   log-accepted-android-sdk-licenses: false
+2026-12-11T21:44:35.1173422Z   accept-android-sdk-licenses: true
+2026-12-11T21:44:35.1173675Z env:
+2026-12-11T21:44:35.1173959Z   JAVA_HOME: /opt/hostedtoolcache/Java_Temurin-Hotspot_jdk/21.0.13-2/x64
+2026-12-11T21:44:35.1174402Z   JAVA_HOME_21_X64: /opt/hostedtoolcache/Java_Temurin-Hotspot_jdk/21.0.13-2/x64
+2026-12-11T21:44:35.1174739Z ##[endgroup]
+2026-12-11T21:44:35.1903714Z Found preinstalled sdkmanager in /usr/local/lib/android/sdk/cmdline-tools/latest with following source.properties:
+2026-12-11T21:44:35.1904631Z Pkg.Revision=20.0
+2026-12-11T21:44:35.1905357Z Pkg.Path=cmdline-tools;20.0
+2026-12-11T21:44:35.1905771Z Pkg.Desc=Android SDK Command-line Tools
+2026-12-11T21:44:35.1906064Z 
+2026-12-11T21:44:35.1906303Z Wrong version in preinstalled sdkmanager
+2026-12-11T21:44:35.1907131Z Downloading commandline tools from https://dl.google.com/android/repository/commandlinetools-linux-15859902_latest.zip
+2026-12-11T21:44:35.8496096Z [command]/usr/bin/unzip -o -q /home/runner/work/_temp/dd0b3877-fa64-41d1-a2b7-6b3134757751
+2026-12-11T21:44:36.6038686Z Accepting Android SDK licenses
+2026-12-11T21:44:41.9729755Z [command]/usr/local/lib/android/sdk/cmdline-tools/15859902/bin/sdkmanager platform-tools
+2026-12-11T21:44:42.0670753Z WARNING: The SDK Manager CLI tool (sdkmanager) is deprecated. Use Android CLI instead.
+2026-12-11T21:44:42.0675432Z The 'android' binary can also be found in the cmdline-tools directory, and 'android sdk' is the replacement for 'sdkmanager'.
+2026-12-11T21:44:42.0679343Z To learn more about the Android CLI and how to use it, see the documentation (https://d.android.com/tools/agents/android-cli)
+2026-12-11T21:44:42.0680028Z 
+2026-12-11T21:44:42.6168545Z Loading package information...                                                  
+2026-12-11T21:44:42.6936298Z Loading local repository...                                                     
+2026-12-11T21:44:42.6937270Z [                                       ] 3% Loading local repository...        
+2026-12-11T21:44:42.6972631Z [                                       ] 3% Fetch remote repository...         
+2026-12-11T21:44:42.9414810Z [=                                      ] 3% Fetch remote repository...         
+2026-12-11T21:44:43.0019298Z [=                                      ] 4% Fetch remote repository...         
+2026-12-11T21:44:43.0833014Z [=                                      ] 5% Fetch remote repository...         
+2026-12-11T21:44:43.1300363Z [==                                     ] 5% Fetch remote repository...         
+2026-12-11T21:44:43.2332932Z [==                                     ] 6% Fetch remote repository...         
+2026-12-11T21:44:43.3116094Z [==                                     ] 7% Fetch remote repository...         
+2026-12-11T21:44:43.3116989Z [==                                     ] 7% Computing updates...               
+2026-12-11T21:44:43.3221163Z [===                                    ] 8% Computing updates...               
+2026-12-11T21:44:43.3322334Z [===                                    ] 10% Computing updates...              
+2026-12-11T21:44:43.3323083Z [=======================================] 100% Computing updates...             
+2026-12-11T21:44:43.3324197Z 
+2026-12-11T21:44:43.3778130Z ##[group]Run sdkmanager "platform-tools" "platforms;android-37.1" "build-tools;37.0.0" "build-tools;36.0.0" "ndk;29.0.13113456" "cmake;3.31.0"
+2026-12-11T21:44:43.3778867Z [36;1msdkmanager "platform-tools" "platforms;android-37.1" "build-tools;37.0.0" "build-tools;36.0.0" "ndk;29.0.13113456" "cmake;3.31.0"[0m
+2026-12-11T21:44:43.3808886Z shell: /usr/bin/bash -e {0}
+2026-12-11T21:44:43.3809091Z env:
+2026-12-11T21:44:43.3809348Z   JAVA_HOME: /opt/hostedtoolcache/Java_Temurin-Hotspot_jdk/21.0.13-2/x64
+2026-12-11T21:44:43.3809731Z   JAVA_HOME_21_X64: /opt/hostedtoolcache/Java_Temurin-Hotspot_jdk/21.0.13-2/x64
+2026-12-11T21:44:43.3810038Z   ANDROID_HOME: /usr/local/lib/android/sdk
+2026-12-11T21:44:43.3810300Z   ANDROID_SDK_ROOT: /usr/local/lib/android/sdk
+2026-12-11T21:44:43.3810537Z ##[endgroup]
+2026-12-11T21:44:43.4820763Z WARNING: The SDK Manager CLI tool (sdkmanager) is deprecated. Use Android CLI instead.
+2026-12-11T21:44:43.4822977Z The 'android' binary can also be found in the cmdline-tools directory, and 'android sdk' is the replacement for 'sdkmanager'.
+2026-12-11T21:44:43.4828466Z To learn more about the Android CLI and how to use it, see the documentation (https://d.android.com/tools/agents/android-cli)
+2026-12-11T21:44:43.4829556Z 
+2026-12-11T21:44:44.0745843Z Loading package information...                                                  
+2026-12-11T21:44:44.1464664Z Loading local repository...                                                     
+2026-12-11T21:44:44.1465738Z [                                       ] 3% Loading local repository...        
+2026-12-11T21:44:44.1502703Z [                                       ] 3% Fetch remote repository...         
+2026-12-11T21:44:44.4227616Z [=                                      ] 3% Fetch remote repository...         
+2026-12-11T21:44:44.4896875Z [=                                      ] 4% Fetch remote repository...         
+2026-12-11T21:44:44.5192427Z [=                                      ] 5% Fetch remote repository...         
+2026-12-11T21:44:44.5608416Z [==                                     ] 5% Fetch remote repository...         
+2026-12-11T21:44:44.6582049Z [==                                     ] 6% Fetch remote repository...         
+2026-12-11T21:44:44.7128042Z [==                                     ] 7% Fetch remote repository...         
+2026-12-11T21:44:44.7158336Z [==                                     ] 7% Computing updates...               
+2026-12-11T21:44:44.7243830Z [===                                    ] 8% Computing updates...               
+2026-12-11T21:44:44.7393587Z [===                                    ] 10% Computing updates...              
+2026-12-11T21:44:45.0969860Z [===                                    ] 10% Installing CMake 3.31.0           
+2026-12-11T21:44:45.1427096Z [===                                    ] 10% Downloading cmake-3.31.0-linux.zip
+2026-12-11T21:44:45.1976230Z [====                                   ] 10% Downloading cmake-3.31.0-linux.zip
+2026-12-11T21:44:45.2390202Z [====                                   ] 11% Downloading cmake-3.31.0-linux.zip
+2026-12-11T21:44:45.2654467Z [====                                   ] 12% Downloading cmake-3.31.0-linux.zip
+2026-12-11T21:44:45.2864724Z [=====                                  ] 13% Downloading cmake-3.31.0-linux.zip
+2026-12-11T21:44:45.3043181Z [=====                                  ] 14% Downloading cmake-3.31.0-linux.zip
+2026-12-11T21:44:45.3149090Z [=====                                  ] 15% Downloading cmake-3.31.0-linux.zip
+2026-12-11T21:44:45.3228847Z [======                                 ] 15% Downloading cmake-3.31.0-linux.zip
+2026-12-11T21:44:45.3400721Z [======                                 ] 16% Downloading cmake-3.31.0-linux.zip
+2026-12-11T21:44:45.3589603Z [======                                 ] 17% Downloading cmake-3.31.0-linux.zip
+2026-12-11T21:44:45.3780481Z [=======                                ] 18% Downloading cmake-3.31.0-linux.zip
+2026-12-11T21:44:45.3954931Z [=======                                ] 19% Downloading cmake-3.31.0-linux.zip
+2026-12-11T21:44:45.4068465Z [=======                                ] 20% Downloading cmake-3.31.0-linux.zip
+2026-12-11T21:44:45.4164203Z [========                               ] 20% Downloading cmake-3.31.0-linux.zip
+2026-12-11T21:44:45.4322967Z [========                               ] 21% Downloading cmake-3.31.0-linux.zip
+2026-12-11T21:44:45.5703344Z [========                               ] 21% Unzipping...                      
+2026-12-11T21:44:45.5822331Z [========                               ] 21% Unzipping... bin/cmake            
+2026-12-11T21:44:45.6263097Z [========                               ] 22% Unzipping... bin/cmake            
+2026-12-11T21:44:45.6612498Z [=========                              ] 23% Unzipping... bin/cmake            
+2026-12-11T21:44:45.6928710Z [=========                              ] 24% Unzipping... bin/cmake            
+2026-12-11T21:44:45.6953213Z [=========                              ] 24% Unzipping... bin/cpack            
+2026-12-11T21:44:45.7109448Z [=========                              ] 25% Unzipping... bin/cpack            
+2026-12-11T21:44:45.7279269Z [==========                             ] 25% Unzipping... bin/cpack            
+2026-12-11T21:44:45.7624143Z [==========                             ] 26% Unzipping... bin/cpack            
+2026-12-11T21:44:45.7892652Z [==========                             ] 27% Unzipping... bin/cpack            
+2026-12-11T21:44:45.7959432Z [===========                            ] 28% Unzipping... bin/cpack            
+2026-12-11T21:44:45.8208142Z [===========                            ] 28% Unzipping... bin/ctest            
+2026-12-11T21:44:45.8545924Z [===========                            ] 29% Unzipping... bin/ctest            
+2026-12-11T21:44:45.8689669Z [===========                            ] 30% Unzipping... bin/ctest            
+2026-12-11T21:44:45.8835678Z [============                           ] 30% Unzipping... bin/ctest            
+2026-12-11T21:44:45.9282379Z [============                           ] 31% Unzipping... bin/ctest            
+2026-12-11T21:44:45.9287406Z [============                           ] 31% Unzipping... doc/cmake-3.31/Copyri
+2026-12-11T21:44:45.9289589Z [============                           ] 31% Unzipping... doc/cmake-3.31/cmlibr
+2026-12-11T21:44:45.9292029Z [============                           ] 31% Unzipping... doc/cmake-3.31/cmlibu
+2026-12-11T21:44:45.9294572Z [============                           ] 31% Unzipping... doc/cmake-3.31/cmliba
+2026-12-11T21:44:45.9296841Z [============                           ] 31% Unzipping... doc/cmake-3.31/cmlibl
+2026-12-11T21:44:45.9298860Z [============                           ] 31% Unzipping... doc/cmake-3.31/cmcppd
+2026-12-11T21:44:45.9300913Z [============                           ] 31% Unzipping... doc/cmake-3.31/cmcurl
+2026-12-11T21:44:45.9320427Z [============                           ] 31% Unzipping... doc/cmake-3.31/cmzlib
+2026-12-11T21:44:45.9332563Z [============                           ] 31% Unzipping... doc/cmake-3.31/cmsys/
+2026-12-11T21:44:45.9335151Z [============                           ] 31% Unzipping... doc/cmake-3.31/cmnght
+2026-12-11T21:44:45.9335752Z [============                           ] 31% Unzipping... doc/cmake-3.31/cmzstd
+2026-12-11T21:44:45.9336459Z [============                           ] 31% Unzipping... doc/openssl-openssl-3
+2026-12-11T21:44:45.9337084Z [============                           ] 31% Unzipping... share/vim/vimfiles/in
+2026-12-11T21:44:45.9337699Z [============                           ] 31% Unzipping... share/vim/vimfiles/sy
+2026-12-11T21:44:45.9338495Z [============                           ] 31% Unzipping... share/bash-completion
+2026-12-11T21:44:45.9342130Z [============                           ] 31% Unzipping... share/emacs/site-lisp
+2026-12-11T21:44:45.9345599Z [============                           ] 31% Unzipping... share/aclocal/cmake.m
+2026-12-11T21:44:46.1052362Z [============                           ] 31% Unzipping... share/cmake-3.31/Modu
+2026-12-11T21:44:46.2553703Z [============                           ] 32% Unzipping... share/cmake-3.31/Modu
+2026-12-11T21:44:46.2572957Z [============                           ] 32% Unzipping... share/cmake-3.31/incl
+2026-12-11T21:44:46.2643078Z [============                           ] 32% Unzipping... share/cmake-3.31/Temp
+2026-12-11T21:44:46.5896729Z [============                           ] 32% Unzipping... share/cmake-3.31/Help
+2026-12-11T21:44:46.5897507Z [============                           ] 32% Unzipping... source.properties    
+2026-12-11T21:44:46.5916127Z [============                           ] 32% Unzipping... bin/ninja            
+2026-12-11T21:44:46.5918396Z [============                           ] 32% Unzipping... doc/ninja/LICENSE    
+2026-12-11T21:44:46.5921476Z [============                           ] 32% Unzipping... share/cmake-3.31/Modu
+2026-12-11T21:44:46.5981143Z [=============                          ] 33% Unzipping... share/cmake-3.31/Modu
+2026-12-11T21:44:46.8881604Z [=====================                  ] 55% Unzipping... share/cmake-3.31/Modu
+2026-12-11T21:44:46.9202890Z [=====================                  ] 55% Installing NDK (Side by side) 29.0
+2026-12-11T21:44:46.9586591Z [=====================                  ] 55% Downloading android-ndk-r29-beta1-
+2026-12-11T21:44:47.0629359Z [======================                 ] 55% Downloading android-ndk-r29-beta1-
+2026-12-11T21:44:47.2849695Z [======================                 ] 56% Downloading android-ndk-r29-beta1-
+2026-12-11T21:44:47.5173397Z [======================                 ] 57% Downloading android-ndk-r29-beta1-
+2026-12-11T21:44:47.8457314Z [=======================                ] 58% Downloading android-ndk-r29-beta1-
+2026-12-11T21:44:48.0516236Z [=======================                ] 59% Downloading android-ndk-r29-beta1-
+2026-12-11T21:44:48.2368465Z [=======================                ] 60% Downloading android-ndk-r29-beta1-
+2026-12-11T21:44:48.3275664Z [========================               ] 60% Downloading android-ndk-r29-beta1-
+2026-12-11T21:44:48.6176597Z [========================               ] 61% Downloading android-ndk-r29-beta1-
+2026-12-11T21:44:48.8566238Z [========================               ] 62% Downloading android-ndk-r29-beta1-
+2026-12-11T21:44:49.1098983Z [=========================              ] 63% Downloading android-ndk-r29-beta1-
+2026-12-11T21:44:49.3532661Z [=========================              ] 64% Downloading android-ndk-r29-beta1-
+2026-12-11T21:44:49.4734586Z [=========================              ] 65% Downloading android-ndk-r29-beta1-
+2026-12-11T21:44:49.5806031Z [==========================             ] 65% Downloading android-ndk-r29-beta1-
+2026-12-11T21:44:49.7161473Z [==========================             ] 66% Downloading android-ndk-r29-beta1-
+2026-12-11T21:44:49.9016653Z [==========================             ] 66% Unzipping... share/cmake-3.31/Modu
+2026-12-11T21:44:50.1728696Z [==========================             ] 66% Unzipping... android-ndk-r29-beta1
+2026-12-11T21:44:52.1553535Z [==========================             ] 67% Unzipping... android-ndk-r29-beta1
+2026-12-11T21:44:53.8874815Z [===========================            ] 68% Unzipping... android-ndk-r29-beta1
+2026-12-11T21:44:55.8080416Z [===========================            ] 69% Unzipping... android-ndk-r29-beta1
+2026-12-11T21:44:56.5085334Z [===========================            ] 70% Unzipping... android-ndk-r29-beta1
+2026-12-11T21:44:57.3745454Z [============================           ] 70% Unzipping... android-ndk-r29-beta1
+2026-12-11T21:44:59.2363626Z [============================           ] 71% Unzipping... android-ndk-r29-beta1
+2026-12-11T21:45:00.9527458Z [============================           ] 72% Unzipping... android-ndk-r29-beta1
+2026-12-11T21:45:02.4827980Z [=============================          ] 73% Unzipping... android-ndk-r29-beta1
+2026-12-11T21:45:03.9877039Z [=============================          ] 74% Unzipping... android-ndk-r29-beta1
+2026-12-11T21:45:04.6599058Z [=============================          ] 75% Unzipping... android-ndk-r29-beta1
+2026-12-11T21:45:05.4782779Z [==============================         ] 75% Unzipping... android-ndk-r29-beta1
+2026-12-11T21:45:06.9817143Z [==============================         ] 76% Unzipping... android-ndk-r29-beta1
+2026-12-11T21:45:09.9902371Z [==============================         ] 77% Unzipping... android-ndk-r29-beta1
+2026-12-11T21:45:10.1135998Z [==============================         ] 78% Unzipping... android-ndk-r29-beta1
+2026-12-11T21:45:10.1136845Z [=======================================] 100% Unzipping... android-ndk-r29-beta
+2026-12-11T21:45:10.1186613Z 
+2026-12-11T21:45:10.1489877Z ##[group]Run gradle/actions/setup-gradle@v4
+2026-12-11T21:45:10.1490132Z with:
+2026-12-11T21:45:10.1490304Z   gradle-version: 9.9.3
+2026-12-11T21:45:10.1490498Z   cache-disabled: false
+2026-12-11T21:45:10.1490681Z   cache-read-only: false
+2026-12-11T21:45:10.1490876Z   cache-write-only: false
+2026-12-11T21:45:10.1491083Z   cache-overwrite-existing: false
+2026-12-11T21:45:10.1491301Z   cache-cleanup: on-success
+2026-12-11T21:45:10.1491549Z   gradle-home-cache-includes: caches
+notifications
+
+2026-12-11T21:45:10.1492002Z   add-job-summary: always
+2026-12-11T21:45:10.1492268Z   add-job-summary-as-pr-comment: never
+2026-12-11T21:45:10.1492498Z   dependency-graph: disabled
+2026-12-11T21:45:10.1492947Z   dependency-graph-report-dir: dependency-graph-reports
+2026-12-11T21:45:10.1493234Z   dependency-graph-continue-on-failure: true
+2026-12-11T21:45:10.1493482Z   build-scan-publish: false
+2026-12-11T21:45:10.1493680Z   validate-wrappers: true
+2026-12-11T21:45:10.1493929Z   allow-snapshot-wrappers: false
+2026-12-11T21:45:10.1494162Z   gradle-home-cache-strict-match: false
+2026-12-11T21:45:10.1494389Z   workflow-job-context: null
+2026-12-11T21:45:10.1496287Z   github-token: ***
+2026-12-11T21:45:10.1496477Z env:
+2026-12-11T21:45:10.1496719Z   JAVA_HOME: /opt/hostedtoolcache/Java_Temurin-Hotspot_jdk/21.0.13-2/x64
+2026-12-11T21:45:10.1497097Z   JAVA_HOME_21_X64: /opt/hostedtoolcache/Java_Temurin-Hotspot_jdk/21.0.13-2/x64
+2026-12-11T21:45:10.1497413Z   ANDROID_HOME: /usr/local/lib/android/sdk
+2026-12-11T21:45:10.1497662Z   ANDROID_SDK_ROOT: /usr/local/lib/android/sdk
+2026-12-11T21:45:10.1497887Z ##[endgroup]
+2026-12-11T21:45:10.4394811Z Merged default JDK locations into /home/runner/.m2/toolchains.xml
+2026-12-11T21:45:10.4396409Z Preparing cache for cleanup.
+2026-12-11T21:45:10.4399122Z ##[group]Restore Gradle state from cache
+2026-12-11T21:45:10.4997242Z Cache hit for restore-key: gradle-home-v1|Linux-X64|build[912cfd0edcd4f5fe6e243a2244f0a582]-e28e9885447fa9e29aed853a519dd342c3968291
+2026-12-11T21:45:10.7523000Z Received 30335921 of 30335921 (100.0%), 148.4 MBs/sec
+2026-12-11T21:45:10.7524224Z Cache Size: ~29 MB (30335921 B)
+2026-12-11T21:45:10.7545929Z [command]/usr/bin/tar -xf /home/runner/work/_temp/b5fd76ac-89d0-4898-bde2-317492c6326b/cache.tzst -P -C /home/runner/work/GsRoot/GsRoot --use-compress-program unzstd
+2026-12-11T21:45:10.9113488Z Cache restored successfully
+2026-12-11T21:45:10.9129342Z Restored cache entry with key gradle-home-v1|Linux-X64|build[912cfd0edcd4f5fe6e243a2244f0a582]-942e5e5b03784ad9cca56ce3931769284667a176 to /home/runner/.gradle/caches,/home/runner/.gradle/notifications,/home/runner/.gradle/.setup-gradle in 471ms
+2026-12-11T21:45:10.9770482Z Cache hit for: gradle-dependencies-v1-b5efa8f3bf0dad7db10656a6422e0c50
+2026-12-11T21:45:10.9773679Z Cache hit for: gradle-groovy-dsl-v1-8cec5ff276b68e1a4198ba190eda1a52
+2026-12-11T21:45:10.9776296Z Cache hit for: gradle-transforms-v1-310a151d6b033baf51bbf96d5ee66cf4
+2026-12-11T21:45:10.9866983Z Cache hit for: gradle-kotlin-dsl-v1-35ea43896260293b61143b3e7f0098a7
+2026-12-11T21:45:10.9870742Z Cache hit for: gradle-instrumented-jars-v1-ed0751e282a376a42422ae7039e39387
+2026-12-11T21:45:11.0837748Z Received 140445 of 140445 (100.0%), 1.8 MBs/sec
+2026-12-11T21:45:11.0838307Z Cache Size: ~0 MB (140445 B)
+2026-12-11T21:45:11.0846465Z Received 99313 of 99313 (100.0%), 1.8 MBs/sec
+2026-12-11T21:45:11.0846940Z Cache Size: ~0 MB (99313 B)
+2026-12-11T21:45:11.1044937Z [command]/usr/bin/tar -xf /home/runner/work/_temp/2f93544b-3865-46af-8b25-b2594582352d/cache.tzst -P -C /home/runner/work/GsRoot/GsRoot --use-compress-program unzstd
+2026-12-11T21:45:11.1093377Z [command]/usr/bin/tar -xf /home/runner/work/_temp/51183efd-6074-4394-9239-f0c4a30125e8/cache.tzst -P -C /home/runner/work/GsRoot/GsRoot --use-compress-program unzstd
+2026-12-11T21:45:11.1442279Z Received 89130 of 89130 (100.0%), 1.0 MBs/sec
+2026-12-11T21:45:11.1443317Z Cache Size: ~0 MB (89130 B)
+2026-12-11T21:45:11.1703461Z Cache restored successfully
+2026-12-11T21:45:11.1733390Z Restored cache entry with key gradle-kotlin-dsl-v1-35ea43896260293b61143b3e7f0098a7 to /home/runner/.gradle/caches/*/kotlin-dsl/accessors/*/,/home/runner/.gradle/caches/*/kotlin-dsl/scripts/*/ in 257ms
+2026-12-11T21:45:11.1810885Z Cache restored successfully
+2026-12-11T21:45:11.1818822Z Restored cache entry with key gradle-groovy-dsl-v1-8cec5ff276b68e1a4198ba190eda1a52 to /home/runner/.gradle/caches/*/groovy-dsl/*/ in 267ms
+2026-12-11T21:45:11.2316938Z [command]/usr/bin/tar -xf /home/runner/work/_temp/300e5301-6303-4f96-aa90-fdbf024cce2b/cache.tzst -P -C /home/runner/work/GsRoot/GsRoot --use-compress-program unzstd
+2026-12-11T21:45:11.2784251Z Cache restored successfully
+2026-12-11T21:45:11.3084624Z Restored cache entry with key gradle-instrumented-jars-v1-ed0751e282a376a42422ae7039e39387 to /home/runner/.gradle/caches/jars-*/*/ in 395ms
+2026-12-11T21:45:12.0409062Z Received 197132288 of 300749101 (65.5%), 184.3 MBs/sec
+2026-12-11T21:45:12.0409515Z Received 150994944 of 369706443 (40.8%), 142.9 MBs/sec
+2026-12-11T21:45:12.4662565Z Received 300749101 of 300749101 (100.0%), 198.4 MBs/sec
+2026-12-11T21:45:12.4665147Z Cache Size: ~287 MB (300749101 B)
+2026-12-11T21:45:12.4729863Z [command]/usr/bin/tar -xf /home/runner/work/_temp/5f84cd16-9042-4d21-942f-f3acc52d0cba/cache.tzst -P -C /home/runner/work/GsRoot/GsRoot --use-compress-program unzstd
+2026-12-11T21:45:13.0123522Z Received 369706443 of 369706443 (100.0%), 178.3 MBs/sec
+2026-12-11T21:45:13.0152856Z Cache Size: ~353 MB (369706443 B)
+2026-12-11T21:45:13.0243584Z [command]/usr/bin/tar -xf /home/runner/work/_temp/ad994118-533e-43fe-9cfd-b8ba385de32d/cache.tzst -P -C /home/runner/work/GsRoot/GsRoot --use-compress-program unzstd
+2026-12-11T21:45:13.6575106Z Cache restored successfully
+2026-12-11T21:45:13.6780044Z Restored cache entry with key gradle-dependencies-v1-b5efa8f3bf0dad7db10656a6422e0c50 to /home/runner/.gradle/caches/modules-*/files-*/*/*/*/* in 2764ms
+2026-12-11T21:45:14.2323420Z Cache restored successfully
+2026-12-11T21:45:14.6082620Z Restored cache entry with key gradle-transforms-v1-310a151d6b033baf51bbf96d5ee66cf4 to /home/runner/.gradle/caches/transforms-4/*/,/home/runner/.gradle/caches/*/transforms/*/ in 3693ms
+2026-12-11T21:45:14.6201545Z ##[endgroup]
+2026-12-11T21:45:14.6418956Z ##[group]All Gradle Wrapper jars are valid
+2026-12-11T21:45:14.6420067Z ✓ Found known Gradle Wrapper JAR files:
+2026-12-11T21:45:14.6420801Z   7d3a4ac4de1c32b59bc6a4eb8ecb8e612ccd0cf1ae1e99f66902da64df296172 third_party/Shizuku/api/gradle/wrapper/gradle-wrapper.jar
+2026-12-11T21:45:14.6421779Z   7d3a4ac4de1c32b59bc6a4eb8ecb8e612ccd0cf1ae1e99f66902da64df296172 third_party/Shizuku/gradle/wrapper/gradle-wrapper.jar
+2026-12-11T21:45:14.6423352Z ##[endgroup]
+2026-12-11T21:45:14.6909706Z ##[group]Provision Gradle 9.9.3
+2026-12-11T21:45:17.3992251Z Gradle version 9.9.3 is already available on PATH. Not installing.
+2026-12-11T21:45:17.3993174Z ##[endgroup]
+2026-12-11T21:45:17.4193337Z ##[group]Run set -euo pipefail
+2026-12-11T21:45:17.4193646Z [36;1mset -euo pipefail[0m
+2026-12-11T21:45:17.4194060Z [36;1mtest "$(git -C third_party/Shizuku rev-parse HEAD)" = "b844bc491f1790c72328e1a8e5b2349f8978f0ea"[0m
+2026-12-11T21:45:17.4194810Z [36;1mtest "$(git -C third_party/Shizuku/api rev-parse HEAD)" = "a27f6e4151ba7b39965ca47edb2bf0aeed7102e5"[0m
+2026-12-11T21:45:17.4212573Z shell: /usr/bin/bash --noprofile --norc -e -o pipefail {0}
+2026-12-11T21:45:17.4212891Z env:
+2026-12-11T21:45:17.4213179Z   JAVA_HOME: /opt/hostedtoolcache/Java_Temurin-Hotspot_jdk/21.0.13-2/x64
+2026-12-11T21:45:17.4213605Z   JAVA_HOME_21_X64: /opt/hostedtoolcache/Java_Temurin-Hotspot_jdk/21.0.13-2/x64
+2026-12-11T21:45:17.4213960Z   ANDROID_HOME: /usr/local/lib/android/sdk
+2026-12-11T21:45:17.4214235Z   ANDROID_SDK_ROOT: /usr/local/lib/android/sdk
+2026-12-11T21:45:17.4214545Z   GRADLE_ACTION_ID: gradle/actions/setup-gradle
+2026-12-11T21:45:17.4214817Z   GRADLE_USER_HOME: /home/runner/.gradle
+2026-12-11T21:45:17.4215108Z   GRADLE_BUILD_ACTION_SETUP_COMPLETED: true
+2026-12-11T21:45:17.4215382Z   GRADLE_BUILD_ACTION_CACHE_RESTORED: true
+2026-12-11T21:45:17.4215766Z   DEVELOCITY_INJECTION_INIT_SCRIPT_NAME: gradle-actions.inject-develocity.init.gradle
+2026-12-11T21:45:17.4216177Z   DEVELOCITY_INJECTION_CUSTOM_VALUE: gradle-actions
+2026-12-11T21:45:17.4216471Z   GITHUB_DEPENDENCY_GRAPH_ENABLED: false
+2026-12-11T21:45:17.4216729Z ##[endgroup]
+2026-12-11T21:45:17.4312856Z ##[group]Run bash scripts/apply-shizuku-identity.sh
+2026-12-11T21:45:17.4313213Z [36;1mbash scripts/apply-shizuku-identity.sh[0m
+2026-12-11T21:45:17.4327152Z shell: /usr/bin/bash -e {0}
+2026-12-11T21:45:17.4327384Z env:
+2026-12-11T21:45:17.4327664Z   JAVA_HOME: /opt/hostedtoolcache/Java_Temurin-Hotspot_jdk/21.0.13-2/x64
+2026-12-11T21:45:17.4328092Z   JAVA_HOME_21_X64: /opt/hostedtoolcache/Java_Temurin-Hotspot_jdk/21.0.13-2/x64
+2026-12-11T21:45:17.4328604Z   ANDROID_HOME: /usr/local/lib/android/sdk
+2026-12-11T21:45:17.4328874Z   ANDROID_SDK_ROOT: /usr/local/lib/android/sdk
+2026-12-11T21:45:17.4329167Z   GRADLE_ACTION_ID: gradle/actions/setup-gradle
+2026-12-11T21:45:17.4329438Z   GRADLE_USER_HOME: /home/runner/.gradle
+2026-12-11T21:45:17.4329704Z   GRADLE_BUILD_ACTION_SETUP_COMPLETED: true
+2026-12-11T21:45:17.4329978Z   GRADLE_BUILD_ACTION_CACHE_RESTORED: true
+2026-12-11T21:45:17.4330365Z   DEVELOCITY_INJECTION_INIT_SCRIPT_NAME: gradle-actions.inject-develocity.init.gradle
+2026-12-11T21:45:17.4330802Z   DEVELOCITY_INJECTION_CUSTOM_VALUE: gradle-actions
+2026-12-11T21:45:17.4331090Z   GITHUB_DEPENDENCY_GRAPH_ENABLED: false
+2026-12-11T21:45:17.4331333Z ##[endgroup]
+2026-12-11T21:45:17.4578706Z Applied app-specific package and permission identities to pinned Shizuku sources.
+2026-12-11T21:45:17.4634143Z ##[group]Run bash scripts/prepare-adb-pairing.sh
+2026-12-11T21:45:17.4634525Z [36;1mbash scripts/prepare-adb-pairing.sh[0m
+2026-12-11T21:45:17.4649131Z shell: /usr/bin/bash -e {0}
+2026-12-11T21:45:17.4649372Z env:
+2026-12-11T21:45:17.4649659Z   JAVA_HOME: /opt/hostedtoolcache/Java_Temurin-Hotspot_jdk/21.0.13-2/x64
+2026-12-11T21:45:17.4650089Z   JAVA_HOME_21_X64: /opt/hostedtoolcache/Java_Temurin-Hotspot_jdk/21.0.13-2/x64
+2026-12-11T21:45:17.4650442Z   ANDROID_HOME: /usr/local/lib/android/sdk
+2026-12-11T21:45:17.4650713Z   ANDROID_SDK_ROOT: /usr/local/lib/android/sdk
+2026-12-11T21:45:17.4651000Z   GRADLE_ACTION_ID: gradle/actions/setup-gradle
+2026-12-11T21:45:17.4651270Z   GRADLE_USER_HOME: /home/runner/.gradle
+2026-12-11T21:45:17.4651537Z   GRADLE_BUILD_ACTION_SETUP_COMPLETED: true
+2026-12-11T21:45:17.4651942Z   GRADLE_BUILD_ACTION_CACHE_RESTORED: true
+2026-12-11T21:45:17.4652396Z   DEVELOCITY_INJECTION_INIT_SCRIPT_NAME: gradle-actions.inject-develocity.init.gradle
+2026-12-11T21:45:17.4652837Z   DEVELOCITY_INJECTION_CUSTOM_VALUE: gradle-actions
+2026-12-11T21:45:17.4653125Z   GITHUB_DEPENDENCY_GRAPH_ENABLED: false
+2026-12-11T21:45:17.4653377Z ##[endgroup]
+2026-12-11T21:45:17.5158002Z Prepared pinned ADB pairing, ADB TLS transport, and Shizuku starter sources.
+2026-12-11T21:45:17.5215497Z ##[group]Run set -euo pipefail
+2026-12-11T21:45:17.5215828Z [36;1mset -euo pipefail[0m
+2026-12-11T21:45:17.5216191Z [36;1mapi_build="third_party/Shizuku/api/demo-hidden-api-stub/build.gradle"[0m
+2026-12-11T21:45:17.5216566Z [36;1mpython3 - "$api_build" <<'PY'[0m
+2026-12-11T21:45:17.5216834Z [36;1mfrom pathlib import Path[0m
+2026-12-11T21:45:17.5217078Z [36;1mimport sys[0m
+2026-12-11T21:45:17.5217290Z [36;1mpath = Path(sys.argv[1])[0m
+2026-12-11T21:45:17.5217555Z [36;1msource = path.read_text()[0m
+2026-12-11T21:45:17.5217896Z [36;1mold = 'sourceCompatibility = "11"\ntargetCompatibility = "11"'[0m
+2026-12-11T21:45:17.5218229Z [36;1mnew = '''java {[0m
+2026-12-11T21:45:17.5218501Z [36;1m    sourceCompatibility = JavaVersion.VERSION_11[0m
+2026-12-11T21:45:17.5218833Z [36;1m    targetCompatibility = JavaVersion.VERSION_11[0m
+2026-12-11T21:45:17.5219121Z [36;1m}'''[0m
+2026-12-11T21:45:17.5219319Z [36;1mif old in source:[0m
+2026-12-11T21:45:17.5219607Z [36;1m    path.write_text(source.replace(old, new, 1))[0m
+2026-12-11T21:45:17.5219891Z [36;1melif new not in source:[0m
+2026-12-11T21:45:17.5220289Z [36;1m    raise SystemExit("Unexpected pinned Shizuku API build.gradle; refusing an unsafe patch")[0m
+2026-12-11T21:45:17.5220680Z [36;1mPY[0m
+2026-12-11T21:45:17.5236337Z shell: /usr/bin/bash --noprofile --norc -e -o pipefail {0}
+2026-12-11T21:45:17.5236643Z env:
+2026-12-11T21:45:17.5236928Z   JAVA_HOME: /opt/hostedtoolcache/Java_Temurin-Hotspot_jdk/21.0.13-2/x64
+2026-12-11T21:45:17.5237352Z   JAVA_HOME_21_X64: /opt/hostedtoolcache/Java_Temurin-Hotspot_jdk/21.0.13-2/x64
+2026-12-11T21:45:17.5237706Z   ANDROID_HOME: /usr/local/lib/android/sdk
+2026-12-11T21:45:17.5237981Z   ANDROID_SDK_ROOT: /usr/local/lib/android/sdk
+2026-12-11T21:45:17.5238273Z   GRADLE_ACTION_ID: gradle/actions/setup-gradle
+2026-12-11T21:45:17.5238704Z   GRADLE_USER_HOME: /home/runner/.gradle
+2026-12-11T21:45:17.5238965Z   GRADLE_BUILD_ACTION_SETUP_COMPLETED: true
+2026-12-11T21:45:17.5239240Z   GRADLE_BUILD_ACTION_CACHE_RESTORED: true
+2026-12-11T21:45:17.5239624Z   DEVELOCITY_INJECTION_INIT_SCRIPT_NAME: gradle-actions.inject-develocity.init.gradle
+2026-12-11T21:45:17.5240036Z   DEVELOCITY_INJECTION_CUSTOM_VALUE: gradle-actions
+2026-12-11T21:45:17.5240322Z   GITHUB_DEPENDENCY_GRAPH_ENABLED: false
+2026-12-11T21:45:17.5240570Z ##[endgroup]
+2026-12-11T21:45:17.5481003Z ##[group]Run set -euo pipefail
+2026-12-11T21:45:17.5481319Z [36;1mset -euo pipefail[0m
+2026-12-11T21:45:17.5481626Z [36;1mserver_build="third_party/Shizuku/server/build.gradle"[0m
+2026-12-11T21:45:17.5482145Z [36;1mpython3 - "$server_build" <<'PY'[0m
+2026-12-11T21:45:17.5482419Z [36;1mfrom pathlib import Path[0m
+2026-12-11T21:45:17.5482664Z [36;1mimport sys[0m
+2026-12-11T21:45:17.5482876Z [36;1m[0m
+2026-12-11T21:45:17.5483071Z [36;1mpath = Path(sys.argv[1])[0m
+2026-12-11T21:45:17.5483396Z [36;1mlines = path.read_text().splitlines(keepends=True)[0m
+2026-12-11T21:45:17.5483739Z [36;1mtarget = "id 'org.jetbrains.kotlin.android'"[0m
+2026-12-11T21:45:17.5484119Z [36;1mmatches = [i for i, line in enumerate(lines) if line.strip() == target][0m
+2026-12-11T21:45:17.5484461Z [36;1mif len(matches) == 1:[0m
+2026-12-11T21:45:17.5484704Z [36;1m    del lines[matches[0]][0m
+2026-12-11T21:45:17.5484965Z [36;1m    path.write_text("".join(lines))[0m
+2026-12-11T21:45:17.5485263Z [36;1melif len(matches) == 0:[0m
+2026-12-11T21:45:17.5485507Z [36;1m    pass[0m
+2026-12-11T21:45:17.5485706Z [36;1melse:[0m
+2026-12-11T21:45:17.5486064Z [36;1m    raise SystemExit("Multiple Kotlin Android plugin declarations; refusing an unsafe patch")[0m
+2026-12-11T21:45:17.5486457Z [36;1mPY[0m
+2026-12-11T21:45:17.5500771Z shell: /usr/bin/bash --noprofile --norc -e -o pipefail {0}
+2026-12-11T21:45:17.5501069Z env:
+2026-12-11T21:45:17.5501347Z   JAVA_HOME: /opt/hostedtoolcache/Java_Temurin-Hotspot_jdk/21.0.13-2/x64
+2026-12-11T21:45:17.5501773Z   JAVA_HOME_21_X64: /opt/hostedtoolcache/Java_Temurin-Hotspot_jdk/21.0.13-2/x64
+2026-12-11T21:45:17.5502339Z   ANDROID_HOME: /usr/local/lib/android/sdk
+2026-12-11T21:45:17.5502622Z   ANDROID_SDK_ROOT: /usr/local/lib/android/sdk
+2026-12-11T21:45:17.5502914Z   GRADLE_ACTION_ID: gradle/actions/setup-gradle
+2026-12-11T21:45:17.5503194Z   GRADLE_USER_HOME: /home/runner/.gradle
+2026-12-11T21:45:17.5503460Z   GRADLE_BUILD_ACTION_SETUP_COMPLETED: true
+2026-12-11T21:45:17.5503744Z   GRADLE_BUILD_ACTION_CACHE_RESTORED: true
+2026-12-11T21:45:17.5504130Z   DEVELOCITY_INJECTION_INIT_SCRIPT_NAME: gradle-actions.inject-develocity.init.gradle
+2026-12-11T21:45:17.5504538Z   DEVELOCITY_INJECTION_CUSTOM_VALUE: gradle-actions
+2026-12-11T21:45:17.5504836Z   GITHUB_DEPENDENCY_GRAPH_ENABLED: false
+2026-12-11T21:45:17.5505190Z ##[endgroup]
+2026-12-11T21:45:17.5746732Z ##[group]Run gradle --no-daemon --parallel --build-cache clean :adbpairing:externalNativeBuildDebug :app:assembleDebug
+2026-12-11T21:45:17.5747465Z [36;1mgradle --no-daemon --parallel --build-cache clean :adbpairing:externalNativeBuildDebug :app:assembleDebug[0m
+2026-12-11T21:45:17.5761700Z shell: /usr/bin/bash -e {0}
+2026-12-11T21:45:17.5762067Z env:
+2026-12-11T21:45:17.5762354Z   JAVA_HOME: /opt/hostedtoolcache/Java_Temurin-Hotspot_jdk/21.0.13-2/x64
+2026-12-11T21:45:17.5762790Z   JAVA_HOME_21_X64: /opt/hostedtoolcache/Java_Temurin-Hotspot_jdk/21.0.13-2/x64
+2026-12-11T21:45:17.5763150Z   ANDROID_HOME: /usr/local/lib/android/sdk
+2026-12-11T21:45:17.5763431Z   ANDROID_SDK_ROOT: /usr/local/lib/android/sdk
+2026-12-11T21:45:17.5763721Z   GRADLE_ACTION_ID: gradle/actions/setup-gradle
+2026-12-11T21:45:17.5763995Z   GRADLE_USER_HOME: /home/runner/.gradle
+2026-12-11T21:45:17.5764260Z   GRADLE_BUILD_ACTION_SETUP_COMPLETED: true
+2026-12-11T21:45:17.5764558Z   GRADLE_BUILD_ACTION_CACHE_RESTORED: true
+2026-12-11T21:45:17.5764950Z   DEVELOCITY_INJECTION_INIT_SCRIPT_NAME: gradle-actions.inject-develocity.init.gradle
+2026-12-11T21:45:17.5765511Z   DEVELOCITY_INJECTION_CUSTOM_VALUE: gradle-actions
+2026-12-11T21:45:17.5765807Z   GITHUB_DEPENDENCY_GRAPH_ENABLED: false
+2026-12-11T21:45:17.5766053Z ##[endgroup]
+2026-12-11T21:45:18.2687882Z To honour the JVM settings for this build a single-use Daemon process will be forked. For more on this, please refer to https://docs.gradle.org/9.9.3/userguide/gradle_daemon.html#sec:disabling_the_daemon in the Gradle documentation.
+2026-12-11T21:45:21.2680639Z Daemon will be stopped at the end of the build 
+2026-12-11T21:45:33.6682840Z 
+2026-12-11T21:45:33.6685246Z > Configure project :rish
+2026-12-11T21:45:33.6686290Z Checking the license for package NDK (Side by side) 28.2.13676358 in /usr/local/lib/android/sdk/licenses
+2026-12-11T21:45:33.6687298Z License for package NDK (Side by side) 28.2.13676358 accepted.
+2026-12-11T21:45:33.6688153Z Preparing "Install NDK (Side by side) 28.2.13676358 v.28.2.13676358".
+2026-12-11T21:45:53.4680355Z "Install NDK (Side by side) 28.2.13676358 v.28.2.13676358" ready.
+2026-12-11T21:45:53.4681573Z Installing NDK (Side by side) 28.2.13676358 in /usr/local/lib/android/sdk/ndk/28.2.13676358
+2026-12-11T21:45:53.4682851Z "Install NDK (Side by side) 28.2.13676358 v.28.2.13676358" complete.
+2026-12-11T21:45:53.5679807Z "Install NDK (Side by side) 28.2.13676358 v.28.2.13676358" finished.
+2026-12-11T21:45:55.0712539Z 
+2026-12-11T21:45:55.0713645Z > Task :app:clean UP-TO-DATE
+2026-12-11T21:45:55.1685569Z > Task :common:clean UP-TO-DATE
+2026-12-11T21:45:55.1690252Z > Task :aidl:clean UP-TO-DATE
+2026-12-11T21:45:55.1716369Z > Task :api:clean UP-TO-DATE
+2026-12-11T21:45:55.1717041Z > Task :provider:clean UP-TO-DATE
+2026-12-11T21:45:55.1717785Z > Task :server:clean UP-TO-DATE
+2026-12-11T21:45:55.1718455Z > Task :hidden-api-stub:clean UP-TO-DATE
+2026-12-11T21:45:55.1719089Z > Task :shared:clean UP-TO-DATE
+2026-12-11T21:45:55.1719755Z > Task :starter:clean UP-TO-DATE
+2026-12-11T21:45:55.1720387Z > Task :server-shared:clean UP-TO-DATE
+2026-12-11T21:45:55.1721017Z > Task :aidl:preBuild UP-TO-DATE
+2026-12-11T21:45:55.1721642Z > Task :aidl:preDebugBuild UP-TO-DATE
+2026-12-11T21:45:55.1722441Z > Task :api:preBuild UP-TO-DATE
+2026-12-11T21:45:55.1723047Z > Task :api:preDebugBuild UP-TO-DATE
+2026-12-11T21:45:55.1723658Z > Task :shared:preBuild UP-TO-DATE
+2026-12-11T21:45:55.1724282Z > Task :shared:preDebugBuild UP-TO-DATE
+2026-12-11T21:45:55.1724900Z > Task :common:preBuild UP-TO-DATE
+2026-12-11T21:45:55.1725512Z > Task :common:preDebugBuild UP-TO-DATE
+2026-12-11T21:45:55.1726117Z > Task :app:preBuild UP-TO-DATE
+2026-12-11T21:45:55.1726707Z > Task :provider:preBuild UP-TO-DATE
+2026-12-11T21:45:55.1727341Z > Task :provider:preDebugBuild UP-TO-DATE
+2026-12-11T21:45:55.1727958Z > Task :server:preBuild UP-TO-DATE
+2026-12-11T21:45:55.1728567Z > Task :server:preDebugBuild UP-TO-DATE
+2026-12-11T21:45:55.1729201Z > Task :server-shared:preBuild UP-TO-DATE
+2026-12-11T21:45:55.1734250Z > Task :server-shared:preDebugBuild UP-TO-DATE
+2026-12-11T21:45:55.1734907Z > Task :starter:preBuild UP-TO-DATE
+2026-12-11T21:45:55.1735407Z > Task :starter:preDebugBuild UP-TO-DATE
+2026-12-11T21:45:55.1735917Z > Task :aidl:generateDebugAssets UP-TO-DATE
+2026-12-11T21:45:55.1736430Z > Task :api:generateDebugAssets UP-TO-DATE
+2026-12-11T21:45:55.1736946Z > Task :common:generateDebugAssets UP-TO-DATE
+2026-12-11T21:45:55.1737487Z > Task :provider:generateDebugAssets UP-TO-DATE
+2026-12-11T21:45:55.1738016Z > Task :server:generateDebugAssets UP-TO-DATE
+2026-12-11T21:45:55.1738509Z > Task :app:preDebugBuild UP-TO-DATE
+2026-12-11T21:45:55.1738989Z > Task :app:generateDebugAssets UP-TO-DATE
+2026-12-11T21:45:55.1739505Z > Task :shared:generateDebugAssets UP-TO-DATE
+2026-12-11T21:45:55.1754967Z > Task :starter:generateDebugAssets UP-TO-DATE
+2026-12-11T21:45:55.1755613Z > Task :server-shared:generateDebugAssets UP-TO-DATE
+2026-12-11T21:45:55.1756207Z > Task :rish:externalNativeBuildCleanDebug
+2026-12-11T21:45:55.1756778Z > Task :adbpairing:externalNativeBuildCleanDebug
+2026-12-11T21:45:55.1757362Z > Task :adbpairing:externalNativeBuildCleanRelease
+2026-12-11T21:45:55.1758142Z > Task :adbpairing:clean UP-TO-DATE
+2026-12-11T21:45:55.1758606Z > Task :adbpairing:preBuild UP-TO-DATE
+2026-12-11T21:45:55.1759110Z > Task :rish:externalNativeBuildCleanRelease
+2026-12-11T21:45:55.1759573Z > Task :rish:clean UP-TO-DATE
+2026-12-11T21:45:55.1760027Z > Task :adbpairing:preDebugBuild UP-TO-DATE
+2026-12-11T21:45:55.1760597Z > Task :app:mergeDebugNativeDebugMetadata NO-SOURCE
+2026-12-11T21:45:55.4679733Z > Task :shared:generateDebugResources FROM-CACHE
+2026-12-11T21:45:55.4680663Z > Task :api:generateDebugResources FROM-CACHE
+2026-12-11T21:45:55.4681586Z > Task :aidl:compileDebugAidl FROM-CACHE
+2026-12-11T21:45:55.5679511Z > Task :aidl:generateDebugResources FROM-CACHE
+2026-12-11T21:45:55.5681552Z > Task :shared:packageDebugResources FROM-CACHE
+2026-12-11T21:45:55.5682638Z > Task :shared:processDebugNavigationResources FROM-CACHE
+2026-12-11T21:45:55.5683349Z > Task :api:packageDebugResources FROM-CACHE
+2026-12-11T21:45:55.5683960Z > Task :aidl:packageDebugResources FROM-CACHE
+2026-12-11T21:45:55.5684546Z > Task :api:processDebugNavigationResources FROM-CACHE
+2026-12-11T21:45:55.5685084Z > Task :aidl:processDebugNavigationResources FROM-CACHE
+2026-12-11T21:45:57.8704825Z > Task :shared:parseDebugLocalResources FROM-CACHE
+2026-12-11T21:45:57.8705736Z > Task :shared:generateDebugRFile FROM-CACHE
+2026-12-11T21:45:57.8706486Z > Task :shared:javaPreCompileDebug FROM-CACHE
+2026-12-11T21:45:57.8707205Z > Task :app:generateDebugResources FROM-CACHE
+2026-12-11T21:45:57.8707975Z > Task :aidl:parseDebugLocalResources FROM-CACHE
+2026-12-11T21:45:57.8708684Z > Task :api:parseDebugLocalResources FROM-CACHE
+2026-12-11T21:45:57.8709371Z > Task :app:packageDebugResources FROM-CACHE
+2026-12-11T21:45:57.8710121Z > Task :common:processDebugNavigationResources FROM-CACHE
+2026-12-11T21:45:57.8710846Z > Task :aidl:generateDebugRFile FROM-CACHE
+2026-12-11T21:45:57.8711526Z > Task :api:generateDebugRFile FROM-CACHE
+2026-12-11T21:45:57.8712317Z > Task :api:javaPreCompileDebug FROM-CACHE
+2026-12-11T21:45:57.8712960Z > Task :rish:preBuild UP-TO-DATE
+2026-12-11T21:45:57.8713551Z > Task :rish:preDebugBuild UP-TO-DATE
+2026-12-11T21:45:57.8714269Z > Task :provider:processDebugNavigationResources FROM-CACHE
+2026-12-11T21:45:57.8715310Z > Task :rish:processDebugNavigationResources FROM-CACHE
+2026-12-11T21:45:57.8716101Z > Task :server:processDebugNavigationResources FROM-CACHE
+2026-12-11T21:45:57.8716802Z > Task :aidl:compileDebugKotlin NO-SOURCE
+2026-12-11T21:45:57.8717571Z > Task :server-shared:processDebugNavigationResources FROM-CACHE
+2026-12-11T21:45:57.8718312Z > Task :aidl:javaPreCompileDebug FROM-CACHE
+2026-12-11T21:45:57.9686224Z > Task :starter:processDebugNavigationResources FROM-CACHE
+2026-12-11T21:45:57.9707077Z > Task :provider:generateDebugResources FROM-CACHE
+2026-12-11T21:45:57.9707933Z > Task :server:generateDebugResources FROM-CACHE
+2026-12-11T21:45:57.9709022Z > Task :provider:packageDebugResources FROM-CACHE
+2026-12-11T21:45:57.9709766Z > Task :provider:parseDebugLocalResources FROM-CACHE
+2026-12-11T21:45:57.9710487Z > Task :server:packageDebugResources FROM-CACHE
+2026-12-11T21:45:57.9711131Z > Task :provider:generateDebugRFile FROM-CACHE
+2026-12-11T21:45:57.9711786Z > Task :server:parseDebugLocalResources FROM-CACHE
+2026-12-11T21:45:57.9712577Z > Task :provider:javaPreCompileDebug FROM-CACHE
+2026-12-11T21:45:57.9713223Z > Task :common:generateDebugResources FROM-CACHE
+2026-12-11T21:45:57.9713845Z > Task :server:generateDebugRFile FROM-CACHE
+2026-12-11T21:45:57.9714469Z > Task :rish:generateDebugResources FROM-CACHE
+2026-12-11T21:45:57.9715083Z > Task :common:packageDebugResources FROM-CACHE
+2026-12-11T21:45:58.0680201Z > Task :common:parseDebugLocalResources FROM-CACHE
+2026-12-11T21:45:58.0692995Z > Task :common:generateDebugRFile FROM-CACHE
+2026-12-11T21:45:58.0722828Z > Task :rish:packageDebugResources FROM-CACHE
+2026-12-11T21:45:58.0752130Z > Task :common:compileDebugKotlin NO-SOURCE
+2026-12-11T21:45:58.0763253Z > Task :rish:parseDebugLocalResources FROM-CACHE
+2026-12-11T21:45:58.0801544Z > Task :common:javaPreCompileDebug FROM-CACHE
+2026-12-11T21:45:58.0816560Z > Task :rish:generateDebugRFile FROM-CACHE
+2026-12-11T21:45:58.0832177Z > Task :rish:javaPreCompileDebug FROM-CACHE
+2026-12-11T21:45:58.0862835Z > Task :server-shared:generateDebugResources FROM-CACHE
+2026-12-11T21:45:58.0889417Z > Task :server-shared:packageDebugResources FROM-CACHE
+2026-12-11T21:45:58.0914485Z > Task :server-shared:parseDebugLocalResources FROM-CACHE
+2026-12-11T21:45:58.1726660Z > Task :server-shared:generateDebugRFile FROM-CACHE
+2026-12-11T21:45:58.1792789Z > Task :server-shared:javaPreCompileDebug FROM-CACHE
+2026-12-11T21:45:58.1882837Z > Task :starter:generateDebugResources FROM-CACHE
+2026-12-11T21:45:58.1912768Z > Task :starter:packageDebugResources FROM-CACHE
+2026-12-11T21:45:58.1932697Z > Task :starter:parseDebugLocalResources FROM-CACHE
+2026-12-11T21:45:58.1962574Z > Task :starter:generateDebugRFile FROM-CACHE
+2026-12-11T21:45:58.1992568Z > Task :starter:javaPreCompileDebug FROM-CACHE
+2026-12-11T21:45:58.1993321Z > Task :server:javaPreCompileDebug FROM-CACHE
+2026-12-11T21:45:58.2019098Z > Task :app:javaPreCompileDebug FROM-CACHE
+2026-12-11T21:45:58.2709530Z > Task :api:mergeDebugAssets
+2026-12-11T21:45:58.2733012Z > Task :provider:mergeDebugAssets
+2026-12-11T21:45:58.2755652Z > Task :rish:generateDebugAssets UP-TO-DATE
+2026-12-11T21:45:58.3713131Z > Task :rish:mergeDebugAssets
+2026-12-11T21:45:58.3744906Z > Task :server:mergeDebugAssets
+2026-12-11T21:45:58.3832619Z > Task :server-shared:mergeDebugAssets
+2026-12-11T21:45:58.3833287Z > Task :shared:mergeDebugAssets
+2026-12-11T21:45:58.3892604Z > Task :starter:mergeDebugAssets
+2026-12-11T21:45:58.3916353Z > Task :app:generateDebugGlobalSynthetics FROM-CACHE
+2026-12-11T21:45:58.8693277Z > Task :adbpairing:configureCMakeDebug[arm64-v8a]
+2026-12-11T21:45:59.2680876Z > Task :common:compileDebugJavaWithJavac FROM-CACHE
+2026-12-11T21:45:59.2689361Z > Task :aidl:compileDebugJavaWithJavac FROM-CACHE
+2026-12-11T21:45:59.3725581Z > Task :common:bundleLibCompileToJarDebug
+2026-12-11T21:45:59.3763852Z > Task :aidl:bundleLibCompileToJarDebug
+2026-12-11T21:45:59.3767745Z > Task :common:bundleLibRuntimeToJarDebug
+2026-12-11T21:45:59.3770794Z > Task :shared:compileDebugKotlin NO-SOURCE
+2026-12-11T21:45:59.3782122Z > Task :shared:compileDebugJavaWithJavac FROM-CACHE
+2026-12-11T21:45:59.3782903Z > Task :aidl:bundleLibRuntimeToJarDebug
+2026-12-11T21:45:59.3783562Z > Task :shared:bundleLibCompileToJarDebug
+2026-12-11T21:45:59.3784220Z > Task :shared:bundleLibRuntimeToJarDebug
+2026-12-11T21:45:59.3784832Z > Task :aidl:mergeDebugAssets
+2026-12-11T21:45:59.3785446Z > Task :api:compileDebugKotlin NO-SOURCE
+2026-12-11T21:45:59.4679863Z > Task :common:mergeDebugAssets
+2026-12-11T21:45:59.4680831Z > Task :aidl:compressDebugJavaRes NO-SOURCE
+2026-12-11T21:45:59.4681680Z > Task :common:compressDebugJavaRes NO-SOURCE
+2026-12-11T21:45:59.4682944Z > Task :shared:compressDebugJavaRes NO-SOURCE
+2026-12-11T21:45:59.4683646Z > Task :app:desugarDebugFileDependencies FROM-CACHE
+2026-12-11T21:45:59.4684339Z > Task :shared:bundleLibRuntimeToDirDebug
+2026-12-11T21:45:59.4684804Z 
+2026-12-11T21:45:59.4685194Z > Task :adbpairing:buildCMakeDebug[arm64-v8a]
+2026-12-11T21:45:59.4686232Z C/C++: ninja: Entering directory `/home/runner/work/GsRoot/GsRoot/adbpairing/.cxx/Debug/67151w1v/arm64-v8a'
+2026-12-11T21:45:59.4691285Z C/C++: /home/runner/work/GsRoot/GsRoot/adbpairing/src/main/cpp/adb_pairing.cpp:148:17: warning: variable length arrays in C++ are a Clang extension [-Wvla-cxx-extension]
+2026-12-11T21:45:59.4705671Z C/C++:   148 |     uint8_t out[out_size];
+2026-12-11T21:45:59.4706330Z C/C++:       |                 ^~~~~~~~
+2026-12-11T21:45:59.4707635Z C/C++: /home/runner/work/GsRoot/GsRoot/adbpairing/src/main/cpp/adb_pairing.cpp:148:17: note: read of non-const variable 'out_size' is not allowed in a constant expression
+2026-12-11T21:45:59.4718689Z C/C++: /home/runner/work/GsRoot/GsRoot/adbpairing/src/main/cpp/adb_pairing.cpp:147:10: note: declared here
+2026-12-11T21:45:59.4719882Z C/C++:   147 |     auto out_size = (size_t) in_size + EVP_AEAD_max_overhead(EVP_AEAD_CTX_aead(ctx->aes_ctx));
+2026-12-11T21:45:59.4721018Z C/C++:       |          ^
+2026-12-11T21:45:59.4722463Z C/C++: /home/runner/work/GsRoot/GsRoot/adbpairing/src/main/cpp/adb_pairing.cpp:151:19: warning: variable length arrays in C++ are a Clang extension [-Wvla-cxx-extension]
+2026-12-11T21:45:59.4723700Z C/C++:   151 |     uint8_t nonce[nonce_size];
+2026-12-11T21:45:59.4724350Z C/C++:       |                   ^~~~~~~~~~
+2026-12-11T21:45:59.4725660Z C/C++: /home/runner/work/GsRoot/GsRoot/adbpairing/src/main/cpp/adb_pairing.cpp:151:19: note: read of non-const variable 'nonce_size' is not allowed in a constant expression
+2026-12-11T21:45:59.4729689Z C/C++: /home/runner/work/GsRoot/GsRoot/adbpairing/src/main/cpp/adb_pairing.cpp:150:10: note: declared here
+2026-12-11T21:45:59.4730798Z C/C++:   150 |     auto nonce_size = EVP_AEAD_nonce_length(EVP_AEAD_CTX_aead(aes_ctx));
+2026-12-11T21:45:59.4731514Z C/C++:       |          ^
+2026-12-11T21:45:59.4732956Z C/C++: /home/runner/work/GsRoot/GsRoot/adbpairing/src/main/cpp/adb_pairing.cpp:179:17: warning: variable length arrays in C++ are a Clang extension [-Wvla-cxx-extension]
+2026-12-11T21:45:59.4736794Z C/C++:   179 |     uint8_t out[out_size];
+2026-12-11T21:45:59.4737487Z C/C++:       |                 ^~~~~~~~
+2026-12-11T21:45:59.4738814Z C/C++: /home/runner/work/GsRoot/GsRoot/adbpairing/src/main/cpp/adb_pairing.cpp:179:17: note: read of non-const variable 'out_size' is not allowed in a constant expression
+2026-12-11T21:45:59.4740348Z C/C++: /home/runner/work/GsRoot/GsRoot/adbpairing/src/main/cpp/adb_pairing.cpp:178:10: note: declared here
+2026-12-11T21:45:59.4741309Z C/C++:   178 |     auto out_size = (size_t) in_size;
+2026-12-11T21:45:59.4742110Z C/C++:       |          ^
+2026-12-11T21:45:59.4743564Z C/C++: /home/runner/work/GsRoot/GsRoot/adbpairing/src/main/cpp/adb_pairing.cpp:182:19: warning: variable length arrays in C++ are a Clang extension [-Wvla-cxx-extension]
+2026-12-11T21:45:59.4744767Z C/C++:   182 |     uint8_t nonce[nonce_size];
+2026-12-11T21:45:59.4745402Z C/C++:       |                   ^~~~~~~~~~
+2026-12-11T21:45:59.4746686Z C/C++: /home/runner/work/GsRoot/GsRoot/adbpairing/src/main/cpp/adb_pairing.cpp:182:19: note: read of non-const variable 'nonce_size' is not allowed in a constant expression
+2026-12-11T21:45:59.4748205Z C/C++: /home/runner/work/GsRoot/GsRoot/adbpairing/src/main/cpp/adb_pairing.cpp:181:10: note: declared here
+2026-12-11T21:45:59.4749689Z C/C++:   181 |     auto nonce_size = EVP_AEAD_nonce_length(EVP_AEAD_CTX_aead(aes_ctx));
+2026-12-11T21:45:59.4751434Z C/C++:       |          ^
+2026-12-11T21:45:59.4752171Z C/C++: 4 warnings generated.
+2026-12-11T21:45:59.4752568Z 
+2026-12-11T21:45:59.4753008Z > Task :api:compileDebugJavaWithJavac FROM-CACHE
+2026-12-11T21:45:59.4753686Z > Task :api:bundleLibCompileToJarDebug
+2026-12-11T21:45:59.4756119Z > Task :app:checkDebugDuplicateClasses
+2026-12-11T21:45:59.4758151Z > Task :provider:compileDebugKotlin NO-SOURCE
+2026-12-11T21:45:59.4758877Z > Task :adbpairing:externalNativeBuildDebug
+2026-12-11T21:45:59.4759619Z > Task :adbpairing:generateDebugResources FROM-CACHE
+2026-12-11T21:45:59.4760351Z > Task :rish:compileDebugKotlin NO-SOURCE
+2026-12-11T21:45:59.4768843Z > Task :api:bundleLibRuntimeToJarDebug
+2026-12-11T21:45:59.4769558Z > Task :api:compressDebugJavaRes NO-SOURCE
+2026-12-11T21:45:59.4770256Z > Task :adbpairing:packageDebugResources FROM-CACHE
+2026-12-11T21:45:59.4771109Z > Task :adbpairing:processDebugNavigationResources FROM-CACHE
+2026-12-11T21:45:59.5705327Z > Task :adbpairing:parseDebugLocalResources FROM-CACHE
+2026-12-11T21:45:59.5734374Z > Task :provider:compileDebugJavaWithJavac FROM-CACHE
+2026-12-11T21:45:59.5740106Z > Task :adbpairing:generateDebugRFile FROM-CACHE
+2026-12-11T21:45:59.5782512Z > Task :rish:compileDebugJavaWithJavac FROM-CACHE
+2026-12-11T21:45:59.6697000Z > Task :rish:bundleLibCompileToJarDebug
+2026-12-11T21:45:59.6723174Z > Task :provider:bundleLibCompileToJarDebug
+2026-12-11T21:45:59.6724037Z > Task :rish:bundleLibRuntimeToJarDebug
+2026-12-11T21:45:59.6724939Z > Task :server-shared:compileDebugKotlin NO-SOURCE
+2026-12-11T21:45:59.6725544Z > Task :provider:compressDebugJavaRes NO-SOURCE
+2026-12-11T21:45:59.6726075Z > Task :rish:compressDebugJavaRes NO-SOURCE
+2026-12-11T21:45:59.6726592Z > Task :provider:bundleLibRuntimeToDirDebug
+2026-12-11T21:45:59.6727074Z > Task :rish:bundleLibRuntimeToDirDebug
+2026-12-11T21:45:59.6727548Z > Task :api:bundleLibRuntimeToDirDebug
+2026-12-11T21:45:59.6728019Z > Task :aidl:bundleLibRuntimeToDirDebug
+2026-12-11T21:45:59.6728527Z > Task :adbpairing:compileDebugKotlin FROM-CACHE
+2026-12-11T21:45:59.6729092Z > Task :common:bundleLibRuntimeToDirDebug
+2026-12-11T21:45:59.6729599Z > Task :adbpairing:javaPreCompileDebug FROM-CACHE
+2026-12-11T21:45:59.6730736Z > Task :adbpairing:compileDebugJavaWithJavac NO-SOURCE
+2026-12-11T21:45:59.7703655Z > Task :server-shared:compileDebugJavaWithJavac FROM-CACHE
+2026-12-11T21:45:59.7722578Z > Task :aidl:mapDebugSourceSetPaths
+2026-12-11T21:45:59.7752806Z > Task :aidl:compileDebugLibraryResources FROM-CACHE
+2026-12-11T21:45:59.7762419Z > Task :api:mapDebugSourceSetPaths
+2026-12-11T21:45:59.7792727Z > Task :adbpairing:transformDebugClassesWithAsm FROM-CACHE
+2026-12-11T21:45:59.7802668Z > Task :api:compileDebugLibraryResources FROM-CACHE
+2026-12-11T21:45:59.7832772Z > Task :adbpairing:bundleLibCompileToJarDebug
+2026-12-11T21:45:59.7862470Z > Task :adbpairing:generateDebugAssets UP-TO-DATE
+2026-12-11T21:45:59.7882560Z > Task :aidl:writeDebugAarMetadata
+2026-12-11T21:45:59.7894006Z > Task :server-shared:transformDebugClassesWithAsm FROM-CACHE
+2026-12-11T21:45:59.7922473Z > Task :adbpairing:mergeDebugAssets
+2026-12-11T21:45:59.8683295Z > Task :adbpairing:compressDebugJavaRes FROM-CACHE
+2026-12-11T21:45:59.8692555Z > Task :api:writeDebugAarMetadata
+2026-12-11T21:45:59.8722895Z > Task :server-shared:bundleLibCompileToJarDebug
+2026-12-11T21:45:59.8746354Z > Task :common:writeDebugAarMetadata
+2026-12-11T21:45:59.8772518Z > Task :server-shared:bundleLibRuntimeToJarDebug
+2026-12-11T21:45:59.8799929Z > Task :server-shared:compressDebugJavaRes NO-SOURCE
+2026-12-11T21:45:59.8822323Z > Task :starter:compileDebugKotlin NO-SOURCE
+2026-12-11T21:45:59.8832526Z > Task :adbpairing:bundleLibRuntimeToDirDebug
+2026-12-11T21:45:59.8862810Z > Task :starter:compileDebugJavaWithJavac FROM-CACHE
+2026-12-11T21:45:59.8881956Z > Task :server-shared:bundleLibRuntimeToDirDebug
+2026-12-11T21:45:59.9683064Z > Task :adbpairing:mapDebugSourceSetPaths
+2026-12-11T21:45:59.9713499Z > Task :provider:writeDebugAarMetadata
+2026-12-11T21:45:59.9742435Z > Task :adbpairing:compileDebugLibraryResources FROM-CACHE
+2026-12-11T21:45:59.9754653Z > Task :rish:writeDebugAarMetadata
+2026-12-11T21:45:59.9802373Z > Task :adbpairing:writeDebugAarMetadata
+2026-12-11T21:45:59.9832460Z > Task :starter:transformDebugClassesWithAsm FROM-CACHE
+2026-12-11T21:45:59.9833332Z > Task :server-shared:writeDebugAarMetadata
+2026-12-11T21:45:59.9833845Z > Task :server:writeDebugAarMetadata
+2026-12-11T21:45:59.9834327Z > Task :starter:bundleLibCompileToJarDebug
+2026-12-11T21:45:59.9834816Z > Task :shared:writeDebugAarMetadata
+2026-12-11T21:45:59.9835292Z > Task :starter:bundleLibRuntimeToJarDebug
+2026-12-11T21:45:59.9835830Z > Task :adbpairing:extractDeepLinksDebug FROM-CACHE
+2026-12-11T21:45:59.9836358Z > Task :starter:compressDebugJavaRes NO-SOURCE
+2026-12-11T21:45:59.9836903Z > Task :adbpairing:processDebugManifest FROM-CACHE
+2026-12-11T21:45:59.9837443Z > Task :starter:bundleLibRuntimeToDirDebug
+2026-12-11T21:45:59.9837932Z > Task :starter:writeDebugAarMetadata
+2026-12-11T21:45:59.9838479Z > Task :aidl:extractDeepLinksDebug FROM-CACHE
+2026-12-11T21:46:00.0690168Z > Task :api:extractDeepLinksDebug FROM-CACHE
+2026-12-11T21:46:00.0693915Z > Task :aidl:processDebugManifest FROM-CACHE
+2026-12-11T21:46:00.0694528Z > Task :common:extractDeepLinksDebug FROM-CACHE
+2026-12-11T21:46:00.0695289Z > Task :common:processDebugManifest FROM-CACHE
+2026-12-11T21:46:00.0695888Z > Task :provider:extractDeepLinksDebug FROM-CACHE
+2026-12-11T21:46:00.0696959Z > Task :api:processDebugManifest FROM-CACHE
+2026-12-11T21:46:00.0697535Z > Task :provider:processDebugManifest FROM-CACHE
+2026-12-11T21:46:00.0698108Z > Task :rish:extractDeepLinksDebug FROM-CACHE
+2026-12-11T21:46:00.0698722Z > Task :server-shared:extractDeepLinksDebug FROM-CACHE
+2026-12-11T21:46:00.1683202Z > Task :server:compileDebugKotlin FROM-CACHE
+2026-12-11T21:46:00.1716145Z > Task :server-shared:processDebugManifest FROM-CACHE
+2026-12-11T21:46:00.1725855Z > Task :shared:extractDeepLinksDebug FROM-CACHE
+2026-12-11T21:46:00.1731258Z > Task :rish:processDebugManifest FROM-CACHE
+2026-12-11T21:46:00.1732146Z > Task :starter:extractDeepLinksDebug FROM-CACHE
+2026-12-11T21:46:00.1732880Z > Task :starter:processDebugManifest FROM-CACHE
+2026-12-11T21:46:00.1733568Z > Task :shared:processDebugManifest FROM-CACHE
+2026-12-11T21:46:00.1734226Z > Task :common:mapDebugSourceSetPaths
+2026-12-11T21:46:00.1734890Z > Task :provider:mapDebugSourceSetPaths
+2026-12-11T21:46:00.2683160Z > Task :server:compileDebugJavaWithJavac FROM-CACHE
+2026-12-11T21:46:00.2743049Z > Task :provider:compileDebugLibraryResources FROM-CACHE
+2026-12-11T21:46:00.2756004Z > Task :common:compileDebugLibraryResources FROM-CACHE
+2026-12-11T21:46:00.2782583Z > Task :rish:mapDebugSourceSetPaths
+2026-12-11T21:46:00.2812644Z > Task :rish:compileDebugLibraryResources FROM-CACHE
+2026-12-11T21:46:00.2842687Z > Task :server-shared:mapDebugSourceSetPaths
+2026-12-11T21:46:00.2862651Z > Task :shared:mapDebugSourceSetPaths
+2026-12-11T21:46:00.2863603Z > Task :server-shared:compileDebugLibraryResources FROM-CACHE
+2026-12-11T21:46:00.2864467Z > Task :shared:compileDebugLibraryResources FROM-CACHE
+2026-12-11T21:46:00.2865269Z > Task :server:transformDebugClassesWithAsm FROM-CACHE
+2026-12-11T21:46:00.2865994Z > Task :starter:mapDebugSourceSetPaths
+2026-12-11T21:46:00.2866722Z > Task :starter:compileDebugLibraryResources FROM-CACHE
+2026-12-11T21:46:00.2867503Z > Task :adbpairing:mergeDebugJniLibFolders
+2026-12-11T21:46:00.2868199Z > Task :server:compressDebugJavaRes FROM-CACHE
+2026-12-11T21:46:00.2868887Z > Task :aidl:mergeDebugJniLibFolders
+2026-12-11T21:46:00.2869537Z > Task :server:bundleLibCompileToJarDebug
+2026-12-11T21:46:00.2870221Z > Task :aidl:mergeDebugNativeLibs NO-SOURCE
+2026-12-11T21:46:00.3679151Z > Task :server:bundleLibRuntimeToDirDebug
+2026-12-11T21:46:00.3680071Z > Task :app:mergeExtDexDebug FROM-CACHE
+2026-12-11T21:46:00.3680862Z > Task :aidl:copyDebugJniLibsProjectOnly
+2026-12-11T21:46:00.3681586Z > Task :server:extractDeepLinksDebug FROM-CACHE
+2026-12-11T21:46:00.3682975Z > Task :server:processDebugManifest FROM-CACHE
+2026-12-11T21:46:00.3683797Z > Task :adbpairing:mergeDebugNativeLibs
+2026-12-11T21:46:00.3684438Z > Task :server:mapDebugSourceSetPaths
+2026-12-11T21:46:00.3685781Z > Task :server:compileDebugLibraryResources FROM-CACHE
+2026-12-11T21:46:00.3691051Z > Task :adbpairing:copyDebugJniLibsProjectOnly
+2026-12-11T21:46:00.3707239Z > Task :provider:mergeDebugJniLibFolders
+2026-12-11T21:46:00.3707926Z > Task :provider:mergeDebugNativeLibs NO-SOURCE
+2026-12-11T21:46:00.3708655Z > Task :provider:copyDebugJniLibsProjectOnly
+2026-12-11T21:46:00.3710124Z > Task :common:mergeDebugJniLibFolders
+2026-12-11T21:46:00.4686567Z > Task :common:mergeDebugNativeLibs NO-SOURCE
+2026-12-11T21:46:00.5693320Z > Task :common:copyDebugJniLibsProjectOnly
+2026-12-11T21:46:00.5724506Z > Task :api:mergeDebugJniLibFolders
+2026-12-11T21:46:00.5748975Z > Task :app:processDebugNavigationResources FROM-CACHE
+2026-12-11T21:46:00.5749843Z > Task :api:mergeDebugNativeLibs NO-SOURCE
+2026-12-11T21:46:00.5750595Z > Task :app:parseDebugLocalResources FROM-CACHE
+2026-12-11T21:46:00.5751490Z > Task :api:copyDebugJniLibsProjectOnly
+2026-12-11T21:46:00.5752325Z > Task :server:mergeDebugJniLibFolders
+2026-12-11T21:46:00.5752988Z > Task :server:mergeDebugNativeLibs NO-SOURCE
+2026-12-11T21:46:00.5753672Z > Task :server-shared:mergeDebugJniLibFolders
+2026-12-11T21:46:00.5754370Z > Task :app:generateDebugRFile FROM-CACHE
+2026-12-11T21:46:00.5755105Z > Task :server-shared:mergeDebugNativeLibs NO-SOURCE
+2026-12-11T21:46:00.5756416Z > Task :server:copyDebugJniLibsProjectOnly
+2026-12-11T21:46:00.5757123Z > Task :server-shared:copyDebugJniLibsProjectOnly
+2026-12-11T21:46:00.5757833Z > Task :shared:mergeDebugJniLibFolders
+2026-12-11T21:46:00.5758671Z > Task :starter:mergeDebugJniLibFolders
+2026-12-11T21:46:00.5759350Z > Task :shared:mergeDebugNativeLibs NO-SOURCE
+2026-12-11T21:46:00.5760029Z > Task :starter:mergeDebugNativeLibs NO-SOURCE
+2026-12-11T21:46:00.5760735Z > Task :starter:copyDebugJniLibsProjectOnly
+2026-12-11T21:46:00.5761403Z > Task :shared:copyDebugJniLibsProjectOnly
+2026-12-11T21:46:01.2683490Z > Task :app:mergeDebugAssets
+2026-12-11T21:46:01.2711238Z > Task :app:compressDebugAssets FROM-CACHE
+2026-12-11T21:46:01.2723012Z > Task :app:dropUnusedSymbolFonts
+2026-12-11T21:46:01.2749042Z > Task :app:mergeLibDexDebug FROM-CACHE
+2026-12-11T21:46:01.3713574Z > Task :app:mapDebugSourceSetPaths
+2026-12-11T21:46:01.3732655Z > Task :app:compileDebugNavigationResources FROM-CACHE
+2026-12-11T21:46:01.3762423Z > Task :app:checkDebugAarMetadata
+2026-12-11T21:46:01.5679111Z 
+2026-12-11T21:46:01.5758074Z > Task :rish:configureCMakeDebug[arm64-v8a]
+2026-12-11T21:46:01.5766189Z C/C++: Builing Debug...
+2026-12-11T21:46:01.5822492Z 
+2026-12-11T21:46:01.5852625Z > Task :app:mergeDebugResources FROM-CACHE
+2026-12-11T21:46:01.5874566Z > Task :app:createDebugCompatibleScreenManifests
+2026-12-11T21:46:01.5885743Z > Task :app:extractDeepLinksDebug FROM-CACHE
+2026-12-11T21:46:01.7723461Z > Task :app:processDebugMainManifest FROM-CACHE
+2026-12-11T21:46:01.7772756Z > Task :app:processDebugManifest FROM-CACHE
+2026-12-11T21:46:01.7790680Z > Task :app:processDebugManifestForPackage FROM-CACHE
+2026-12-11T21:46:01.9686342Z > Task :app:processDebugResources FROM-CACHE
+2026-12-11T21:46:01.9722730Z > Task :app:copyShizukuStarter
+2026-12-11T21:46:02.0703301Z > Task :app:mergeDebugJniLibFolders
+2026-12-11T21:46:02.8705611Z > Task :rish:buildCMakeDebug[arm64-v8a]
+2026-12-11T21:46:03.2678807Z > Task :app:validateSigningDebug
+2026-12-11T21:46:03.2739864Z > Task :app:writeDebugAppMetadata
+2026-12-11T21:46:03.2752109Z > Task :app:writeDebugSigningConfigVersions
+2026-12-11T21:46:03.7692365Z 
+2026-12-11T21:46:03.7723001Z > Task :rish:configureCMakeDebug[armeabi-v7a]
+2026-12-11T21:46:03.7752398Z C/C++: Builing Debug...
+2026-12-11T21:46:04.7677819Z 
+2026-12-11T21:46:04.7679668Z > Task :rish:buildCMakeDebug[armeabi-v7a]
+2026-12-11T21:46:05.4683240Z 
+2026-12-11T21:46:05.4740821Z > Task :rish:configureCMakeDebug[x86]
+2026-12-11T21:46:05.4814229Z C/C++: Builing Debug...
+2026-12-11T21:46:06.6679002Z 
+2026-12-11T21:46:06.6680122Z > Task :rish:buildCMakeDebug[x86]
+2026-12-11T21:46:07.4692424Z 
+2026-12-11T21:46:07.4743113Z > Task :rish:configureCMakeDebug[x86_64]
+2026-12-11T21:46:07.4752387Z C/C++: Builing Debug...
+2026-12-11T21:46:08.4686946Z 
+2026-12-11T21:46:08.4724622Z > Task :rish:buildCMakeDebug[x86_64]
+2026-12-11T21:46:08.4758403Z > Task :rish:mergeDebugJniLibFolders
+2026-12-11T21:46:08.5678770Z > Task :rish:mergeDebugNativeLibs
+2026-12-11T21:46:08.5679711Z > Task :rish:copyDebugJniLibsProjectOnly
+2026-12-11T21:46:08.6703355Z > Task :app:mergeDebugNativeLibs
+2026-12-11T21:46:08.8679307Z > Task :app:stripDebugDebugSymbols
+2026-12-11T21:46:11.2678051Z 
+2026-12-11T21:46:11.2678703Z > Task :app:compileDebugKotlin
+2026-12-11T21:46:11.2679989Z e: file:///home/runner/work/GsRoot/GsRoot/app/src/main/java/com/gongshui/timerrootassistant/ui/GsRootTopBar.kt:12:43 Unresolved reference 'layout'.
+2026-12-11T21:46:11.2682008Z e: file:///home/runner/work/GsRoot/GsRoot/app/src/main/java/com/gongshui/timerrootassistant/ui/GsRootTopBar.kt:106:22 Unresolved reference 'layout' on receiver of type 'Modifier'.
+2026-12-11T21:46:11.2684058Z e: file:///home/runner/work/GsRoot/GsRoot/app/src/main/java/com/gongshui/timerrootassistant/ui/GsRootTopBar.kt:106:31 Cannot infer type for value parameter 'measurable'. Specify it explicitly.
+2026-12-11T21:46:11.2690098Z e: file:///home/runner/work/GsRoot/GsRoot/app/src/main/java/com/gongshui/timerrootassistant/ui/GsRootTopBar.kt:106:43 Cannot infer type for implicit value parameter 'it'. Specify it explicitly.
+2026-12-11T21:46:11.2692634Z e: file:///home/runner/work/GsRoot/GsRoot/app/src/main/java/com/gongshui/timerrootassistant/ui/GsRootTopBar.kt:109:52 Unresolved reference 'measure'.
+2026-12-11T21:46:11.2703797Z e: file:///home/runner/work/GsRoot/GsRoot/app/src/main/java/com/gongshui/timerrootassistant/ui/GsRootTopBar.kt:110:25 Unresolved reference 'layout'.
+2026-12-11T21:46:11.3692629Z 
+2026-12-11T21:46:11.3692688Z 
+2026-12-11T21:46:11.3693509Z FAILURE: Build failed with an exception.
+2026-12-11T21:46:11.3694118Z > Task :app:compileDebugKotlin FAILED
+2026-12-11T21:46:11.3694433Z 
+2026-12-11T21:46:11.3694611Z * What went wrong:
+2026-12-11T21:46:11.3695454Z Execution failed for task ':app:compileDebugKotlin' (registered by plugin 'com.android.internal.application').
+2026-12-11T21:46:11.3696765Z > A failure occurred while executing org.jetbrains.kotlin.compilerRunner.btapi.BuildToolsApiCompilationWork
+2026-12-11T21:46:11.3697615Z    > Kotlin compiler: UNRESOLVED_IMPORT
+2026-12-11T21:46:11.3698091Z        Kotlin compiler error
+2026-12-11T21:46:11.3698533Z          Unresolved reference 'layout'.
+2026-12-11T21:46:11.3699477Z          Location: /home/runner/work/GsRoot/GsRoot/app/src/main/java/com/gongshui/timerrootassistant/ui/GsRootTopBar.kt:12
+2026-12-11T21:46:11.3700104Z 
+2026-12-11T21:46:11.3700231Z * Try:
+2026-12-11T21:46:11.3700678Z > Run with --stacktrace option to get the stack trace.
+2026-12-11T21:46:11.3701302Z > Run with --info or --debug option to get more log output.
+2026-12-11T21:46:11.3702280Z > Run with --scan to get full insights from a Build Scan (powered by Develocity).
+2026-12-11T21:46:11.3702947Z > Get more help at https://help.gradle.org.
+2026-12-11T21:46:11.3703241Z 
+2026-12-11T21:46:11.3703412Z BUILD FAILED in 53s
+2026-12-11T21:46:11.3704259Z gradle/actions: Writing build results to /home/runner/work/_temp/.gradle-actions/build-results/__run_8-1797025524158.json
+2026-12-11T21:46:11.3704835Z 
+2026-12-11T21:46:11.3705519Z [Incubating] Problems report is available at: file:///home/runner/work/GsRoot/GsRoot/build/reports/problems/problems-report.html
+2026-12-11T21:46:11.3706148Z 
+2026-12-11T21:46:11.3706623Z Deprecated Gradle features were used in this build, making it incompatible with Gradle 10.
+2026-12-11T21:46:11.3707077Z 
+2026-12-11T21:46:11.3707817Z You can use '--warning-mode all' to show the individual deprecation warnings and determine if they come from your own scripts or plugins.
+2026-12-11T21:46:11.3708494Z 
+2026-12-11T21:46:11.3709362Z For more on this, please refer to https://docs.gradle.org/9.9.3/userguide/command_line_interface.html#sec:command_line_warnings in the Gradle documentation.
+2026-12-11T21:46:11.3710471Z 246 actionable tasks: 108 executed, 126 from cache, 12 up-to-date
+2026-12-11T21:46:11.7764414Z ##[error]Process completed with exit code 1.
+2026-12-11T21:46:11.7899409Z Post job cleanup.
+2026-12-11T21:46:11.9912079Z In post-action step
+2026-12-11T21:46:11.9924464Z ##[group]Stopping Gradle daemons
+2026-12-11T21:46:11.9925290Z Stopping Gradle daemons for /usr/share/gradle-9.9.3
+2026-12-11T21:46:11.9943089Z [command]/usr/share/gradle-9.9.3/bin/gradle --stop
+2026-12-11T21:46:12.5387414Z No Gradle daemons are running.
+2026-12-11T21:46:12.5495011Z ##[endgroup]
+2026-12-11T21:46:12.5496076Z Not performing cache-cleanup due to build failure
+2026-12-11T21:46:12.5496762Z ##[group]Caching Gradle state
+2026-12-11T21:46:14.5781771Z [command]/usr/bin/tar --posix -cf cache.tzst --exclude cache.tzst -P -C /home/runner/work/GsRoot/GsRoot --files-from manifest.txt --use-compress-program zstdmt
+2026-12-11T21:46:15.3312226Z Sent 30337431 of 30337431 (100.0%), 53.6 MBs/sec
+2026-12-11T21:46:15.4599261Z Saved cache entry with key gradle-home-v1|Linux-X64|build[912cfd0edcd4f5fe6e243a2244f0a582]-942e5e5b03784ad9cca56ce3931769284667a176 from /home/runner/.gradle/caches,/home/runner/.gradle/notifications,/home/runner/.gradle/.setup-gradle in 933ms
+2026-12-11T21:46:15.4600881Z ##[endgroup]
+2026-12-11T21:46:15.4604454Z Generating Job Summary
+2026-12-11T21:46:15.4614285Z Completed post-action step
+2026-12-11T21:46:15.4802419Z Post job cleanup.
+2026-12-11T21:46:15.5882419Z (node:3419) [DEP0040] DeprecationWarning: The `punycode` module is deprecated. Please use a userland alternative instead.
+2026-12-11T21:46:15.5883095Z (Use `node --trace-deprecation ...` to show where the warning was created)
+2026-12-11T21:46:15.6060342Z Post job cleanup.
+2026-12-11T21:46:15.6882778Z [command]/usr/bin/git version
+2026-12-11T21:46:15.6932567Z git version 2.56.1
+2026-12-11T21:46:15.6942960Z Copying '/home/runner/.gitconfig' to '/home/runner/work/_temp/c9dca32c-696a-406e-a09e-969cb435c385/.gitconfig'
+2026-12-11T21:46:15.6952955Z Temporarily overriding HOME='/home/runner/work/_temp/c9dca32c-696a-406e-a09e-969cb435c385' before making global git config changes
+2026-12-11T21:46:15.6954219Z Adding repository directory to the temporary git global config as a safe directory
+2026-12-11T21:46:15.6961314Z [command]/usr/bin/git config --global --add safe.directory /home/runner/work/GsRoot/GsRoot
+2026-12-11T21:46:15.7007889Z [command]/usr/bin/git config --local --name-only --get-regexp core\.sshCommand
+2026-12-11T21:46:15.7065527Z [command]/usr/bin/git submodule foreach --recursive sh -c "git config --local --name-only --get-regexp 'core\.sshCommand' && git config --local --unset-all 'core.sshCommand' || :"
+2026-12-11T21:46:15.7368913Z Entering 'third_party/Shizuku'
+2026-12-11T21:46:15.7408152Z Entering 'third_party/Shizuku/api'
+2026-12-11T21:46:15.7468057Z [command]/usr/bin/git config --local --name-only --get-regexp http\.https\:\/\/github\.com\/\.extraheader
+2026-12-11T21:46:15.7495857Z http.https://github.com/.extraheader
+2026-12-11T21:46:15.7502628Z [command]/usr/bin/git config --local --unset-all http.https://github.com/.extraheader
+2026-12-11T21:46:15.7536208Z [command]/usr/bin/git submodule foreach --recursive sh -c "git config --local --name-only --get-regexp 'http\.https\:\/\/github\.com\/\.extraheader' && git config --local --unset-all 'http.https://github.com/.extraheader' || :"
+2026-12-11T21:46:15.7787271Z Entering 'third_party/Shizuku'
+2026-12-11T21:46:15.7824911Z Entering 'third_party/Shizuku/api'
+2026-12-11T21:46:15.7878946Z [command]/usr/bin/git config --local --name-only --get-regexp ^includeIf\.gitdir:
+2026-12-11T21:46:15.7908683Z [command]/usr/bin/git submodule foreach --recursive git config --local --show-origin --name-only --get-regexp remote.origin.url
+2026-12-11T21:46:15.8138521Z Entering 'third_party/Shizuku'
+2026-12-11T21:46:15.8155189Z file:/home/runner/work/GsRoot/GsRoot/.git/modules/third_party/Shizuku/config	remote.origin.url
+2026-12-11T21:46:15.8170100Z Entering 'third_party/Shizuku/api'
+2026-12-11T21:46:15.8187200Z file:/home/runner/work/GsRoot/GsRoot/.git/modules/third_party/Shizuku/modules/api/config	remote.origin.url
+2026-12-11T21:46:15.8218276Z [command]/usr/bin/git config --file /home/runner/work/GsRoot/GsRoot/.git/modules/third_party/Shizuku/config --name-only --get-regexp ^includeIf\.gitdir:
+2026-12-11T21:46:15.8247230Z [command]/usr/bin/git config --file /home/runner/work/GsRoot/GsRoot/.git/modules/third_party/Shizuku/modules/api/config --name-only --get-regexp ^includeIf\.gitdir:
+2026-12-11T21:46:15.8402502Z Cleaning up orphan processes
+2026-12-11T21:46:15.8683467Z ##[warning]Node.js 20 is deprecated. The following actions target Node.js 20 but are being forced to run on Node.js 24: actions/checkout@v4, actions/setup-java@v4, android-actions/setup-android@v3, gradle/actions/setup-gradle@v4. For more information see: https://github.blog/changelog/2025-09-19-deprecation-of-node-20-on-github-actions-runners/
