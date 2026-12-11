@@ -54,7 +54,7 @@ fun RootTab(
             .verticalScroll(rememberScrollState())
             .windowInsetsPadding(WindowInsets.navigationBars)
             .padding(horizontal = 20.dp)
-            .padding(top = 6.dp, bottom = 40.dp),
+            .padding(top = 22.dp, bottom = 40.dp),
     ) {
         Text(
             text = GsTab.Root.title,

@@ -40,7 +40,7 @@ fun DeviceTab(
             .verticalScroll(rememberScrollState())
             .windowInsetsPadding(WindowInsets.navigationBars)
             .padding(horizontal = 20.dp)
-            .padding(top = 6.dp, bottom = 40.dp),
+            .padding(top = 22.dp, bottom = 40.dp),
     ) {
         Text(text = GsTab.Device.title, style = IosTypography.largeTitle, color = colors.content)
         Spacer(Modifier.height(4.dp))
@@ -86,7 +86,7 @@ fun SettingsTab(
             .verticalScroll(rememberScrollState())
             .windowInsetsPadding(WindowInsets.navigationBars)
             .padding(horizontal = 20.dp)
-            .padding(top = 6.dp, bottom = 40.dp),
+            .padding(top = 22.dp, bottom = 40.dp),
     ) {
         Text(text = GsTab.Settings.title, style = IosTypography.largeTitle, color = colors.content)
         Spacer(Modifier.height(22.dp))

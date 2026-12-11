@@ -37,6 +37,7 @@ import androidx.compose.ui.unit.dp
 import com.kyant.capsule.ContinuousRoundedRectangle
 import io.github.neoruaa.glasmio.core.GlasmioTheme
 import io.github.neoruaa.glasmio.core.IosTypography
+import io.github.neoruaa.glasmio.core.systemGray4
 import io.github.neoruaa.glasmio.glass.GlassSurface
 import kotlin.math.roundToInt
 
@@ -108,7 +109,7 @@ private fun TopTabCapsule(
                         layout(width, height) { placeable.place(0, 0) }
                     }
                     .clip(ContinuousRoundedRectangle(16.dp))
-                    .background(colors.container),
+                    .background(colors.systemGray4.copy(alpha = 0.55f)),
             )
             Row(
                 modifier = Modifier
