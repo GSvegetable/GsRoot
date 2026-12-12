@@ -6,7 +6,10 @@ import androidx.compose.animation.core.spring
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -184,7 +187,14 @@ private fun GsPageHandover(
                 padding = padding,
                 sweep = sweep,
                 onOpenCatalogue = onOpenCatalogue,
-                navigation = navigation,
+                // The capsule belongs to the page that is coming.  The one that
+                // goes keeps the place of the capsule so its text does not
+                // jump, but it does not draw it: two capsules on top of each
+                // other would be one, and the one underneath would still
+                // take the taps.
+                navigation = {
+                    Spacer(Modifier.fillMaxWidth().height(GsTopTabDefaults.Height))
+                },
                 stagger = exitScope,
             )
         }

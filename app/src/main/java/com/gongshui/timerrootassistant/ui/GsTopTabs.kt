@@ -42,6 +42,7 @@ import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.Stable
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
@@ -103,6 +104,7 @@ import io.github.neoruaa.glasmio.glass.render.rememberGlassMaterialContext
 import io.github.neoruaa.glasmio.glass.warmupNativeSheetGlass
 import io.github.neoruaa.glasmio.ui.GlasmioSidebarToggleIcon
 import io.github.neoruaa.glasmio.ui.LocalGlasmioTabBarPresentation
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 import kotlin.math.PI
 import kotlin.math.abs
@@ -111,6 +113,23 @@ import kotlin.math.sign
 
 /** The plain arithmetic between two numbers. */
 private fun gsMix(from: Float, to: Float, t: Float): Float = from + (to - from) * t
+
+/**
+ * The bubble of the capsule, held above the pages.
+ *
+ * A phone draws the capsule inside the page, so the page is taken away and
+ * built again when the destination changes.  The bubble belongs to the
+ * capsule and not to the page: a bubble that starts at the destination
+ * instead of travelling to it never lifts, and it never slides either.
+ */
+@Stable
+internal class GsTabMotionHolder(
+    /** The clock the bubble runs on. It outlives the page it was drawn on. */
+    val scope: CoroutineScope,
+) {
+    /** The bubble's own motion. */
+    var motion: GsNavigationTabMotion? = null
+}
 
 /** A destination in the top capsule. */
 data class GsTabEntry<T>(
@@ -187,6 +206,12 @@ fun <T> GsTopTabs(
     /** The search is open, so the capsule steps aside for it. */
     searchActive: Boolean = false,
     backdrop: Backdrop = LocalGlassBackdrop.current,
+    /**
+     * The bubble of the capsule, held above the pages.  A phone draws the
+     * capsule inside the page, so the page is taken away and built again
+     * when the destination changes; the bubble has to survive that.
+     */
+    motionHolder: GsTabMotionHolder? = null,
 ) {
     require(items.map { it.key }.distinct().size == items.size) { "Duplicate tab keys" }
     val colors = LocalGlassColors.current
@@ -295,11 +320,11 @@ fun <T> GsTopTabs(
         }
         fun indexAt(x: Float): Int = currentLefts.indexOfLast { it <= x }.coerceAtLeast(0)
         val dragOffset = remember { Animatable(0f) }
-        val animation = remember(scope, tabs.size, isLtr, density.density) {
+        val animation = remember(motionHolder, tabs.size, isLtr, density.density) {
             var touchAnchor = .5f
             var pressedIndex = -1
-            GsNavigationTabMotion(
-                animationScope = scope,
+            motionHolder?.motion ?: GsNavigationTabMotion(
+                animationScope = motionHolder?.scope ?: scope,
                 isTopBar = true,
                 density = density.density,
                 initialCenterPx = centers[selectedIndex.coerceAtLeast(0)],
@@ -334,8 +359,11 @@ fun <T> GsTopTabs(
                     moveTo(center, width, tracking = true)
                     scope.launch { dragOffset.snapTo(amount.x) }
                 },
-            )
+            ).also { motionHolder?.motion = it }
         }
+        // The capsule that is really on screen measures itself against its
+        // own coordinates, not against the ones of a page that is gone.
+        SideEffect { animation.attachCoordinateSpace { coordinates } }
         // Match the tab indicator's logical coordinate system so the lens
         // travels smoothly from the selected tab into the trailing search slot.
         val searchCenterPx = surfaceWidthPx - paddingPx * 2f - searchWidthPx / 2f

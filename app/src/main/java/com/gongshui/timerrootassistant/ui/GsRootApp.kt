@@ -66,6 +66,11 @@ fun GsRootApp(
         val search = remember { GsSearchState() }
         val sweep = remember { GsSweepState() }
         val scope = rememberCoroutineScope()
+        // The bubble of the capsule lives above the pages.  A phone draws the
+        // capsule inside the page, so the page is taken away and built again
+        // when the destination changes; the bubble has to keep travelling
+        // through that, or it would simply appear at its destination.
+        val tabMotion = remember { GsTabMotionHolder(scope) }
         val entrance = remember { GsEntrance() }
         var committedTab by remember { mutableStateOf(state.tab) }
         val headerMotion = remember { GlasmioNavHeaderMotion(state.tab) { _, _, _ -> GlasmioNavigationOperation.Tab } }
@@ -147,6 +152,7 @@ fun GsRootApp(
                             sidebarToggleLabel = if (adaptive.sidebarExpanded) "隐藏侧栏" else "显示侧栏",
                             onSearchClick = { search.open() },
                             searchActive = search.active,
+                            motionHolder = tabMotion,
                             modifier = Modifier
                                 .widthIn(max = minOf(560.dp, availableWidth))
                                 .offset(y = GsTopBarTopInset)
@@ -214,6 +220,7 @@ fun GsRootApp(
                                             sidebarToggleLabel = if (adaptive.sidebarExpanded) "隐藏侧栏" else "显示侧栏",
                                             onSearchClick = { search.open() },
                                             searchActive = search.active,
+                                            motionHolder = tabMotion,
                                             modifier = Modifier
                                                 .widthIn(max = minOf(560.dp, maxWidth))
                                                 .onGloballyPositioned {

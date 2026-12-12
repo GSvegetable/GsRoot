@@ -107,15 +107,14 @@ internal fun GsPageScaffold(
                     }
                 }
             }
-            stagger.block {
+            if (compact) {
+                // The capsule is navigation and not content.  It keeps its
+                // place and its bubble while the page hands over to the next
+                // one, so it is not faded with the text of the page.
                 Spacer(Modifier.height(GsPageCapsuleGap))
-                if (compact) {
-                    // A phone has no toolbar: the capsule belongs to the page,
-                    // and the page puts it under the title.
-                    navigation()
-                    Spacer(Modifier.height(GsPageContentGap))
-                }
+                navigation()
             }
+            Spacer(Modifier.height(GsPageContentGap))
             content()
         }
     }
