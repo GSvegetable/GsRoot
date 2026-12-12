@@ -107,7 +107,18 @@ internal fun GsSidebar(
             },
             focusRequester = focusRequester,
         )
-        LazyColumn(Modifier.weight(1f)) {
+        Spacer(Modifier.height(12.dp))
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .weight(1f)
+                .shadow(14.dp, RoundedCornerShape(24.dp))
+                .clip(RoundedCornerShape(24.dp))
+                .background(colors.container.copy(alpha = 0.88f))
+                .border(1.dp, colors.content.copy(alpha = 0.09f), RoundedCornerShape(24.dp))
+                .padding(horizontal = 8.dp, vertical = 10.dp),
+        ) {
+        LazyColumn(Modifier.fillMaxSize()) {
             items(GsTab.entries, key = { it.name }) { tab ->
                 GlasmioSidebarRow(
                     title = tab.label,
@@ -145,6 +156,7 @@ internal fun GsSidebar(
                 )
             }
         }
+        }
     }
 }
 
@@ -176,17 +188,20 @@ private fun GsSidebarHeader(
         animationSpec = spring(dampingRatio = 0.72f, stiffness = 260f),
         label = "CVE pill search flip",
     )
-    Row(
-        modifier = Modifier.fillMaxWidth().padding(start = 8.dp, end = 8.dp, top = 18.dp, bottom = 22.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(10.dp),
+    Column(
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp).padding(top = 14.dp),
+        horizontalAlignment = Alignment.End,
+        verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
+        // Surface 1: standalone kernel version capsule.
         Box(
-            modifier = Modifier.weight(1f).height(44.dp)
-                .shadow(10.dp, RoundedCornerShape(50.dp))
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(44.dp)
+                .shadow(12.dp, RoundedCornerShape(50.dp))
                 .clip(RoundedCornerShape(50.dp))
-                .background(colors.container.copy(alpha = 0.92f))
-                .border(1.dp, colors.content.copy(alpha = 0.10f), RoundedCornerShape(50.dp))
+                .background(colors.container.copy(alpha = 0.94f))
+                .border(1.dp, colors.content.copy(alpha = 0.12f), RoundedCornerShape(50.dp))
                 .graphicsLayer { rotationZ = spin; cameraDistance = 24 * density }
                 .padding(horizontal = 16.dp),
             contentAlignment = Alignment.CenterStart,
@@ -223,8 +238,24 @@ private fun GsSidebarHeader(
                 )
             }
         }
-        Box(Modifier.size(44.dp).shadow(10.dp, RoundedCornerShape(50.dp)).clip(RoundedCornerShape(50.dp)).background(colors.container.copy(alpha = 0.92f)).border(1.dp, colors.content.copy(alpha = 0.10f), RoundedCornerShape(50.dp)).clickable { onSearchClick() }, contentAlignment = Alignment.Center) {
-            Icon(imageVector = if (searchOpen) GsIcons.Close else GsIcons.Search, contentDescription = if (searchOpen) "关闭版本搜索" else "搜索版本", tint = colors.content, modifier = Modifier.size(19.dp))
+
+        // Surface 2: the magnifier floats independently below the version capsule.
+        Box(
+            modifier = Modifier
+                .size(44.dp)
+                .shadow(12.dp, RoundedCornerShape(50.dp))
+                .clip(RoundedCornerShape(50.dp))
+                .background(colors.container.copy(alpha = 0.94f))
+                .border(1.dp, colors.content.copy(alpha = 0.12f), RoundedCornerShape(50.dp))
+                .clickable { onSearchClick() },
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(
+                imageVector = if (searchOpen) GsIcons.Close else GsIcons.Search,
+                contentDescription = if (searchOpen) "关闭版本搜索" else "搜索版本",
+                tint = colors.content,
+                modifier = Modifier.size(19.dp),
+            )
         }
     }
 }
