@@ -1,12 +1,13 @@
 # GsRoot
 
-GsRoot 是 vivo iQOO Pad 2（iPA2453 / DPD2345）的临时 Root 应用：把已经实机验证过的
-**V19.1** 利用链接进一个 Android 应用，使用者只需要在应用里完成无线调试配对，然后点
-一次按钮，就能看到利用过程，并在成功后直接使用应用内的 uid 0 终端。不需要 PC、
+GsRoot 是 vivo iQOO Pad 2（iPA2453 / DPD2345）的临时 Root 应用：把
+**CVE-2026-98260** 利用链接进一个 Android 应用，使用者只需要在应用里完成无线调试配对，
+然后点一次按钮，就能看到利用过程，并在成功后直接使用应用内的 uid 0 终端。不需要 PC、
 Termux 或 adb 命令行。
 
 - 界面：Jetpack Compose + [Glasmio](https://github.com/NEORUAA/Glasmio)（iOS 27 液态玻璃复刻框架）。
-- 利用链：`GSvegetable/TimerRoot-vivo` 的 `ipa2453/timer_vivo19`（V19.1）。
+- 利用链：`GSvegetable/TimerRoot-vivo` 的 `ipa2453/` 目录，整条 CVE-2026-98260 的
+  版本目录都在应用里可切换；其中 **V19.1** 是实机跑通 uid=0 的那一个。
 - 结果：内存态临时 root（uid=0），**重启即失效**；不含完整 capability、KernelSU 集成与重启持久化。
 
 ## 适用范围
@@ -33,19 +34,25 @@ Termux 或 adb 命令行。
 
 ## 载荷与完整性
 
+应用内置的是**整条 CVE-2026-98260 的版本目录**（v12 … v49），清单写在
+`root/GsPayloadCatalogue.kt`：版本号、改了什么、在实机上走到哪一步、资产文件名与 md5。
+构建时由 `scripts/fetch_payloads.py` 从 `TimerRoot-vivo` 取回每一个二进制，md5 与清单
+不一致就直接失败；CI 再把 APK 里的每个文件解开重算一遍。
+
 | 文件 | 来源 | 校验 |
 | --- | --- | --- |
-| `assets/payload/timer_vivo19` | `TimerRoot-vivo` 的 `ipa2453/timer_vivo19`（V19.1） | md5 `14cad18d7895ffc2cbf35c9b262288b9` |
-| `assets/payload/timer.conf` | V19.1 实机验证时使用的 kernel profile | md5 `253d615fb2b1b48b5359441663fe6cc4` |
+| `assets/payload/timer_vivo12 … timer_vivo49` | `TimerRoot-vivo` 的 `ipa2453/`（构建时下载） | 清单里的 md5，CI 逐个复核 |
+| `assets/payload/timer.conf` | 本仓库（自有链的 kernel profile） | md5 `253d615fb2b1b48b5359441663fe6cc4` |
 | `assets/payload/gsroot_bootstrap.sh` | 本仓库 | root 证明 + 持久 root 命令通道 |
 
 > **不要**用 `TimerRoot-vivo` 主分支当前的 `ipa2453/timer.conf`（md5 `2a3a6ecc…`）替换它。
-> 那份 profile 属于后来基于上游代码的链（`cred_req = 0xb8`），而 V19.1 需要的是
+> 那份 profile 属于后来基于上游代码的链（`cred_req = 0xb8`），而自有链（v12–v27）需要的是
 > 2026-12-05 那一版（`cred_req = 0xb0`），否则找不到 cred_jar 分配，一步都走不下去。
-> CI 会复核 APK 内这两个 md5。
+> v28 起是上游实现，kernel profile 直接编进了二进制，不需要 profile 文件。
 
-应用在设备端会再校验一次二进制 md5，并且先执行只读的 `target` / `selfcheck`，
-自检不通过就不执行利用。
+两条命令行的差别由清单里的 `mode` 决定：自有链是
+`--conf timer.conf --protocol 3 target|selfcheck|shell`，上游实现是 `build|ids|shell`。
+应用在设备端会再校验一次二进制 md5，并且先执行只读的探针与自检，自检不通过就不执行利用。
 
 ## 构建
 
@@ -57,15 +64,19 @@ git submodule update --init --recursive
 bash scripts/apply-shizuku-identity.sh
 bash scripts/prepare-adb-pairing.sh
 
-# 2) 编译
+# 2) 取回 CVE-2026-98260 的全部载荷（md5 与清单不符会失败）
+python3 scripts/fetch_payloads.py
+
+# 3) 编译
 gradle --no-daemon --parallel :adbpairing:externalNativeBuildDebug :app:assembleDebug
 ```
 
 产物：`app/build/outputs/apk/debug/app-debug.apk`。
 
-> debug APK 约 80 MB：里面打包了完整的 Shizuku 服务端、内置 ADB 客户端、Compose 与
-> Glasmio，而且 debug 构建不做 R8 与资源压缩。未使用的 SF Symbol 字体资产（75 MB）
-> 已在打包阶段剔除。发布版走 R8 + 资源压缩后体积会低一个数量级。
+> debug APK 约 130 MB：里面打包了完整的 Shizuku 服务端、内置 ADB 客户端、Compose 与
+> Glasmio，加上整条 CVE-2026-98260 的载荷目录（约 47 MB），而且 debug 构建不做 R8 与
+> 资源压缩。未使用的 SF Symbol 字体资产（75 MB）已在打包阶段剔除。发布版走 R8 + 资源
+> 压缩后体积会低一个数量级。
 
 CI 会额外复核：包名与版本号、应用名、`lib/arm64-v8a/libadb.so` 与 `libshizuku.so`
 存在且只有 arm64-v8a、关键类在 dex 内、两个载荷的 md5 与上表一致。
@@ -76,9 +87,18 @@ CI 会额外复核：包名与版本号、应用名、`lib/arm64-v8a/libadb.so` 
 
 ## 界面
 
-导航完全交给框架自己的外壳：三个中文页签「获取 Root / 设备 / 设置」放在顶栏中央的
-悬浮胶囊里，胶囊最前面是侧栏开关，点它会把整条顶栏形变成侧边的长菜单栏；顶栏左侧是
-昼夜切换，右侧是三点按钮，展开为玻璃小菜单（分享诊断报告 / 检查 Root 通道 / 重启设备）。
+导航完全交给框架自己的外壳：三个页签「root / 设备 / 设置」放在顶栏中央的
+悬浮胶囊里，胶囊最前面是侧栏开关，点它会把整条顶栏形变成侧边的长菜单栏；菜单栏上半是
+目的地，下半是 CVE-2026-98260 的版本目录（版本、改了什么、实机走到哪一步），选一个
+版本就把它设为待部署的载荷，菜单随即收起。顶栏左侧是昼夜切换，右侧是三点按钮，
+展开为玻璃小菜单（分享诊断报告 / 检查 Root 通道 / 重启设备）。
+
+手机上顶栏只留胶囊：昼夜切换与三点按钮移到屏幕下缘（左右位置不变），胶囊因此拿回整宽，
+页签标题不会被挤成省略号。系统状态栏按游戏的方式隐藏，整屏归应用。
+
+昼夜切换是一道蒙版：主题先换好，旧底色盖在上面，从被按下的那个控件位置开出一个圆，
+新外观从那里长出来。玻璃比系统默认更薄（着色更淡、色散更弱），底下的内容看得更清楚。
+
 页面标题由框架渲染，GsRoot 用 Playfair Display Black——1888 年伦敦气质的高对比 Didone
 展示体，中文标题回落系统字体。
 
@@ -94,14 +114,17 @@ Shizuku 字样。
 每一步的表单、Root 终端、日志与风险说明都在底部弹出的 sheet 里，主界面不堆叠。
 内容落在系统背景上，只有悬浮控件是玻璃。
 
+配对码不在自己的一屏里填：系统的「使用配对码配对设备」窗口会盖住一切，所以应用发一条
+通知，点通知弹出的浮窗就盖在系统窗口上面填端口与配对码——和 Shizuku 一样的做法。
+
 ## 应用内流程
 
 1. **身份门禁**：读取 `uname -r`、`ro.product.model`、`ro.product.device`、构建指纹、
    `id -u`；机型或内核不匹配立即停止。
-2. **载荷部署**：把二进制、kernel profile、引导脚本推到 `/data/local/tmp`，分块 base64
-   传输（按 76 字节折行，pty 行规程上限），设备端再校验 md5。
-3. **profile 自检**：`timer_vivo19 … target` 与 `… selfcheck`（均为只读）。
-4. **利用**：`timer_vivo19 --conf timer.conf --protocol 3 shell`，独占一条 ADB 流。
+2. **载荷部署**：把当前选中的那个版本（连同它需要的 kernel profile）与引导脚本推到
+   `/data/local/tmp`，分块 base64 传输（按 76 字节折行，pty 行规程上限），设备端再校验 md5。
+3. **profile 自检**：只读探针与自检（自有链是 `target` / `selfcheck`，上游实现是 `build`）。
+4. **利用**：按该版本的命令行进入交互式 root shell，独占一条 ADB 流。
 5. **Root 会话**：成功后应用内终端接管该流，成为 uid 0 的交互式 shell；引导脚本另外
    建立 `/data/local/tmp/rootsh` 通道。
 

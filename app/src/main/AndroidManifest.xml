@@ -53,7 +53,6 @@
             android:excludeFromRecents="true"
             android:exported="false"
             android:launchMode="singleTop"
-            android:noHistory="true"
             android:theme="@style/Theme.GsRoot.Pairing" />
         <activity
             android:name=".MainActivity"

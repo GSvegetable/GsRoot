@@ -76,7 +76,7 @@ object GsPayloadCatalogue {
         asset = "payload/timer_vivo12",
         md5 = "abb91f6be809f6ff1579806c26135178",
         confAsset = "payload/timer.conf",
-        confMd5 = "2a3a6eccd65c9e8fd07179f14d049ff4",
+        confMd5 = "253d615fb2b1b48b5359441663fe6cc4",
     ),
     GsPayloadVersion(
         id = 13,
@@ -87,7 +87,7 @@ object GsPayloadCatalogue {
         asset = "payload/timer_vivo13",
         md5 = "d5b7c08b9096e5ed988ad0cf7894e2c0",
         confAsset = "payload/timer.conf",
-        confMd5 = "2a3a6eccd65c9e8fd07179f14d049ff4",
+        confMd5 = "253d615fb2b1b48b5359441663fe6cc4",
     ),
     GsPayloadVersion(
         id = 14,
@@ -98,7 +98,7 @@ object GsPayloadCatalogue {
         asset = "payload/timer_vivo14",
         md5 = "a46dc41544ac5f455e022e4611c95528",
         confAsset = "payload/timer.conf",
-        confMd5 = "2a3a6eccd65c9e8fd07179f14d049ff4",
+        confMd5 = "253d615fb2b1b48b5359441663fe6cc4",
     ),
     GsPayloadVersion(
         id = 15,
@@ -109,7 +109,7 @@ object GsPayloadCatalogue {
         asset = "payload/timer_vivo15",
         md5 = "0781314148669bc1ee14e61539c1894e",
         confAsset = "payload/timer.conf",
-        confMd5 = "2a3a6eccd65c9e8fd07179f14d049ff4",
+        confMd5 = "253d615fb2b1b48b5359441663fe6cc4",
     ),
     GsPayloadVersion(
         id = 16,
@@ -120,7 +120,7 @@ object GsPayloadCatalogue {
         asset = "payload/timer_vivo16",
         md5 = "2a30de46a0293607a8363c7810f0af75",
         confAsset = "payload/timer.conf",
-        confMd5 = "2a3a6eccd65c9e8fd07179f14d049ff4",
+        confMd5 = "253d615fb2b1b48b5359441663fe6cc4",
     ),
     GsPayloadVersion(
         id = 17,
@@ -131,7 +131,7 @@ object GsPayloadCatalogue {
         asset = "payload/timer_vivo17",
         md5 = "5a2afe14f48fd72c3f35a6a2adf15d06",
         confAsset = "payload/timer.conf",
-        confMd5 = "2a3a6eccd65c9e8fd07179f14d049ff4",
+        confMd5 = "253d615fb2b1b48b5359441663fe6cc4",
     ),
     GsPayloadVersion(
         id = 18,
@@ -142,7 +142,7 @@ object GsPayloadCatalogue {
         asset = "payload/timer_vivo18",
         md5 = "4ea00930956c11f4fc38d43a36151e40",
         confAsset = "payload/timer.conf",
-        confMd5 = "2a3a6eccd65c9e8fd07179f14d049ff4",
+        confMd5 = "253d615fb2b1b48b5359441663fe6cc4",
     ),
     GsPayloadVersion(
         id = 19,
@@ -153,7 +153,7 @@ object GsPayloadCatalogue {
         asset = "payload/timer_vivo19",
         md5 = "14cad18d7895ffc2cbf35c9b262288b9",
         confAsset = "payload/timer.conf",
-        confMd5 = "2a3a6eccd65c9e8fd07179f14d049ff4",
+        confMd5 = "253d615fb2b1b48b5359441663fe6cc4",
     ),
     GsPayloadVersion(
         id = 20,
@@ -164,7 +164,7 @@ object GsPayloadCatalogue {
         asset = "payload/timer_vivo20",
         md5 = "63a11423bc679267b205604032736158",
         confAsset = "payload/timer.conf",
-        confMd5 = "2a3a6eccd65c9e8fd07179f14d049ff4",
+        confMd5 = "253d615fb2b1b48b5359441663fe6cc4",
     ),
     GsPayloadVersion(
         id = 21,
@@ -175,7 +175,7 @@ object GsPayloadCatalogue {
         asset = "payload/timer_vivo21",
         md5 = "00bac813e46656f5b42f7a2e761c0c2d",
         confAsset = "payload/timer.conf",
-        confMd5 = "2a3a6eccd65c9e8fd07179f14d049ff4",
+        confMd5 = "253d615fb2b1b48b5359441663fe6cc4",
     ),
     GsPayloadVersion(
         id = 22,
@@ -186,7 +186,7 @@ object GsPayloadCatalogue {
         asset = "payload/timer_vivo22",
         md5 = "73229c48ddd3106fb01b287916630d86",
         confAsset = "payload/timer.conf",
-        confMd5 = "2a3a6eccd65c9e8fd07179f14d049ff4",
+        confMd5 = "253d615fb2b1b48b5359441663fe6cc4",
     ),
     GsPayloadVersion(
         id = 23,
@@ -197,7 +197,7 @@ object GsPayloadCatalogue {
         asset = "payload/timer_vivo23",
         md5 = "924f1d2803486030993e3947692c0347",
         confAsset = "payload/timer.conf",
-        confMd5 = "2a3a6eccd65c9e8fd07179f14d049ff4",
+        confMd5 = "253d615fb2b1b48b5359441663fe6cc4",
     ),
     GsPayloadVersion(
         id = 24,
@@ -208,7 +208,7 @@ object GsPayloadCatalogue {
         asset = "payload/timer_vivo24",
         md5 = "695d9c1797ba8d820958e11f46138cb0",
         confAsset = "payload/timer.conf",
-        confMd5 = "2a3a6eccd65c9e8fd07179f14d049ff4",
+        confMd5 = "253d615fb2b1b48b5359441663fe6cc4",
     ),
     GsPayloadVersion(
         id = 25,
@@ -219,7 +219,7 @@ object GsPayloadCatalogue {
         asset = "payload/timer_vivo25",
         md5 = "bb53eaad383faeda33a693db6ebcdcf3",
         confAsset = "payload/timer.conf",
-        confMd5 = "2a3a6eccd65c9e8fd07179f14d049ff4",
+        confMd5 = "253d615fb2b1b48b5359441663fe6cc4",
     ),
     GsPayloadVersion(
         id = 26,
@@ -230,7 +230,7 @@ object GsPayloadCatalogue {
         asset = "payload/timer_vivo26",
         md5 = "cc5eeeca1868a3d51f9cc40f291ac8b8",
         confAsset = "payload/timer.conf",
-        confMd5 = "2a3a6eccd65c9e8fd07179f14d049ff4",
+        confMd5 = "253d615fb2b1b48b5359441663fe6cc4",
     ),
     GsPayloadVersion(
         id = 27,
@@ -241,7 +241,7 @@ object GsPayloadCatalogue {
         asset = "payload/timer_vivo27",
         md5 = "900c22d80df84b1105d5aa562125f82a",
         confAsset = "payload/timer.conf",
-        confMd5 = "2a3a6eccd65c9e8fd07179f14d049ff4",
+        confMd5 = "253d615fb2b1b48b5359441663fe6cc4",
     ),
     GsPayloadVersion(
         id = 28,
