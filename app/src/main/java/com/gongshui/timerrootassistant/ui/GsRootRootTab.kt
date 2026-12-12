@@ -61,8 +61,6 @@ fun RootTab(
     padding: PaddingValues,
 ) {
     val colors = GlasmioTheme.colors
-    val hero = heroOf(state)
-
     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
         Column(
             modifier = Modifier
