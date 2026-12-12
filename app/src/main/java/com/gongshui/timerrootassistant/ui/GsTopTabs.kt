@@ -123,12 +123,12 @@ private fun gsMix(from: Float, to: Float, t: Float): Float = from + (to - from) 
  * instead of travelling to it never lifts, and it never slides either.
  */
 @Stable
-internal class GsTabMotionHolder(
+class GsTabMotionHolder(
     /** The clock the bubble runs on. It outlives the page it was drawn on. */
     val scope: CoroutineScope,
 ) {
     /** The bubble's own motion. */
-    var motion: GsNavigationTabMotion? = null
+    internal var motion: GsNavigationTabMotion? = null
 }
 
 /** A destination in the top capsule. */
@@ -319,10 +319,19 @@ fun <T> GsTopTabs(
             if (isLtr) position.x - paddingPx else surfaceWidthPx - paddingPx - position.x
         }
         fun indexAt(x: Float): Int = currentLefts.indexOfLast { it <= x }.coerceAtLeast(0)
+        // The search sits at the trailing edge of the capsule, outside the
+        // cells of the tabs.  The gesture layer covers the whole capsule, so
+        // it has to know where the search is: otherwise a tap on the
+        // magnifying glass is read as a tap on the last tab, and the app
+        // changes its destination instead of opening the search.
+        val searchLeftPx =
+            if (onSearchClick == null) Float.MAX_VALUE else surfaceWidthPx - paddingPx - searchWidthPx
+        fun isSearchSlot(x: Float): Boolean = x >= searchLeftPx
         val dragOffset = remember { Animatable(0f) }
         val animation = remember(motionHolder, tabs.size, isLtr, density.density) {
             var touchAnchor = .5f
             var pressedIndex = -1
+            var pressedSearch = false
             motionHolder?.motion ?: GsNavigationTabMotion(
                 animationScope = motionScope,
                 isTopBar = true,
@@ -333,6 +342,11 @@ fun <T> GsTopTabs(
                 dragCoordinateSpace = { coordinates },
                 onDragStarted = { position ->
                     val x = currentLogicalX(position)
+                    if (isSearchSlot(x)) {
+                        pressedSearch = true
+                        return@onDragStarted
+                    }
+                    pressedSearch = false
                     val index = indexAt(x)
                     pressedIndex = index
                     val width = currentWidths[index]
@@ -340,6 +354,12 @@ fun <T> GsTopTabs(
                     moveTo(currentCenters[index], width, tracking = true)
                 },
                 onDragStopped = { position, isTap ->
+                    if (pressedSearch) {
+                        pressedSearch = false
+                        currentSearchClick?.invoke()
+                        motionScope.launch { dragOffset.animateTo(0f, spring(1f, 300f, .5f)) }
+                        return@onDragStopped
+                    }
                     val index = indexAt(currentLogicalX(position))
                     moveTo(currentCenters[index], currentWidths[index])
                     if (index != currentSelection) select(currentItems[index].key)
@@ -347,12 +367,14 @@ fun <T> GsTopTabs(
                     motionScope.launch { dragOffset.animateTo(0f, spring(1f, 300f, .5f)) }
                 },
                 onDragCancelled = {
+                    pressedSearch = false
                     val index = currentSelection.coerceAtLeast(0)
                     moveTo(currentCenters[index], currentWidths[index])
                     motionScope.launch { dragOffset.animateTo(0f, spring(1f, 300f, .5f)) }
                 },
                 onDrag = { position, amount ->
                     val x = currentLogicalX(position)
+                    if (isSearchSlot(x)) return@onDrag
                     val width = currentWidths[indexAt(x)]
                     val center = (x + (.5f - touchAnchor) * width)
                         .coerceIn(currentCenters.first(), currentCenters.last())
@@ -508,7 +530,7 @@ fun <T> GsTopTabs(
                         Modifier
                             .size(38.dp)
                             .clip(Capsule())
-                            .then(if (interactive) Modifier
+                            .then(if (interactive && isInteractive) Modifier
                                 .semantics { contentDescription = "搜索" }
                                 .clickable(interactionSource = null, indication = null, role = Role.Button,
                                     onClick = onSearchClick) else Modifier),
@@ -598,14 +620,18 @@ fun <T> GsTopTabs(
                 )
             }
         }
-        Box(
-            Modifier.fillMaxSize()
-                .padding(
-                    start = with(density) { (paddingPx + sidebarWidthPx).toDp() },
-                    end = GsTopTabDefaults.ContentPadding,
-                )
-                .then(animation.gestureModifier(highlight)),
-        )
+        // While the column is taking the capsule away, the capsule is a
+        // picture and not a control: it may not be pressed or dragged.
+        if (isInteractive) {
+            Box(
+                Modifier.fillMaxSize()
+                    .padding(
+                        start = with(density) { (paddingPx + sidebarWidthPx).toDp() },
+                        end = GsTopTabDefaults.ContentPadding,
+                    )
+                    .then(animation.gestureModifier(highlight)),
+            )
+        }
         if (selectedIndex >= 0 && appearance.usesRefraction && isRuntimeShaderSupported()) {
             var warmed by remember { mutableStateOf(false) }
             if (!warmed) {
