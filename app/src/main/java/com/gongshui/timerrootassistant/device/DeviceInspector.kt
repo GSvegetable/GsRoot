@@ -118,7 +118,7 @@ object DeviceInspector {
         rows.add("硬件", Build.HARDWARE)
         rows.add("主板", Build.BOARD)
         rows.add("引导器", Build.BOOTLOADER)
-        rows.add("变体", Build.VARIANT)
+        rows.add("变体", prop("ro.build.variant"))
         rows.add("标签", Build.TAGS)
         rows.add("描述", Build.DISPLAY)
         rows.add("构建 ID", Build.ID)
@@ -242,13 +242,16 @@ object DeviceInspector {
         }
         val voltage = intent.getIntExtra(BatteryManager.EXTRA_VOLTAGE, 0)
         if (voltage != 0) rows.add("电压", "%.2f V".format(Locale.US, voltage / 1000f))
-        val current = intent.getIntExtra(BatteryManager.EXTRA_CURRENT_NOW, 0)
-        if (current != 0) rows.add("电流", "%.0f mA".format(Locale.US, current.toFloat() / 1000f))
+        val battery = context.getSystemService(BatteryManager::class.java)
+        val current = batteryProperty(battery, BatteryManager.BATTERY_PROPERTY_CURRENT_NOW)
+        if (current != 0) rows.add("电流", "%.0f mA".format(Locale.US, current / 1000f))
         if (current != 0 && voltage != 0) {
-            rows.add("瞬时功率", "%.2f W".format(Locale.US, current.toFloat() / 1000f * voltage / 1000f))
+            rows.add("瞬时功率", "%.2f W".format(Locale.US, current / 1_000_000f * voltage / 1000f))
         }
-        val capacity = intent.getIntExtra(BatteryManager.EXTRA_CHARGE_COUNTER, 0)
-        if (capacity != 0) rows.add("充电计数", formatBytes(capacity.toLong()))
+        val chargeCounter = batteryProperty(battery, BatteryManager.BATTERY_PROPERTY_CHARGE_COUNTER)
+        if (chargeCounter != 0) {
+            rows.add("充电计数", "%.0f mAh".format(Locale.US, chargeCounter / 1000f))
+        }
         rows.add("电池技术", intent.getStringExtra(BatteryManager.EXTRA_TECHNOLOGY))
         return DeviceSection("电池", rows)
     }
@@ -375,8 +378,9 @@ object DeviceInspector {
             rows.add("应用版本", info.versionName)
             rows.add("版本号", info.longVersionCode.toString())
             rows.add("包名", context.packageName)
-            rows.add("最低 SDK", info.minSdkVersion.toString())
-            rows.add("目标 SDK", info.targetSdkVersion.toString())
+            val appInfo = info.applicationInfo
+            rows.add("最低 SDK", appInfo?.minSdkVersion?.toString())
+            rows.add("目标 SDK", appInfo?.targetSdkVersion?.toString())
             rows.add("安装时间", formatTime(info.firstInstallTime))
             rows.add("更新时间", formatTime(info.lastUpdateTime))
         }
@@ -387,6 +391,12 @@ object DeviceInspector {
     }
 
     // --------------------------------------------------------------- helpers
+
+    /** A battery property, or zero when the platform does not publish it. */
+    private fun batteryProperty(battery: BatteryManager?, property: Int): Int {
+        val value = runCatching { battery?.getIntProperty(property) }.getOrNull() ?: Int.MIN_VALUE
+        return if (value == Int.MIN_VALUE) 0 else value
+    }
 
     private fun hasPermission(context: Context, permission: String): Boolean =
         ContextCompat.checkSelfPermission(context, permission) == PackageManager.PERMISSION_GRANTED
@@ -478,7 +488,7 @@ object DeviceInspector {
 
     private fun wirelessState(context: Context): String {
         val wifi = runCatching {
-            Settings.Global.getInt(context.contentResolver, Settings.Global.ADB_WIFI_ENABLED, 0) == 1
+            Settings.Global.getInt(context.contentResolver, "adb_wifi_enabled", 0) == 1
         }.getOrDefault(false)
         val usb = runCatching {
             Settings.Global.getInt(context.contentResolver, Settings.Global.ADB_ENABLED, 0) == 1
@@ -582,12 +592,15 @@ object DeviceInspector {
         val addresses = mutableListOf<String>()
         val macs = mutableListOf<String>()
         runCatching {
-            NetworkInterface.getNetworkInterfaces()?.forEach { item ->
-                item.inetAddresses?.forEach { address ->
-                    address.hostAddress?.let { addresses.add(it) }
+            val all = NetworkInterface.getNetworkInterfaces()
+            while (all != null && all.hasMoreElements()) {
+                val item = all.nextElement()
+                val list = item.inetAddresses
+                while (list != null && list.hasMoreElements()) {
+                    list.nextElement().hostAddress?.let { addresses.add(it) }
                 }
                 item.hardwareAddress?.let { mac ->
-                    macs.add(mac.joinToString(":") { "%02X".format(it) })
+                    macs.add(mac.joinToString(":") { "%02X".format(it.toInt() and 0xFF) })
                 }
             }
         }
