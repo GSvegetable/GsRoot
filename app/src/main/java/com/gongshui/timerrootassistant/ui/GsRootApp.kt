@@ -2,8 +2,12 @@ package com.gongshui.timerrootassistant.ui
 
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.calculateTopPadding
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
@@ -62,6 +66,7 @@ fun GsRootApp(
         val headerMotion = remember { GlasmioNavHeaderMotion(state.tab) { _, _, _ -> GlasmioNavigationOperation.Tab } }
         val entries = remember { GsTab.entries.map { GsTabEntry(it, it.label) } }
         val background = GlasmioTheme.colors.groupedBackground
+        val statusBarTop = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
         val searchIndex = rememberGsSearchIndex(state, actions)
 
         // The title belongs to the page, so a destination change publishes the
@@ -254,7 +259,11 @@ fun GsRootApp(
                         onDismiss = { search.close() },
                         // The phone's capsule sits under the title, so the search
                         // takes that place instead of the top of the window.
-                        topInset = if (compact) GsCompactCapsuleOffset else GsTopBarTopInset,
+                        topInset = if (compact) {
+                            statusBarTop + GsCompactCapsuleOffset
+                        } else {
+                            GsTopBarTopInset
+                        },
                     )
                 }
 
