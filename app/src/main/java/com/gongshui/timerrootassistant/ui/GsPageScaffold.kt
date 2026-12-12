@@ -1,0 +1,122 @@
+package com.gongshui.timerrootassistant.ui
+
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.TextUnit
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import io.github.neoruaa.glasmio.core.GlasmioTheme
+import io.github.neoruaa.glasmio.core.IosTypography
+
+/** The gap between the top of the window and the title of a page. */
+internal val GsPageTopGap = 20.dp
+
+/** The gap between the title and the line under it. */
+internal val GsPageSubtitleGap = 6.dp
+
+/** The gap between the title block and the navigation capsule. */
+internal val GsPageCapsuleGap = 22.dp
+
+/** The gap between the capsule and the first block of a page. */
+internal val GsPageContentGap = 30.dp
+
+/** The size of a page title. */
+internal val GsPageTitleSize = 34.sp
+
+/** The height of a line of a page title. */
+internal val GsPageTitleLineHeight = 40.sp
+
+/**
+ * The skeleton every page stands on.
+ *
+ * One place decides where the title stands, how far the capsule sits from it
+ * and how much air the first block gets.  Three pages that each keep their
+ * own spacing drift apart, and a page that is a little too tight at the top
+ * and a little too tight at the bottom is the same page twice.
+ *
+ * The blocks of the page are numbered as they are composed, so the title is
+ * always the first one and the text of a page always leaves and arrives in
+ * the same order.
+ */
+@Composable
+internal fun GsPageScaffold(
+    title: String,
+    subtitle: String?,
+    navigation: @Composable () -> Unit,
+    padding: PaddingValues,
+    stagger: GsStaggerScope,
+    titleSize: TextUnit = GsPageTitleSize,
+    modifier: Modifier = Modifier,
+    content: @Composable ColumnScope.() -> Unit,
+) {
+    val colors = GlasmioTheme.colors
+    val compact = rememberGsLayout() == GsLayout.Compact
+    // The blocks of the page are numbered again for every composition, so
+    // they keep their order when the page hands over.
+    stagger.restart()
+    Box(modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
+        Column(
+            modifier = Modifier
+                .widthIn(max = 600.dp)
+                .fillMaxSize()
+                .verticalScroll(rememberScrollState())
+                .windowInsetsPadding(WindowInsets.navigationBars)
+                .padding(padding)
+                .padding(bottom = gsPageBottomPadding()),
+        ) {
+            stagger.block {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(top = GsPageTopGap),
+                ) {
+                    Text(
+                        text = title,
+                        fontFamily = gsDisplayFont(),
+                        fontWeight = FontWeight.Black,
+                        fontSize = titleSize,
+                        letterSpacing = (-1.2).sp,
+                        lineHeight = GsPageTitleLineHeight,
+                        color = colors.content,
+                    )
+                    if (!subtitle.isNullOrBlank()) {
+                        Spacer(Modifier.height(GsPageSubtitleGap))
+                        Text(
+                            text = subtitle,
+                            style = IosTypography.caption1.copy(letterSpacing = 0.4.sp),
+                            color = colors.secondaryContent,
+                        )
+                    }
+                }
+            }
+            stagger.block {
+                Spacer(Modifier.height(GsPageCapsuleGap))
+                if (compact) {
+                    // A phone has no toolbar: the capsule belongs to the page,
+                    // and the page puts it under the title.
+                    navigation()
+                    Spacer(Modifier.height(GsPageContentGap))
+                }
+            }
+            content()
+        }
+    }
+}

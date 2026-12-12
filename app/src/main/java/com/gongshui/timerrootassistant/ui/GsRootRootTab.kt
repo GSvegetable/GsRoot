@@ -3,21 +3,13 @@ package com.gongshui.timerrootassistant.ui
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.layout.windowInsetsPadding
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -50,88 +42,46 @@ internal fun RootTab(
     navigation: @Composable () -> Unit,
     stagger: GsStaggerScope,
 ) {
-    val colors = GlasmioTheme.colors
-    val compact = rememberGsLayout() == GsLayout.Compact
-    // The blocks of this page are numbered again for every composition, so
-    // they keep their order when the page hands over.
-    stagger.restart()
-    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
-        Column(
-            modifier = Modifier
-                .widthIn(max = 600.dp)
-                .fillMaxSize()
-                .verticalScroll(rememberScrollState())
-                .windowInsetsPadding(WindowInsets.navigationBars)
-                .padding(padding)
-                .padding(bottom = gsPageBottomPadding()),
-        ) {
+    GsPageScaffold(
+        title = "GsRoot",
+        subtitle = "v${state.versionName}",
+        titleSize = 38.sp,
+        navigation = navigation,
+        padding = padding,
+        stagger = stagger,
+    ) {
+        stagger.block {
+            GlasmioGroupedList(Modifier.fillMaxWidth()) {
+                GlasmioListRow(
+                    title = "选择版本号",
+                    detail = state.payloadVersion.label,
+                    onClick = onOpenCatalogue,
+                    showTopSeparator = false,
+                )
+            }
+        }
+        if (state.running) {
             stagger.block {
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(top = 2.dp),
-                ) {
-                    Text(
-                        text = "GsRoot",
-                        fontFamily = gsDisplayFont(),
-                        fontWeight = androidx.compose.ui.text.font.FontWeight.Black,
-                        fontSize = 38.sp,
-                        letterSpacing = (-1.4).sp,
-                        lineHeight = 44.sp,
-                        color = colors.content,
-                    )
-                    Spacer(Modifier.height(2.dp))
-                    Text(
-                        text = "v${state.versionName}",
-                        style = IosTypography.caption1.copy(letterSpacing = 0.4.sp),
-                        color = colors.secondaryContent,
-                    )
-                }
+                Spacer(Modifier.height(16.dp))
+                ProgressTrack(progress = state.progress)
             }
-            stagger.block {
-                if (compact) {
-                    // A phone has no toolbar: the capsule belongs to the page, and
-                    // the page puts it under the title.
-                    Spacer(Modifier.height(14.dp))
-                    navigation()
-                    Spacer(Modifier.height(20.dp))
-                } else {
-                    Spacer(Modifier.height(18.dp))
-                }
+        }
+        stagger.block {
+            Spacer(Modifier.height(24.dp))
+            when {
+                state.running -> StageList(state = state)
+                state.rootReady -> RootFacts()
+                state.failed -> FailureFacts(state = state)
+                else -> StepList(state = state, actions = actions)
             }
-            stagger.block {
-                GlasmioGroupedList(Modifier.fillMaxWidth()) {
-                    GlasmioListRow(
-                        title = "选择版本号",
-                        detail = state.payloadVersion.label,
-                        onClick = onOpenCatalogue,
-                        showTopSeparator = false,
-                    )
-                }
-            }
-            if (state.running) {
-                stagger.block {
-                    Spacer(Modifier.height(16.dp))
-                    ProgressTrack(progress = state.progress)
-                }
-            }
-            stagger.block {
-                Spacer(Modifier.height(24.dp))
-                when {
-                    state.running -> StageList(state = state)
-                    state.rootReady -> RootFacts()
-                    state.failed -> FailureFacts(state = state)
-                    else -> StepList(state = state, actions = actions)
-                }
-            }
-            stagger.block {
-                Spacer(Modifier.height(22.dp))
-                PrimaryAction(state = state, actions = actions)
-            }
-            stagger.block {
-                Spacer(Modifier.height(10.dp))
-                TertiaryAction(state = state, actions = actions)
-            }
+        }
+        stagger.block {
+            Spacer(Modifier.height(22.dp))
+            PrimaryAction(state = state, actions = actions)
+        }
+        stagger.block {
+            Spacer(Modifier.height(10.dp))
+            TertiaryAction(state = state, actions = actions)
         }
     }
 }

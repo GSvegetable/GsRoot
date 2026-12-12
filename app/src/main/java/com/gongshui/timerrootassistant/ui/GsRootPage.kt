@@ -142,15 +142,12 @@ internal fun GsPage(
 /**
  * The page that is leaving and the page that is arriving.
  *
- * The two do not overlap.  The page that goes hands the screen over first:
- * its title and its blocks leave one after another, each one going down and
- * fading out.  Only when the last of them has gone does the new page come
- * in from above, block by block, so the text of a page reads in order and the
- * switch has one direction instead of two.
- *
- * Only one page is composed at a time.  A tablet carries a page with seventy
- * lines on it; keeping two of them alive would double the work of every
- * switch.
+ * The two stand on the screen together and share one clock.  The page that
+ * goes and the page that comes read the same window for the same block, so
+ * what one of them loses the other one has: the screen is never empty, and it
+ * is never dimmer than it was.  The text of the page leaves downward, block
+ * by block, and the text of the next page comes down into its place, block by
+ * block, in the same order.
  */
 @Composable
 private fun GsPageHandover(
@@ -163,32 +160,19 @@ private fun GsPageHandover(
 ) {
     var visible by remember { mutableStateOf(state.tab) }
     var leaving by remember { mutableStateOf<GsTab?>(null) }
-    val exitClock = remember { GsStaggerClock() }
-    // The clock of the arriving page starts finished: a page that is simply
+    // One clock for both pages.  It starts finished: a page that is simply
     // there must not wait for a handover that never came.
-    val enterClock = remember { GsStaggerClock(started = true) }
-    val exitScope = remember { GsStaggerScope(exitClock, GsStaggerPhase.Exit) }
-    val enterScope = remember { GsStaggerScope(enterClock, GsStaggerPhase.Enter) }
+    val clock = remember { GsStaggerClock(started = true) }
+    val exitScope = remember { GsStaggerScope(clock, GsStaggerPhase.Exit) }
+    val enterScope = remember { GsStaggerScope(clock, GsStaggerPhase.Enter) }
 
     LaunchedEffect(state.tab) {
         if (visible == state.tab) return@LaunchedEffect
-        if (leaving != null) {
-            // A page is already on its way out.  It goes at once instead of
-            // starting over, and the page that was asked for comes in next.
-            exitClock.finish()
-            leaving = null
-        } else {
-            // A page that is still arriving is there at once, so it does not
-            // jump back to nothing before it leaves.
-            enterClock.finish()
-            leaving = visible
-            exitClock.reset()
-            exitClock.run()
-            leaving = null
-        }
+        leaving = visible
         visible = state.tab
-        enterClock.reset()
-        enterClock.run()
+        clock.reset()
+        clock.run()
+        leaving = null
     }
     Box(Modifier.fillMaxSize()) {
         val leavingTab = leaving
@@ -203,18 +187,17 @@ private fun GsPageHandover(
                 navigation = navigation,
                 stagger = exitScope,
             )
-        } else {
-            GsTabContent(
-                tab = visible,
-                state = state,
-                actions = actions,
-                padding = padding,
-                sweep = sweep,
-                onOpenCatalogue = onOpenCatalogue,
-                navigation = navigation,
-                stagger = enterScope,
-            )
         }
+        GsTabContent(
+            tab = visible,
+            state = state,
+            actions = actions,
+            padding = padding,
+            sweep = sweep,
+            onOpenCatalogue = onOpenCatalogue,
+            navigation = navigation,
+            stagger = enterScope,
+        )
     }
 }
 
