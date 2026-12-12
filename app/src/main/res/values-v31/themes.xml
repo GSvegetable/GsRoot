@@ -8,7 +8,7 @@
         <item name="android:windowLightStatusBar">true</item>
         <item name="android:windowLightNavigationBar">true</item>
         <item name="android:windowActionModeOverlay">true</item>
-        <item name="android:colorAccent">#007AFF</item>
+        <item name="android:colorAccent">#234A78</item>
         <item name="android:windowSplashScreenBackground">#F2F2F7</item>
         <item name="android:windowSplashScreenIconBackgroundColor">#F2F2F7</item>
         <item name="android:windowSplashScreenAnimationDuration">180</item>
