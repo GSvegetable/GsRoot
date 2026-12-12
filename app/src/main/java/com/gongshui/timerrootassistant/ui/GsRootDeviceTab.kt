@@ -39,16 +39,19 @@ import io.github.neoruaa.glasmio.ui.GlasmioSectionTitle
  * say so and ask for it.
  */
 @Composable
-fun DeviceTab(
+internal fun DeviceTab(
     state: GsRootUiState,
     actions: GsRootActions,
     padding: PaddingValues,
     navigation: @Composable () -> Unit,
-    modifier: Modifier = Modifier,
+    stagger: GsStaggerScope,
 ) {
     val colors = GlasmioTheme.colors
     val compact = rememberGsLayout() == GsLayout.Compact
-    Box(modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
+    // The blocks of this page are numbered again for every composition, so
+    // they keep their order when the page hands over.
+    stagger.restart()
+    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
         Column(
             modifier = Modifier
                 .widthIn(max = 600.dp)
@@ -58,79 +61,92 @@ fun DeviceTab(
                 .padding(padding)
                 .padding(bottom = gsPageBottomPadding()),
         ) {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(top = 2.dp),
-            ) {
-                Text(
-                    text = "设备",
-                    fontFamily = gsDisplayFont(),
-                    fontWeight = FontWeight.Black,
-                    fontSize = 34.sp,
-                    letterSpacing = (-1.2).sp,
-                    lineHeight = 40.sp,
-                    color = colors.content,
-                )
-                Spacer(Modifier.height(2.dp))
-                Text(
-                    text = deviceSummary(state),
-                    style = IosTypography.caption1.copy(letterSpacing = 0.4.sp),
-                    color = colors.secondaryContent,
-                )
+            stagger.block {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(top = 2.dp),
+                ) {
+                    Text(
+                        // The name this phone answers to, not a heading.
+                        text = state.deviceName.ifBlank { "设备" },
+                        fontFamily = gsDisplayFont(),
+                        fontWeight = FontWeight.Black,
+                        fontSize = 34.sp,
+                        letterSpacing = (-1.2).sp,
+                        lineHeight = 40.sp,
+                        color = colors.content,
+                    )
+                    Spacer(Modifier.height(2.dp))
+                    Text(
+                        text = deviceSummary(state),
+                        style = IosTypography.caption1.copy(letterSpacing = 0.4.sp),
+                        color = colors.secondaryContent,
+                    )
+                }
             }
-            if (compact) {
-                // A phone has no toolbar: the capsule belongs to the page, and
-                // the page puts it under the title.
-                Spacer(Modifier.height(14.dp))
-                navigation()
-                Spacer(Modifier.height(20.dp))
-            } else {
-                Spacer(Modifier.height(18.dp))
+            stagger.block {
+                if (compact) {
+                    // A phone has no toolbar: the capsule belongs to the page, and
+                    // the page puts it under the title.
+                    Spacer(Modifier.height(14.dp))
+                    navigation()
+                    Spacer(Modifier.height(20.dp))
+                } else {
+                    Spacer(Modifier.height(18.dp))
+                }
             }
 
             if (state.deviceNeedsPermission) {
-                GlasmioGroupedList(Modifier.fillMaxWidth()) {
-                    GlasmioListRow(
-                        title = "补全设备信息",
-                        subtitle = "电话与位置权限可以让本页显示 SIM、网络制式、Wi-Fi 名称与序列号",
-                        trailing = {
-                            Text(
-                                text = "去授权",
-                                style = IosTypography.subheadline,
-                                color = colors.accent,
-                            )
-                        },
-                        onClick = { actions.requestDevicePermissions() },
-                        showTopSeparator = false,
-                    )
+                stagger.block {
+                    GlasmioGroupedList(Modifier.fillMaxWidth()) {
+                        GlasmioListRow(
+                            title = "补全设备信息",
+                            subtitle = "电话与位置权限可以让本页显示 SIM、网络制式、Wi-Fi 名称与序列号",
+                            trailing = {
+                                Text(
+                                    text = "去授权",
+                                    style = IosTypography.subheadline,
+                                    color = colors.accent,
+                                )
+                            },
+                            onClick = { actions.requestDevicePermissions() },
+                            showTopSeparator = false,
+                        )
+                    }
+                    Spacer(Modifier.height(22.dp))
                 }
-                Spacer(Modifier.height(22.dp))
             }
 
             state.deviceSections.forEach { section ->
-                DeviceSectionBlock(section = section, actions = actions)
-                Spacer(Modifier.height(22.dp))
+                stagger.block {
+                    DeviceSectionBlock(section = section, actions = actions)
+                    Spacer(Modifier.height(22.dp))
+                }
             }
 
-            GlasmioSectionTitle("诊断报告")
-            MonoBlock(text = state.reportText.ifBlank { "尚未生成报告。" }, maxHeight = 320.dp)
-            Spacer(Modifier.height(14.dp))
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(10.dp),
-            ) {
-                GlasmioButton(
-                    onClick = { actions.shareReport() },
-                    modifier = Modifier.weight(1f),
+            stagger.block {
+                GlasmioSectionTitle("诊断报告")
+                MonoBlock(text = state.reportText.ifBlank { "尚未生成报告。" }, maxHeight = 320.dp)
+            }
+            stagger.block {
+                Spacer(Modifier.height(14.dp))
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(10.dp),
                 ) {
-                    Text(text = "分享报告", style = IosTypography.headline, color = colors.accent)
-                }
-                GlasmioButton(
-                    onClick = { actions.refreshDeviceInfo() },
-                    modifier = Modifier.weight(1f),
-                ) {
-                    Text(text = "重新采集", style = IosTypography.headline, color = colors.accent)
+                    GlasmioButton(
+                        onClick = { actions.shareReport() },
+                        modifier = Modifier.weight(1f),
+                    ) {
+                        Text(text = "分享报告", style = IosTypography.headline, color = colors.accent)
+                    }
+                    GlasmioButton(
+                        onClick = { actions.refreshDeviceInfo() },
+                        modifier = Modifier.weight(1f),
+                    ) {
+                        Text(text = "重新采集", style = IosTypography.headline, color = colors.accent)
+                    }
                 }
             }
         }

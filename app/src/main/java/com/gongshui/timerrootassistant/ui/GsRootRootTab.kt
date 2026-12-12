@@ -42,17 +42,20 @@ import io.github.neoruaa.glasmio.ui.GlasmioListRow
  * button. Everything else lives in a sheet.
  */
 @Composable
-fun RootTab(
+internal fun RootTab(
     state: GsRootUiState,
     actions: GsRootActions,
     padding: PaddingValues,
     onOpenCatalogue: () -> Unit,
     navigation: @Composable () -> Unit,
-    modifier: Modifier = Modifier,
+    stagger: GsStaggerScope,
 ) {
     val colors = GlasmioTheme.colors
     val compact = rememberGsLayout() == GsLayout.Compact
-    Box(modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
+    // The blocks of this page are numbered again for every composition, so
+    // they keep their order when the page hands over.
+    stagger.restart()
+    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
         Column(
             modifier = Modifier
                 .widthIn(max = 600.dp)
@@ -62,61 +65,73 @@ fun RootTab(
                 .padding(padding)
                 .padding(bottom = gsPageBottomPadding()),
         ) {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(top = 2.dp),
-            ) {
-                Text(
-                    text = "GsRoot",
-                    fontFamily = gsDisplayFont(),
-                    fontWeight = androidx.compose.ui.text.font.FontWeight.Black,
-                    fontSize = 38.sp,
-                    letterSpacing = (-1.4).sp,
-                    lineHeight = 44.sp,
-                    color = colors.content,
-                )
-                Spacer(Modifier.height(2.dp))
-                Text(
-                    text = "v${state.versionName}",
-                    style = IosTypography.caption1.copy(letterSpacing = 0.4.sp),
-                    color = colors.secondaryContent,
-                )
+            stagger.block {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(top = 2.dp),
+                ) {
+                    Text(
+                        text = "GsRoot",
+                        fontFamily = gsDisplayFont(),
+                        fontWeight = androidx.compose.ui.text.font.FontWeight.Black,
+                        fontSize = 38.sp,
+                        letterSpacing = (-1.4).sp,
+                        lineHeight = 44.sp,
+                        color = colors.content,
+                    )
+                    Spacer(Modifier.height(2.dp))
+                    Text(
+                        text = "v${state.versionName}",
+                        style = IosTypography.caption1.copy(letterSpacing = 0.4.sp),
+                        color = colors.secondaryContent,
+                    )
+                }
             }
-            if (compact) {
-                // A phone has no toolbar: the capsule belongs to the page, and
-                // the page puts it under the title.
-                Spacer(Modifier.height(14.dp))
-                navigation()
-                Spacer(Modifier.height(20.dp))
-            } else {
-                Spacer(Modifier.height(18.dp))
+            stagger.block {
+                if (compact) {
+                    // A phone has no toolbar: the capsule belongs to the page, and
+                    // the page puts it under the title.
+                    Spacer(Modifier.height(14.dp))
+                    navigation()
+                    Spacer(Modifier.height(20.dp))
+                } else {
+                    Spacer(Modifier.height(18.dp))
+                }
             }
-            GlasmioGroupedList(Modifier.fillMaxWidth()) {
-                GlasmioListRow(
-                    title = "选择版本号",
-                    detail = state.payloadVersion.label,
-                    onClick = onOpenCatalogue,
-                    showTopSeparator = false,
-                )
+            stagger.block {
+                GlasmioGroupedList(Modifier.fillMaxWidth()) {
+                    GlasmioListRow(
+                        title = "选择版本号",
+                        detail = state.payloadVersion.label,
+                        onClick = onOpenCatalogue,
+                        showTopSeparator = false,
+                    )
+                }
             }
             if (state.running) {
-                Spacer(Modifier.height(16.dp))
-                ProgressTrack(progress = state.progress)
+                stagger.block {
+                    Spacer(Modifier.height(16.dp))
+                    ProgressTrack(progress = state.progress)
+                }
             }
-            Spacer(Modifier.height(24.dp))
-
-            when {
-                state.running -> StageList(state = state)
-                state.rootReady -> RootFacts()
-                state.failed -> FailureFacts(state = state)
-                else -> StepList(state = state, actions = actions)
+            stagger.block {
+                Spacer(Modifier.height(24.dp))
+                when {
+                    state.running -> StageList(state = state)
+                    state.rootReady -> RootFacts()
+                    state.failed -> FailureFacts(state = state)
+                    else -> StepList(state = state, actions = actions)
+                }
             }
-
-            Spacer(Modifier.height(22.dp))
-            PrimaryAction(state = state, actions = actions)
-            Spacer(Modifier.height(10.dp))
-            TertiaryAction(state = state, actions = actions)
+            stagger.block {
+                Spacer(Modifier.height(22.dp))
+                PrimaryAction(state = state, actions = actions)
+            }
+            stagger.block {
+                Spacer(Modifier.height(10.dp))
+                TertiaryAction(state = state, actions = actions)
+            }
         }
     }
 }

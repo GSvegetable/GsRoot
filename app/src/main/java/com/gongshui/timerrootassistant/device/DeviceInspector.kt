@@ -69,6 +69,17 @@ object DeviceInspector {
         Manifest.permission.ACCESS_FINE_LOCATION,
     )
 
+    /**
+     * The name this phone answers to.
+     *
+     * The owner may have given the phone a name of its own; that name is the
+     * one the settings of the system show.  The model is only the fallback.
+     */
+    fun deviceName(context: Context): String =
+        setting(context, Settings.Global.DEVICE_NAME)?.takeIf { it.isNotBlank() }
+            ?: setting(context, "bluetooth_name")?.takeIf { it.isNotBlank() }
+            ?: Build.MODEL
+
     /** Collects every section. Meant to run off the main thread. */
     fun collect(context: Context): List<DeviceSection> {
         val sections = mutableListOf<DeviceSection>()

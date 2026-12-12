@@ -86,6 +86,7 @@ class MainActivity : ComponentActivity(), GsRootActions {
     private var connectPort by mutableStateOf("")
     private var reportText by mutableStateOf("尚未检测。")
     private var deviceSections by mutableStateOf<List<DeviceSection>>(emptyList())
+    private var deviceName by mutableStateOf(Build.MODEL)
     private var deviceNeedsPermission by mutableStateOf(false)
     private var adbPort by mutableStateOf<Int?>(null)
     private var pairingDiscovery: AdbMdns? = null
@@ -200,6 +201,7 @@ class MainActivity : ComponentActivity(), GsRootActions {
                     reportText = reportText,
                     deviceSections = deviceSections,
                     deviceNeedsPermission = deviceNeedsPermission,
+                    deviceName = deviceName,
                     pairingPort = pairingPort,
                     pairingCode = pairingCode,
                     connectPort = connectPort,
@@ -701,9 +703,11 @@ class MainActivity : ComponentActivity(), GsRootActions {
     private fun collectDeviceInfo() {
         deviceNeedsPermission = DeviceInspector.missingPermissions(this).isNotEmpty()
         inspectExecutor.execute {
+            val name = runCatching { DeviceInspector.deviceName(this) }.getOrDefault(Build.MODEL)
             val sections = runCatching { DeviceInspector.collect(this) }.getOrDefault(emptyList())
             runOnUiThread {
                 if (isFinishing || isDestroyed) return@runOnUiThread
+                deviceName = name
                 deviceSections = sections
                 runDiagnostics()
             }

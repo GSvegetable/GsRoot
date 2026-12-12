@@ -66,6 +66,8 @@ data class GsRootUiState(
     val reportText: String = "",
     /** Every group the device page shows. */
     val deviceSections: List<DeviceSection> = emptyList(),
+    /** The name this phone answers to. */
+    val deviceName: String = "",
     /** Some lines stay unread until the user grants the deeper permissions. */
     val deviceNeedsPermission: Boolean = false,
     val pairingPort: String = "",

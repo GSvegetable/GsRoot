@@ -1,10 +1,8 @@
 package com.gongshui.timerrootassistant.ui
 
 import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
@@ -31,12 +29,6 @@ import io.github.neoruaa.glasmio.glass.GlassSurface
 import io.github.neoruaa.glasmio.glass.GlasmioBackdropHost
 import io.github.neoruaa.glasmio.glass.LocalBlurBackdrop
 import io.github.neoruaa.glasmio.glass.LocalGlassBackdrop
-
-/** How long one page hands over to the next. */
-private const val GsPageHandoverMillis = 300
-
-/** How far a page drifts while it leaves or arrives. */
-private val GsPageHandoverShift = 22.dp
 
 /**
  * One page: the wallpaper, then the destination that is selected.
@@ -65,15 +57,19 @@ internal fun GsPage(
         modifier = Modifier.fillMaxSize(),
         sampledContentClipped = true,
         sampledContent = { source ->
-            GsRootStage(
-                darkMix = darkMix,
-                modifier = Modifier
+            // The wallpaper's own chain is fixed once.  A new chain on every
+            // composition would dirty the sampling layer, and the layer holds
+            // the whole screen: that is the difference between a page that
+            // switches and a page that switches a second later.
+            val stageModifier = remember(source) {
+                Modifier
                     .graphicsLayer { alpha = entrance.alpha(0f) }
                     .drawWithContent {
                         if (drawContext.graphicsLayer === source.graphicsLayer) drawContent()
                     }
-                    .graphicsLayer(),
-            )
+                    .graphicsLayer()
+            }
+            GsRootStage(darkMix = darkMix, modifier = stageModifier)
         },
         overlayContent = {
             CompositionLocalProvider(LocalBlurBackdrop provides LocalGlassBackdrop.current) {
@@ -139,10 +135,15 @@ internal fun GsPage(
 /**
  * The page that is leaving and the page that is arriving.
  *
- * One page does not vanish while the other appears: the two hand over.  The
- * page that goes fades first and drifts a little to the left, and the page
- * that comes fades in from the right.  The switch reads as one movement, and
- * it keeps the pace of the capsule's lens, which travels at the same time.
+ * The two do not overlap.  The page that goes hands the screen over first:
+ * its title and its blocks leave one after another, each one going down and
+ * fading out.  Only when the last of them has gone does the new page come
+ * in from above, block by block, so the text of a page reads in order and the
+ * switch has one direction instead of two.
+ *
+ * Only one page is composed at a time.  A tablet carries a page with seventy
+ * lines on it; keeping two of them alive would double the work of every
+ * switch.
  */
 @Composable
 private fun GsPageHandover(
@@ -153,16 +154,26 @@ private fun GsPageHandover(
     onOpenCatalogue: () -> Unit,
     navigation: @Composable () -> Unit,
 ) {
+    var visible by remember { mutableStateOf(state.tab) }
     var leaving by remember { mutableStateOf<GsTab?>(null) }
-    var shown by remember { mutableStateOf(state.tab) }
-    val handover = remember { Animatable(1f) }
+    val exitClock = remember { GsStaggerClock() }
+    // The clock of the arriving page starts finished: a page that is simply
+    // there must not wait for a handover that never came.
+    val enterClock = remember { GsStaggerClock(started = true) }
+    val exitScope = remember { GsStaggerScope(exitClock, GsStaggerPhase.Exit) }
+    val enterScope = remember { GsStaggerScope(enterClock, GsStaggerPhase.Enter) }
+
     LaunchedEffect(state.tab) {
-        if (shown != state.tab) {
-            leaving = shown
-            shown = state.tab
-            handover.snapTo(0f)
-            handover.animateTo(1f, tween(GsPageHandoverMillis, easing = FastOutSlowInEasing))
+        if (visible != state.tab) {
+            // The old page goes first.
+            leaving = visible
+            exitClock.reset()
+            exitClock.run()
             leaving = null
+            // Then the new page comes in.
+            visible = state.tab
+            enterClock.reset()
+            enterClock.run()
         }
     }
     Box(Modifier.fillMaxSize()) {
@@ -175,32 +186,21 @@ private fun GsPageHandover(
                 padding = padding,
                 sweep = sweep,
                 onOpenCatalogue = onOpenCatalogue,
-                // The capsule belongs to the page that is leaving: it steps
-                // aside, so the two never sit on top of each other.
-                navigation = {
-                    Box(Modifier.graphicsLayer { alpha = 0f }) { navigation() }
-                },
-                modifier = Modifier.graphicsLayer {
-                    // The two pages dissolve into each other, so the content
-                    // never blinks out in the middle of the switch.
-                    alpha = 1f - handover.value
-                    translationX = -GsPageHandoverShift.toPx() * handover.value
-                },
+                navigation = navigation,
+                stagger = exitScope,
+            )
+        } else {
+            GsTabContent(
+                tab = visible,
+                state = state,
+                actions = actions,
+                padding = padding,
+                sweep = sweep,
+                onOpenCatalogue = onOpenCatalogue,
+                navigation = navigation,
+                stagger = enterScope,
             )
         }
-        GsTabContent(
-            tab = shown,
-            state = state,
-            actions = actions,
-            padding = padding,
-            sweep = sweep,
-            onOpenCatalogue = onOpenCatalogue,
-            navigation = navigation,
-            modifier = Modifier.graphicsLayer {
-                alpha = handover.value
-                translationX = GsPageHandoverShift.toPx() * (1f - handover.value)
-            },
-        )
     }
 }
 
@@ -214,7 +214,7 @@ private fun GsTabContent(
     sweep: GsSweepState,
     onOpenCatalogue: () -> Unit,
     navigation: @Composable () -> Unit,
-    modifier: Modifier = Modifier,
+    stagger: GsStaggerScope,
 ) {
     when (tab) {
         GsTab.Root -> RootTab(
@@ -223,14 +223,14 @@ private fun GsTabContent(
             padding = padding,
             onOpenCatalogue = onOpenCatalogue,
             navigation = navigation,
-            modifier = modifier,
+            stagger = stagger,
         )
         GsTab.Device -> DeviceTab(
             state = state,
             actions = actions,
             padding = padding,
             navigation = navigation,
-            modifier = modifier,
+            stagger = stagger,
         )
         GsTab.Settings -> SettingsTab(
             state = state,
@@ -238,7 +238,7 @@ private fun GsTabContent(
             padding = padding,
             sweep = sweep,
             navigation = navigation,
-            modifier = modifier,
+            stagger = stagger,
         )
     }
 }

@@ -155,15 +155,14 @@ internal fun gsSearchRank(
 /**
  * Everything the search can reach.
  *
- * The index is rebuilt only when the page, the armed build or the device
- * facts change, so typing stays cheap.
+ * The index is rebuilt only when the armed build or the device facts change,
+ * so typing stays cheap and switching a page costs nothing.
  */
 @Composable
 internal fun rememberGsSearchIndex(
     state: GsRootUiState,
     actions: GsRootActions,
 ): List<GsSearchEntry> = remember(
-    state.tab,
     state.payloadVersion,
     state.deviceSections,
     state.setupStep,
