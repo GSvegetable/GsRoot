@@ -247,7 +247,7 @@ private fun GsVersionSection(
                 group.versions.forEach { version ->
                     val selected = version.id == selectedId
                     GlasmioSidebarRow(
-                        title = version.label,
+                        title = "${version.label}  ·  ${version.note}",
                         selected = selected,
                         onClick = { onSelect(version) },
                         contentIndent = 14.dp,
