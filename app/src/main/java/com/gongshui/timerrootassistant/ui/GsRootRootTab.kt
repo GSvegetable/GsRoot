@@ -19,7 +19,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import io.github.neoruaa.glasmio.core.GlassColors
 import io.github.neoruaa.glasmio.core.GlasmioTheme
 import io.github.neoruaa.glasmio.core.IosTypography
@@ -45,7 +44,6 @@ internal fun RootTab(
     GsPageScaffold(
         title = "GsRoot",
         subtitle = "v${state.versionName}",
-        titleSize = 38.sp,
         navigation = navigation,
         padding = padding,
         stagger = stagger,

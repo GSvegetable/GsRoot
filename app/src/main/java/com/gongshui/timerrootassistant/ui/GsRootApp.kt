@@ -26,6 +26,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import io.github.neoruaa.glasmio.core.IosPageHorizontalPadding
@@ -94,6 +95,18 @@ fun GsRootApp(
                 committedTab = state.tab
                 headerMotion.finish(state.tab)
             }
+        }
+
+        // Where the capsule really stands.  The search takes its place, and
+        // the hint above the page has to stand below it: both are measured
+        // instead of written down, so a change of the rhythm of a page cannot
+        // put them in the wrong place.
+        val capsuleBounds = adaptive.tabBarBounds.value
+        val capsuleTop = with(LocalDensity.current) {
+            (capsuleBounds?.top ?: (statusBarTop + GsTopBarTopInset).toPx()).toDp()
+        }
+        val capsuleBottom = with(LocalDensity.current) {
+            (capsuleBounds?.bottom ?: (statusBarTop + GsTopBarTopInset + 44.dp).toPx()).toDp()
         }
 
         // The toolbar's menu button is the anchor the menu panel grows out of.
@@ -299,6 +312,18 @@ fun GsRootApp(
                     backdrop = navigationBackdrop,
                 )
 
+                if (state.toast != null) {
+                    // The hint belongs to the window and not to the page: it
+                    // stands below the capsule and it is not taken away with
+                    // the text of a page.
+                    Toast(
+                        text = state.toast,
+                        modifier = Modifier
+                            .align(Alignment.TopCenter)
+                            .padding(top = capsuleBottom + 10.dp),
+                    )
+                }
+
                 if (search.active) {
                     GsSearchOverlay(
                         search = search,
@@ -311,11 +336,9 @@ fun GsRootApp(
                         // The phone's capsule sits under the title, so the search
                         // takes that place instead of the top of the window. On a
                         // tablet it takes the capsule's own line.
-                        topInset = if (compact) {
-                            statusBarTop + GsCompactCapsuleOffset
-                        } else {
-                            statusBarTop + GsTopBarTopInset
-                        },
+                        // The search takes the place of the capsule, so it has to
+                        // stand exactly where the capsule stands.
+                        topInset = capsuleTop,
                     )
                 }
 

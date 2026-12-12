@@ -121,20 +121,6 @@ internal fun GsPage(
                                 navigation = navigation,
                             )
                         }
-                        if (state.toast != null) {
-                            Toast(
-                                text = state.toast,
-                                modifier = Modifier
-                                    .align(Alignment.TopCenter)
-                                    .padding(
-                                        top = if (rememberGsLayout() == GsLayout.Compact) {
-                                            GsCompactCapsuleOffset + 58.dp
-                                        } else {
-                                            GsTopBarTopInset + 52.dp
-                                        },
-                                    ),
-                            )
-                        }
                     }
                 }
             },

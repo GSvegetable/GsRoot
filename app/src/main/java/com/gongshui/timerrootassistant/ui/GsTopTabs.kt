@@ -324,7 +324,7 @@ fun <T> GsTopTabs(
             var touchAnchor = .5f
             var pressedIndex = -1
             motionHolder?.motion ?: GsNavigationTabMotion(
-                animationScope = motionHolder?.scope ?: scope,
+                animationScope = motionScope,
                 isTopBar = true,
                 density = density.density,
                 initialCenterPx = centers[selectedIndex.coerceAtLeast(0)],
@@ -344,12 +344,12 @@ fun <T> GsTopTabs(
                     moveTo(currentCenters[index], currentWidths[index])
                     if (index != currentSelection) select(currentItems[index].key)
                     else if (isTap && index == pressedIndex) reselect?.invoke(currentItems[index].key)
-                    scope.launch { dragOffset.animateTo(0f, spring(1f, 300f, .5f)) }
+                    motionScope.launch { dragOffset.animateTo(0f, spring(1f, 300f, .5f)) }
                 },
                 onDragCancelled = {
                     val index = currentSelection.coerceAtLeast(0)
                     moveTo(currentCenters[index], currentWidths[index])
-                    scope.launch { dragOffset.animateTo(0f, spring(1f, 300f, .5f)) }
+                    motionScope.launch { dragOffset.animateTo(0f, spring(1f, 300f, .5f)) }
                 },
                 onDrag = { position, amount ->
                     val x = currentLogicalX(position)
@@ -357,7 +357,7 @@ fun <T> GsTopTabs(
                     val center = (x + (.5f - touchAnchor) * width)
                         .coerceIn(currentCenters.first(), currentCenters.last())
                     moveTo(center, width, tracking = true)
-                    scope.launch { dragOffset.snapTo(amount.x) }
+                    motionScope.launch { dragOffset.snapTo(amount.x) }
                 },
             ).also { motionHolder?.motion = it }
         }

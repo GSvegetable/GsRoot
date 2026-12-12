@@ -68,6 +68,12 @@ internal data class GsSearchEntry(
     /** Extra text that is matched but not shown. */
     val keywords: String = "",
     val onPick: () -> Unit = {},
+    /**
+     * A key of its own.  Two rows of the search may look the same, but they
+     * may not share a key: the list would refuse to lay them out and the
+     * app would go down.
+     */
+    val id: String = kind.name + "|" + title + "|" + detail,
 )
 
 /**
@@ -191,11 +197,17 @@ internal fun rememberGsSearchIndex(
                 ),
             )
         }
+        // The settings of the app, one list.  There were two lists with the
+        // same titles in them: the search showed every setting twice, and the
+        // two rows of "重启设备" did different things - one of them rebooted
+        // the tablet without asking.  A setting that changes the device is
+        // left to the settings page, where it asks first.
         add(
             GsSearchEntry(
                 kind = GsSearchKind.Setting,
                 title = "外观",
                 detail = "跟随系统 · 浅色 · 深色",
+                keywords = "设置 外观 深色 浅色",
                 onPick = { actions.selectTab(GsTab.Settings) },
             ),
         )
@@ -204,6 +216,7 @@ internal fun rememberGsSearchIndex(
                 kind = GsSearchKind.Setting,
                 title = "查看版本更新",
                 detail = "比较目录中的最新构建",
+                keywords = "设置 版本 更新",
                 onPick = { actions.checkVersionUpdate() },
             ),
         )
@@ -212,6 +225,7 @@ internal fun rememberGsSearchIndex(
                 kind = GsSearchKind.Setting,
                 title = "状态强制刷新",
                 detail = "重新采集设备状态",
+                keywords = "设置 刷新 状态",
                 onPick = { actions.forceRefreshState() },
             ),
         )
@@ -220,6 +234,7 @@ internal fun rememberGsSearchIndex(
                 kind = GsSearchKind.Setting,
                 title = "检查现有 Root 通道",
                 detail = "只读检查，不修改系统",
+                keywords = "设置 检查 通道",
                 onPick = { actions.checkRootChannel() },
             ),
         )
@@ -228,7 +243,27 @@ internal fun rememberGsSearchIndex(
                 kind = GsSearchKind.Setting,
                 title = "重启设备",
                 detail = "结束内存态的临时 Root",
-                onPick = { actions.rebootDevice() },
+                keywords = "设置 重启",
+                // The settings page asks before it reboots the tablet.
+                onPick = { actions.selectTab(GsTab.Settings) },
+            ),
+        )
+        add(
+            GsSearchEntry(
+                kind = GsSearchKind.Setting,
+                title = "版本",
+                detail = "GsRoot 的版本号",
+                keywords = "关于 版本号",
+                onPick = { actions.selectTab(GsTab.Settings) },
+            ),
+        )
+        add(
+            GsSearchEntry(
+                kind = GsSearchKind.Setting,
+                title = "内核 profile",
+                detail = "V19.1 · iPA2453",
+                keywords = "关于 profile 内核",
+                onPick = { actions.selectTab(GsTab.Settings) },
             ),
         )
         add(
@@ -283,24 +318,6 @@ internal fun rememberGsSearchIndex(
                 ),
             )
         }
-        listOf(
-            Triple("外观", "跟随系统 · 浅色 · 深色", "设置"),
-            Triple("版本", "GsRoot 的版本号", "关于"),
-            Triple("内核 profile", "V19.1 · iPA2453", "关于"),
-            Triple("状态强制刷新", "重新采集设备状态", "设置"),
-            Triple("检查现有 Root 通道", "只读检查，不修改系统", "设置"),
-            Triple("重启设备", "结束内存态的临时 Root", "设置"),
-        ).forEach { entry ->
-            add(
-                GsSearchEntry(
-                    kind = GsSearchKind.Setting,
-                    title = entry.first,
-                    detail = entry.second,
-                    keywords = entry.third,
-                    onPick = { actions.selectTab(GsTab.Settings) },
-                ),
-            )
-        }
         state.deviceSections.forEach { section ->
             add(
                 GsSearchEntry(
@@ -309,6 +326,7 @@ internal fun rememberGsSearchIndex(
                     detail = "设备信息 · " + section.rows.size + " 项",
                     keywords = section.rows.joinToString(" ") { it.label },
                     onPick = { actions.selectTab(GsTab.Device) },
+                    id = "DeviceGroup|" + section.title,
                 ),
             )
             section.rows.forEach { row ->
@@ -319,6 +337,8 @@ internal fun rememberGsSearchIndex(
                         detail = row.value,
                         keywords = section.title,
                         onPick = { actions.selectTab(GsTab.Device) },
+                        // Two groups may hold a line with the same name.
+                        id = "Device|" + section.title + "|" + row.label,
                     ),
                 )
             }
@@ -463,7 +483,7 @@ internal fun GsSearchOverlay(
                         contentPadding = PaddingValues(vertical = 6.dp),
                         modifier = Modifier.fillMaxWidth(),
                     ) {
-                        items(results, key = { it.kind.name + it.title }) { entry ->
+                        items(results, key = { it.id }) { entry ->
                             GsSearchRow(entry = entry, onPick = onPick)
                         }
                     }

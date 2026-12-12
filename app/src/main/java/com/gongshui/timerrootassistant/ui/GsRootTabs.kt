@@ -67,8 +67,14 @@ internal fun SettingsTab(
             GlasmioSectionTitle("关于")
             GlasmioGroupedList(Modifier.fillMaxWidth()) {
                 GlasmioListRow(title = "版本", detail = state.versionName, showTopSeparator = false)
-                GlasmioListRow(title = "利用载荷", detail = "timer_vivo19")
-                GlasmioListRow(title = "内核 profile", detail = "V19.1 · iPA2453")
+                GlasmioListRow(
+                    title = "利用载荷",
+                    detail = state.payloadVersion.label,
+                )
+                GlasmioListRow(
+                    title = "内核 profile",
+                    detail = state.payloadVersion.mode.label,
+                )
                 GlasmioListRow(
                     title = "查看版本更新",
                     detail = "比较目录中的最新构建",

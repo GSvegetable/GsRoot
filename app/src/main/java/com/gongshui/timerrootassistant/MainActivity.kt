@@ -118,6 +118,14 @@ class MainActivity : ComponentActivity(), GsRootActions {
             val port = intent?.getStringExtra(PairingActivity.EXTRA_PORT).orEmpty()
             val code = intent?.getStringExtra(PairingActivity.EXTRA_CODE).orEmpty()
             if (port.isEmpty() || code.isEmpty()) return
+            // The code was typed into the notification and it has been used
+            // now.  Leaving it in the store would pair the tablet a second
+            // time on the next resume, and the second pairing always fails:
+            // a pairing code may only be used once.
+            getSharedPreferences(PairingInputReceiver.PENDING, MODE_PRIVATE)
+                .edit()
+                .clear()
+                .apply()
             pairingPort = port
             pairingCode = code
             pair()
@@ -258,6 +266,10 @@ class MainActivity : ComponentActivity(), GsRootActions {
         Shizuku.removeRequestPermissionResultListener(permissionResultListener)
         pairingExecutor.shutdownNow()
         inspectExecutor.shutdownNow()
+        // The root session belongs to the device, not to this window: it is
+        // closed with the window so that a rebuilt activity does not leave an
+        // orphan behind.
+        rootController.close()
         super.onDestroy()
     }
 
@@ -527,9 +539,13 @@ class MainActivity : ComponentActivity(), GsRootActions {
             if (Shizuku.checkSelfPermission() == PackageManager.PERMISSION_GRANTED) {
                 advanceTo(SetupStep.Ready)
                 showToast("已获得授权")
-            } else if (Shizuku.shouldShowRequestPermissionRationale()) {
-                showToast("你此前拒绝了授权请求，再次请求会显示确认界面")
             } else {
+                // The flag only says that the service wants to explain itself
+                // once more.  It is not a refusal: not asking again left the
+                // app without a way to get the permission at all.
+                if (Shizuku.shouldShowRequestPermissionRationale()) {
+                    showToast("再次请求授权：系统会先说明用途")
+                }
                 Shizuku.requestPermission(permissionRequestCode)
             }
         } catch (e: Exception) {
@@ -570,8 +586,17 @@ class MainActivity : ComponentActivity(), GsRootActions {
     }
 
     override fun rebootDevice() {
-        rootController.rebootDevice()
-        showToast("已下发重启指令")
+        // Rebooting ends the root session, and there is no way back from it
+        // without the device coming up again.  It asks first.
+        confirm = GsRootConfirm(
+            title = "重启设备？",
+            message = "内存态的临时 Root 会随之结束。设备回来之后需要重新走一遍准备步骤。",
+            confirmLabel = "重启",
+            onConfirm = {
+                rootController.rebootDevice()
+                showToast("已下发重启指令")
+            },
+        )
     }
 
     override fun sendCommand(command: String) {

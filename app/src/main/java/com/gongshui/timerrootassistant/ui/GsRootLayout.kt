@@ -42,12 +42,6 @@ internal val GsToolbarClearance: Dp = 72.dp
 internal val GsCompactTopGap: Dp = 6.dp
 
 /**
- * The distance from the top of the window to the top of the phone's capsule:
- * the gap, the title, the version line, and the gap that follows them.
- */
-internal val GsCompactCapsuleOffset: Dp = 84.dp
-
-/**
  * The top padding the page content uses.
  *
  * The framework clears 72 dp for its toolbar on every layout. A tablet keeps

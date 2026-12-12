@@ -41,9 +41,6 @@ internal val GsPageContentGap = 30.dp
 /** The size of a page title. */
 internal val GsPageTitleSize = 34.sp
 
-/** The height of a line of a page title. */
-internal val GsPageTitleLineHeight = 40.sp
-
 /**
  * The skeleton every page stands on.
  *
@@ -94,7 +91,10 @@ internal fun GsPageScaffold(
                         fontWeight = FontWeight.Black,
                         fontSize = titleSize,
                         letterSpacing = (-1.2).sp,
-                        lineHeight = GsPageTitleLineHeight,
+                        // The line height follows the size of the title.  A fixed line
+                        // box would cut the wordmark in half on one page and
+                        // leave the other page loose.
+                        lineHeight = titleSize * 1.18f,
                         color = colors.content,
                     )
                     if (!subtitle.isNullOrBlank()) {
