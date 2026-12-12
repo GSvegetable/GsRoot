@@ -4,6 +4,7 @@ import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -81,6 +82,7 @@ import io.github.neoruaa.glasmio.glass.render.backdrops.rememberCombinedBackdrop
 import io.github.neoruaa.glasmio.glass.render.backdrops.rememberLayerBackdrop
 import io.github.neoruaa.glasmio.glass.render.drawPlainBackdrop
 import io.github.neoruaa.glasmio.glass.render.isRuntimeShaderSupported
+import io.github.neoruaa.glasmio.ui.LocalGlasmioTabBarPresentation
 import kotlin.math.abs
 import kotlin.math.roundToInt
 
@@ -162,6 +164,19 @@ private fun GsSidebarSheet(maxWidth: Dp, maxHeight: Dp) {
     val colors = GlasmioTheme.colors
     val direction = LocalLayoutDirection.current
     val radius = GsSidebarCornerRadius
+    // While the column grows out of the top capsule, the framework carries the
+    // transition with its own glass.  This sheet would cover that glass, so it
+    // steps aside for the length of the morph and comes back afterwards.
+    val presentation = LocalGlasmioTabBarPresentation.current
+    val morphing = presentation.capturesPreview
+    val sheetAlpha = remember { Animatable(1f) }
+    LaunchedEffect(morphing) {
+        if (morphing) {
+            sheetAlpha.animateTo(0f, tween(120))
+        } else {
+            sheetAlpha.animateTo(1f, tween(220))
+        }
+    }
     Box(
         Modifier
             .requiredWidth(maxWidth + radius * 2)
@@ -170,6 +185,7 @@ private fun GsSidebarSheet(maxWidth: Dp, maxHeight: Dp) {
                 val near = if (direction == LayoutDirection.Ltr) -radius else radius
                 IntOffset(x = near.roundToPx(), y = (-radius).roundToPx())
             }
+            .graphicsLayer { alpha = sheetAlpha.value }
             .drawPlainBackdrop(
                 backdrop = LocalGlassBackdrop.current,
                 shape = { ContinuousRoundedRectangle(radius) },

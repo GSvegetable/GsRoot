@@ -19,6 +19,9 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
 
+/** The plain arithmetic between two numbers. */
+private fun mix(from: Float, to: Float, t: Float): Float = from + (to - from) * t
+
 /**
  * The wallpaper the glass reads from.
  *
@@ -61,28 +64,28 @@ fun GsRootStage(
         Bloom(
             fraction = 0.82f,
             color = Color(0xFF7FA8FF),
-            alpha = lerp(0.42f, 0.26f, dark),
+            alpha = mix(0.42f, 0.26f, dark),
             drift = slow,
             modifier = Modifier.align(Alignment.TopStart),
         )
         Bloom(
             fraction = 0.70f,
             color = Color(0xFFFFC4A8),
-            alpha = lerp(0.36f, 0.20f, dark),
+            alpha = mix(0.36f, 0.20f, dark),
             drift = -medium,
             modifier = Modifier.align(Alignment.BottomEnd),
         )
         Bloom(
             fraction = 0.54f,
             color = Color(0xFFA8E6C8),
-            alpha = lerp(0.30f, 0.15f, dark),
+            alpha = mix(0.30f, 0.15f, dark),
             drift = gentle,
             modifier = Modifier.align(Alignment.CenterEnd),
         )
         Bloom(
             fraction = 0.46f,
             color = Color(0xFFC7B6FF),
-            alpha = lerp(0.28f, 0.17f, dark),
+            alpha = mix(0.28f, 0.17f, dark),
             drift = -slow,
             modifier = Modifier.align(Alignment.BottomStart),
         )
@@ -92,7 +95,7 @@ fun GsRootStage(
                 brush = Brush.radialGradient(
                     colors = listOf(
                         Color.Transparent,
-                        Color.Black.copy(alpha = lerp(0.07f, 0.38f, dark)),
+                        Color.Black.copy(alpha = mix(0.07f, 0.38f, dark)),
                     ),
                     center = center,
                     radius = radius,

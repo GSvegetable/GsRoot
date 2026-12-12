@@ -109,11 +109,20 @@ fun GsRootApp(
                 contentBackdrop = navigationBackdrop,
                 layout = GlasmioNavigationLayout.TopTabs,
                 sidebar = {
-                    GsSidebar(
-                        state = state,
-                        actions = actions,
-                        onCollapse = { adaptive.sidebarExpanded = false },
-                    )
+                    // The column's own sheet steps aside while the framework
+                    // carries the morph, so it needs the same presentation the
+                    // capsule publishes.
+                    val presentation = tabPresentation.value
+                    CompositionLocalProvider(
+                        LocalGlasmioTabBarPresentation provides
+                            (presentation ?: LocalGlasmioTabBarPresentation.current),
+                    ) {
+                        GsSidebar(
+                            state = state,
+                            actions = actions,
+                            onCollapse = { adaptive.sidebarExpanded = false },
+                        )
+                    }
                 },
             ) {
                 // The slot that holds the capsule is always given to the

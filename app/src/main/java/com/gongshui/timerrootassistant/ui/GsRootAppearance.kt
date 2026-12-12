@@ -54,8 +54,11 @@ internal class GsAppearanceState(initialDark: Boolean) {
         this.to = to
         mix.snapTo(0f)
         mix.animateTo(1f, tween(GsAppearanceDurationMillis, easing = FastOutSlowInEasing))
-        rest = to
-        this.from = null
-        this.to = null
+        // A second switch may have taken over while this one was travelling.
+        if (this.to === to) {
+            rest = to
+            this.from = null
+            this.to = null
+        }
     }
 }
