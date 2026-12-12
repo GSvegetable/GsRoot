@@ -109,6 +109,9 @@ import kotlin.math.abs
 import kotlin.math.roundToInt
 import kotlin.math.sign
 
+/** The plain arithmetic between two numbers. */
+private fun gsMix(from: Float, to: Float, t: Float): Float = from + (to - from) * t
+
 /** A destination in the top capsule. */
 data class GsTabEntry<T>(
     val key: T,
@@ -336,17 +339,19 @@ fun <T> GsTopTabs(
         // Match the tab indicator's logical coordinate system so the lens
         // travels smoothly from the selected tab into the trailing search slot.
         val searchCenterPx = surfaceWidthPx - paddingPx * 2f - searchWidthPx / 2f
-        val indicatorCenterAnimated by animateFloatAsState(
-            targetValue = if (searchActive) searchCenterPx else animation.centerPx,
+        val searchBubbleWidthPx = with(density) { 38.dp.toPx() }
+        // The bubble's own spring already animates its place and its width.
+        // This only adds the travel into the search slot, which is a switch and
+        // not a moving target: reading the spring's values while composing
+        // would recompose the whole bar on every frame of the bubble's travel,
+        // which is exactly when the bar has to stay cheap.
+        val searchMorph = animateFloatAsState(
+            targetValue = if (searchActive) 1f else 0f,
             animationSpec = spring(dampingRatio = 0.78f, stiffness = 420f),
             label = "Navigation bubble to search",
         )
-        val indicatorWidthAnimated by animateFloatAsState(
-            targetValue = if (searchActive) with(density) { 38.dp.toPx() } else animation.widthPx,
-            animationSpec = spring(dampingRatio = 0.78f, stiffness = 420f),
-            label = "Navigation bubble width",
-        )
-        val indicatorWidthPx = indicatorWidthAnimated.roundToInt().coerceAtLeast(1)
+        fun indicatorCenter(): Float = gsMix(animation.centerPx, searchCenterPx, searchMorph.value)
+        fun indicatorWidth(): Float = gsMix(animation.widthPx, searchBubbleWidthPx, searchMorph.value)
         var previousSelection by remember(animation) { mutableIntStateOf(selectedIndex) }
         LaunchedEffect(animation, isInteractive, selectedIndex, centers, widthsPx) {
             val selectionChanged = previousSelection != selectedIndex
@@ -505,10 +510,11 @@ fun <T> GsTopTabs(
 
         if (selectedIndex >= 0) Box(
             Modifier.align(AbsoluteAlignment.TopLeft).graphicsLayer {
+                val placed = indicatorCenter()
                 val center = if (isLtr) {
-                    paddingPx + indicatorCenterAnimated
+                    paddingPx + placed
                 } else {
-                    surfaceWidthPx - paddingPx - indicatorCenterAnimated
+                    surfaceWidthPx - paddingPx - placed
                 }
                 val panelCenter = surfaceWidthPx / 2f
                 translationX = panelCenter + (center - panelCenter) * panelScale() + panelOffset() - size.width / 2f
@@ -516,7 +522,7 @@ fun <T> GsTopTabs(
                 alpha = if (searchActive) 1f else searchFade
             }.height(GsTopTabDefaults.IndicatorHeight).clearAndSetSemantics { }
                 .layout { measurable, constraints ->
-                    val width = indicatorWidthPx
+                    val width = indicatorWidth().roundToInt().coerceAtLeast(1)
                     val child = measurable.measure(constraints.copy(minWidth = width, maxWidth = width))
                     layout(child.width, child.height) { child.place(0, 0) }
                 },

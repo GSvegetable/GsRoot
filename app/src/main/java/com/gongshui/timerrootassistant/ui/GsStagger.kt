@@ -12,10 +12,10 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.unit.dp
 
 /** How long one block takes to leave, or to arrive. */
-private const val GsStaggerBlockMillis = 150f
+private const val GsStaggerBlockMillis = 140f
 
 /** How much later the next block starts. */
-private const val GsStaggerStepMillis = 16f
+private const val GsStaggerStepMillis = 14f
 
 /** How many blocks may fall behind; the ones after that leave together. */
 private const val GsStaggerMaxSteps = 7
@@ -45,6 +45,11 @@ internal class GsStaggerClock(
     /** Starts the phase over. */
     fun reset() {
         elapsed = 0f
+    }
+
+    /** Ends the phase at once. */
+    fun finish() {
+        elapsed = PhaseMillis
     }
 
     /** Runs the phase until every block has come or gone. */
