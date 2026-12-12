@@ -101,7 +101,6 @@ fun GsRootApp(
                         state = state,
                         actions = actions,
                         onCollapse = { adaptive.sidebarExpanded = false },
-                        backdrop = navigationBackdrop,
                     )
                 },
             ) {

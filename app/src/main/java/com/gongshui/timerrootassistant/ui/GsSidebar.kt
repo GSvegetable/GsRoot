@@ -10,7 +10,6 @@ import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -24,18 +23,10 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.text.BasicTextField
-import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
-import androidx.compose.ui.focus.FocusRequester
-import androidx.compose.ui.focus.focusRequester
-import androidx.compose.ui.platform.LocalSoftwareKeyboardController
-import androidx.compose.ui.graphics.SolidColor
-import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -43,13 +34,9 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.shadow
-import androidx.compose.foundation.border
-import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -60,10 +47,7 @@ import com.gongshui.timerrootassistant.root.GsPayloadVersion
 import com.gongshui.timerrootassistant.root.label
 import io.github.neoruaa.glasmio.core.GlasmioTheme
 import io.github.neoruaa.glasmio.core.IosTypography
-import io.github.neoruaa.glasmio.glass.render.Backdrop
-import io.github.neoruaa.glasmio.glass.render.drawPlainBackdrop
 import io.github.neoruaa.glasmio.ui.GlasmioSidebarRow
-import io.github.neoruaa.glasmio.ui.LocalGlasmioSidebarPressReset
 
 /**
  * The primary column: what is being exploited on top, the destinations in the
@@ -79,69 +63,17 @@ internal fun GsSidebar(
     state: GsRootUiState,
     actions: GsRootActions,
     onCollapse: () -> Unit,
-    backdrop: Backdrop,
 ) {
     val colors = GlasmioTheme.colors
-    // While the capsule morphs into the column, the column has no panel of
-    // its own yet and the morph must not be covered.
-    val morphing = (LocalGlasmioSidebarPressReset.current as? Pair<*, *>)?.first as? Boolean ?: false
-    var versionSearchOpen by rememberSaveable { mutableStateOf(false) }
-    var versionQuery by rememberSaveable { mutableStateOf("") }
-    val focusRequester = remember { FocusRequester() }
-    val visibleGroups = remember(versionQuery) {
-        if (versionQuery.isBlank()) GsVersionGroups
-        else GsVersionGroups.mapNotNull { group ->
-            val matches = group.versions.filter { version ->
-                listOf(version.label, version.note, version.status.label, group.subtitle)
-                    .any { it.contains(versionQuery.trim(), ignoreCase = true) }
-            }
-            if (matches.isEmpty()) null else group.copy(versions = matches)
-        }
-    }
-    Box(Modifier.fillMaxSize()) {
-        if (!morphing) {
-            // The column has no panel of its own: the page that is behind it
-            // is drawn over the shared background, so every bubble below
-            // stands on its own ground.
-            Box(
-                Modifier
-                    .matchParentSize()
-                    .drawPlainBackdrop(
-                        backdrop = backdrop,
-                        shape = { RectangleShape },
-                        effects = {},
-                    ),
-            )
-        }
-        Column(
-            Modifier
-                .fillMaxSize()
-                .statusBarsPadding()
-                .navigationBarsPadding()
-                .padding(horizontal = 10.dp),
-        ) {
-        GsSidebarHeader(
-            searchOpen = versionSearchOpen,
-            query = versionQuery,
-            onQueryChange = { versionQuery = it },
-            onSearchClick = {
-                versionSearchOpen = !versionSearchOpen
-                if (versionSearchOpen) versionQuery = ""
-            },
-            focusRequester = focusRequester,
-        )
-        Spacer(Modifier.height(12.dp))
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .weight(1f)
-                .shadow(14.dp, RoundedCornerShape(24.dp))
-                .clip(RoundedCornerShape(24.dp))
-                .background(colors.container.copy(alpha = 0.88f))
-                .border(1.dp, colors.content.copy(alpha = 0.09f), RoundedCornerShape(24.dp))
-                .padding(horizontal = 8.dp, vertical = 10.dp),
-        ) {
-        LazyColumn(Modifier.fillMaxSize()) {
+    Column(
+        Modifier
+            .fillMaxSize()
+            .statusBarsPadding()
+            .navigationBarsPadding()
+            .padding(horizontal = 10.dp),
+    ) {
+        GsSidebarHeader(state = state)
+        LazyColumn(Modifier.weight(1f)) {
             items(GsTab.entries, key = { it.name }) { tab ->
                 GlasmioSidebarRow(
                     title = tab.label,
@@ -168,7 +100,7 @@ internal fun GsSidebar(
                     modifier = Modifier.padding(start = 12.dp, top = 20.dp, bottom = 4.dp),
                 )
             }
-            items(visibleGroups, key = { it.title }) { group ->
+            items(GsVersionGroups, key = { it.title }) { group ->
                 GsVersionSection(
                     group = group,
                     selectedId = state.payloadVersion.id,
@@ -178,8 +110,6 @@ internal fun GsSidebar(
                     },
                 )
             }
-        }
-        }
         }
     }
 }
@@ -191,100 +121,56 @@ internal fun GsSidebar(
  * no product name, no room name.
  */
 @Composable
-private fun GsSidebarHeader(
-    searchOpen: Boolean,
-    query: String,
-    onQueryChange: (String) -> Unit,
-    onSearchClick: () -> Unit,
-    focusRequester: FocusRequester,
-) {
+private fun GsSidebarHeader(state: GsRootUiState) {
     val colors = GlasmioTheme.colors
-    val keyboard = LocalSoftwareKeyboardController.current
-    LaunchedEffect(searchOpen) {
-        if (searchOpen) {
-            withFrameNanos { }
-            focusRequester.requestFocus()
-            keyboard?.show()
-        } else keyboard?.hide()
-    }
-    val spin by animateFloatAsState(
-        targetValue = if (searchOpen) 360f else 0f,
-        animationSpec = spring(dampingRatio = 0.72f, stiffness = 260f),
-        label = "CVE pill search flip",
-    )
-    Row(
-        modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp).padding(top = 14.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(10.dp),
+    val version = state.payloadVersion
+    Column(
+        Modifier
+            .fillMaxWidth()
+            .padding(start = 12.dp, end = 12.dp, top = 16.dp, bottom = 12.dp),
     ) {
-        // Surface 1: standalone kernel version capsule.  It turns over its own
-        // horizontal axis when the search opens, and the field comes up in the
-        // place the capsule was.
-        Box(
-            modifier = Modifier
-                .weight(1f)
-                .height(44.dp)
-                .shadow(12.dp, RoundedCornerShape(50.dp))
-                .clip(RoundedCornerShape(50.dp))
-                .background(colors.container.copy(alpha = 0.94f))
-                .border(1.dp, colors.content.copy(alpha = 0.12f), RoundedCornerShape(50.dp))
-                .graphicsLayer { rotationX = spin; cameraDistance = 24 * density }
-                .padding(horizontal = 16.dp),
-            contentAlignment = Alignment.CenterStart,
-        ) {
-            if (!searchOpen) {
-                Text(
-                    text = GsPayloadCatalogue.CVE,
-                    style = IosTypography.title3.copy(
-                        fontWeight = FontWeight.Bold,
-                        letterSpacing = (-0.35).sp,
-                    ),
-                    color = colors.content,
-                    maxLines = 1,
-                )
-            } else {
-                BasicTextField(
-                    value = query,
-                    onValueChange = onQueryChange,
-                    singleLine = true,
-                    textStyle = IosTypography.body.copy(color = colors.content),
-                    cursorBrush = SolidColor(colors.accent),
-                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-                    keyboardActions = KeyboardActions(onSearch = { keyboard?.hide() }),
-                    modifier = Modifier.fillMaxWidth().focusRequester(focusRequester),
-                    decorationBox = { inner ->
-                        if (query.isEmpty()) Text(
-                            "搜索版本号或版本说明",
-                            style = IosTypography.body,
-                            color = colors.tertiaryContent,
-                            maxLines = 1,
-                        )
-                        inner()
-                    },
-                )
-            }
-        }
-
-        // Surface 2: the magnifier stands beside the version capsule.
-        Box(
-            modifier = Modifier
-                .size(44.dp)
-                .shadow(12.dp, RoundedCornerShape(50.dp))
-                .clip(RoundedCornerShape(50.dp))
-                .background(colors.container.copy(alpha = 0.94f))
-                .border(1.dp, colors.content.copy(alpha = 0.12f), RoundedCornerShape(50.dp))
-                .clickable { onSearchClick() },
-            contentAlignment = Alignment.Center,
-        ) {
-            Icon(
-                imageVector = if (searchOpen) GsIcons.Close else GsIcons.Search,
-                contentDescription = if (searchOpen) "关闭版本搜索" else "搜索版本",
-                tint = colors.content,
-                modifier = Modifier.size(19.dp),
+        Text(
+            text = GsPayloadCatalogue.CVE,
+            style = IosTypography.caption1.copy(letterSpacing = 1.4.sp),
+            color = colors.secondaryContent,
+        )
+        Spacer(Modifier.height(3.dp))
+        Text(
+            text = "内核利用链",
+            style = IosTypography.title3,
+            color = colors.content,
+        )
+        Spacer(Modifier.height(12.dp))
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                text = version.label,
+                style = IosTypography.headline,
+                color = colors.accent,
+            )
+            Spacer(Modifier.width(8.dp))
+            Text(
+                text = version.status.label,
+                style = IosTypography.footnote,
+                color = colors.secondaryContent,
             )
         }
+        Spacer(Modifier.height(2.dp))
+        Text(
+            text = version.note,
+            style = IosTypography.footnote,
+            color = colors.secondaryContent,
+            maxLines = 2,
+        )
+        Spacer(Modifier.height(14.dp))
+        Box(
+            Modifier
+                .fillMaxWidth()
+                .height(0.5.dp)
+                .background(colors.separator),
+        )
     }
 }
+
 /** One run of builds that belong together. */
 private data class GsVersionGroup(
     val title: String,
@@ -293,9 +179,10 @@ private data class GsVersionGroup(
 )
 
 /**
- * The catalogue is grouped by execution profile, then split into readable
- * ranges. The labels describe the technical path without upstream/downstream
- * jargon.
+ * The catalogue, cut into the runs of builds that share a command line.
+ *
+ * Each family of builds is halved, so a folded section never hides more than
+ * a dozen entries.
  */
 private val GsVersionGroups: List<GsVersionGroup> = buildList {
     GsPayloadCatalogue.versions
@@ -392,7 +279,7 @@ private fun GsVersionSection(
                 group.versions.forEach { version ->
                     val selected = version.id == selectedId
                     GlasmioSidebarRow(
-                        title = "${version.label}  ·  ${version.note}",
+                        title = version.label,
                         selected = selected,
                         onClick = { onSelect(version) },
                         contentIndent = 14.dp,
