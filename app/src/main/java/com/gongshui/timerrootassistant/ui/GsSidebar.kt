@@ -1,7 +1,9 @@
 package com.gongshui.timerrootassistant.ui
 
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
@@ -10,6 +12,7 @@ import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -21,12 +24,21 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.weight
+import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -65,6 +77,20 @@ internal fun GsSidebar(
     onCollapse: () -> Unit,
 ) {
     val colors = GlasmioTheme.colors
+    var versionSearchOpen by rememberSaveable { mutableStateOf(false) }
+    var versionQuery by rememberSaveable { mutableStateOf("") }
+    val focusRequester = remember { FocusRequester() }
+    val keyboard = LocalSoftwareKeyboardController.current
+    val visibleGroups = remember(versionQuery) {
+        if (versionQuery.isBlank()) GsVersionGroups
+        else GsVersionGroups.mapNotNull { group ->
+            val matches = group.versions.filter { version ->
+                listOf(version.label, version.note, version.status.label, group.subtitle)
+                    .any { it.contains(versionQuery.trim(), ignoreCase = true) }
+            }
+            if (matches.isEmpty()) null else group.copy(versions = matches)
+        }
+    }
     Column(
         Modifier
             .fillMaxSize()
@@ -72,7 +98,21 @@ internal fun GsSidebar(
             .navigationBarsPadding()
             .padding(horizontal = 10.dp),
     ) {
-        GsSidebarHeader(state = state)
+        GsSidebarHeader(
+            searchOpen = versionSearchOpen,
+            query = versionQuery,
+            onQueryChange = { versionQuery = it },
+            onSearchClick = {
+                versionSearchOpen = !versionSearchOpen
+                if (versionSearchOpen) {
+                    LaunchedEffect(Unit) { }
+                } else {
+                    versionQuery = ""
+                    keyboard?.hide()
+                }
+            },
+            focusRequester = focusRequester,
+        )
         LazyColumn(Modifier.weight(1f)) {
             items(GsTab.entries, key = { it.name }) { tab ->
                 GlasmioSidebarRow(
@@ -100,7 +140,7 @@ internal fun GsSidebar(
                     modifier = Modifier.padding(start = 12.dp, top = 20.dp, bottom = 4.dp),
                 )
             }
-            items(GsVersionGroups, key = { it.title }) { group ->
+            items(visibleGroups, key = { it.title }) { group ->
                 GsVersionSection(
                     group = group,
                     selectedId = state.payloadVersion.id,
@@ -109,6 +149,16 @@ internal fun GsSidebar(
                         onCollapse()
                     },
                 )
+            }
+            if (versionQuery.isNotBlank() && visibleGroups.isEmpty()) {
+                item(key = "no-version-results") {
+                    Text(
+                        text = "没有找到匹配的版本",
+                        style = IosTypography.caption1,
+                        color = colors.secondaryContent,
+                        modifier = Modifier.padding(start = 12.dp, top = 14.dp),
+                    )
+                }
             }
         }
     }
@@ -121,162 +171,111 @@ internal fun GsSidebar(
  * no product name, no room name.
  */
 @Composable
-private fun GsSidebarHeader(state: GsRootUiState) {
-    val colors = GlasmioTheme.colors
-    Column(
-        Modifier
-            .fillMaxWidth()
-            .padding(start = 12.dp, end = 12.dp, top = 20.dp, bottom = 16.dp),
-    ) {
-        Text(
-            text = GsPayloadCatalogue.CVE,
-            style = IosTypography.title2.copy(
-                fontWeight = FontWeight.Bold,
-                letterSpacing = (-0.35).sp,
-            ),
-            color = colors.content,
-            maxLines = 1,
-        )
-    }
-}
-
-/** One run of builds that belong together. */
-private data class GsVersionGroup(
-    val title: String,
-    val subtitle: String,
-    val versions: List<GsPayloadVersion>,
-)
-
-/**
- * The catalogue is grouped by execution profile, then split into readable
- * ranges. The labels describe the technical path without upstream/downstream
- * jargon.
- */
-private val GsVersionGroups: List<GsVersionGroup> = buildList {
-    GsPayloadCatalogue.versions
-        .groupBy { it.mode }
-        .forEach { (mode, versions) ->
-            val half = (versions.size + 1) / 2
-            val head = versions.take(half)
-            val tail = versions.drop(half)
-            add(
-                GsVersionGroup(
-                    title = "${head.first().label} – ${head.last().label}",
-                    subtitle = mode.label,
-                    versions = head,
-                ),
-            )
-            if (tail.isNotEmpty()) {
-                add(
-                    GsVersionGroup(
-                        title = "${tail.first().label} – ${tail.last().label}",
-                        subtitle = mode.label,
-                        versions = tail,
-                    ),
-                )
-            }
-        }
-}
-
-/**
- * A folded run of builds.
- *
- * The header tile takes a rounded shape while it is open, the chevron turns,
- * and the rows spring out of it.
- */
-@Composable
-private fun GsVersionSection(
-    group: GsVersionGroup,
-    selectedId: Int,
-    onSelect: (GsPayloadVersion) -> Unit,
+private fun GsSidebarHeader(
+    searchOpen: Boolean,
+    query: String,
+    onQueryChange: (String) -> Unit,
+    onSearchClick: () -> Unit,
+    focusRequester: FocusRequester,
 ) {
     val colors = GlasmioTheme.colors
-    var open by rememberSaveable(group.title) {
-        mutableStateOf(group.versions.any { it.id == selectedId })
-    }
-    LaunchedEffect(selectedId) {
-        if (group.versions.any { it.id == selectedId }) open = true
-    }
-    val chevron by animateFloatAsState(
-        targetValue = if (open) 180f else 0f,
-        animationSpec = spring(dampingRatio = 0.85f, stiffness = 420f),
-        label = "Section chevron",
+    val keyboard = LocalSoftwareKeyboardController.current
+    val spin by animateFloatAsState(
+        targetValue = if (searchOpen) 360f else 0f,
+        animationSpec = spring(dampingRatio = 0.72f, stiffness = 260f),
+        label = "CVE pill search flip",
     )
-
-    Column(Modifier.fillMaxWidth()) {
-        Row(
+    val pillWidth by animateDpAsState(
+        targetValue = if (searchOpen) 1000.dp else 280.dp,
+        animationSpec = spring(dampingRatio = 0.86f, stiffness = 340f),
+        label = "CVE pill search width",
+    )
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(start = 8.dp, end = 8.dp, top = 18.dp, bottom = 16.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        Box(
             modifier = Modifier
-                .fillMaxWidth()
-                .clip(RoundedCornerShape(12.dp))
-                .background(if (open) colors.content.copy(alpha = 0.06f) else androidx.compose.ui.graphics.Color.Transparent)
-                .clickable { open = !open }
-                .padding(start = 12.dp, end = 12.dp, top = 11.dp, bottom = 11.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Column(Modifier.weight(1f)) {
-                Text(
-                    text = group.title,
-                    style = IosTypography.body.copy(fontWeight = FontWeight.SemiBold),
-                    color = colors.content,
-                )
-                Text(
-                    text = group.subtitle,
-                    style = IosTypography.caption1,
-                    color = colors.secondaryContent,
-                )
-            }
-            Icon(
-                imageVector = GsIcons.ChevronDown,
-                contentDescription = if (open) "折叠" else "展开",
-                tint = colors.secondaryContent,
-                modifier = Modifier
-                    .size(15.dp)
-                    .graphicsLayer { rotationZ = chevron },
-            )
-        }
-        AnimatedVisibility(
-            visible = open,
-            enter = expandVertically(
-                spring<IntSize>(dampingRatio = 0.86f, stiffness = 320f),
-            ) + fadeIn(),
-            exit = shrinkVertically(
-                spring<IntSize>(dampingRatio = 0.9f, stiffness = 360f),
-            ) + fadeOut(),
-        ) {
-            Column(Modifier.padding(bottom = 6.dp)) {
-                group.versions.forEach { version ->
-                    val selected = version.id == selectedId
-                    GlasmioSidebarRow(
-                        title = "${version.label}  ·  ${version.note}",
-                        selected = selected,
-                        onClick = { onSelect(version) },
-                        contentIndent = 14.dp,
-                        leading = {
-                            Box(Modifier.size(18.dp), contentAlignment = Alignment.Center) {
-                                if (selected) {
-                                    Icon(
-                                        imageVector = GsIcons.Check,
-                                        contentDescription = null,
-                                        tint = colors.accent,
-                                        modifier = Modifier.size(14.dp),
-                                    )
-                                }
-                            }
-                        },
-                        trailing = {
-                            Text(
-                                text = version.status.label,
-                                style = IosTypography.caption1,
-                                color = if (version.status == GsPayloadStatus.Verified) {
-                                    colors.accent
-                                } else {
-                                    colors.secondaryContent
-                                },
-                            )
-                        },
-                    )
+                .weight(1f)
+                .height(44.dp)
+                .clip(RoundedCornerShape(50))
+                .background(colors.container.copy(alpha = 0.92f))
+                .graphicsLayer {
+                    rotationZ = spin
+                    cameraDistance = 24 * density
                 }
+                .padding(horizontal = 16.dp),
+            contentAlignment = Alignment.CenterStart,
+        ) {
+            androidx.compose.animation.AnimatedVisibility(
+                visible = !searchOpen,
+                enter = fadeIn(),
+                exit = fadeOut(),
+            ) {
+                Text(
+                    text = GsPayloadCatalogue.CVE,
+                    style = IosTypography.title3.copy(
+                        fontWeight = FontWeight.Bold,
+                        letterSpacing = (-0.35).sp,
+                    ),
+                    color = colors.content,
+                    maxLines = 1,
+                )
             }
+            androidx.compose.animation.AnimatedVisibility(
+                visible = searchOpen,
+                enter = fadeIn(),
+                exit = fadeOut(),
+            ) {
+                BasicTextField(
+                    value = query,
+                    onValueChange = onQueryChange,
+                    singleLine = true,
+                    textStyle = IosTypography.body.copy(color = colors.content),
+                    cursorBrush = SolidColor(colors.accent),
+                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+                    keyboardActions = KeyboardActions(onSearch = { keyboard?.hide() }),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .focusRequester(focusRequester),
+                    decorationBox = { inner ->
+                        if (query.isEmpty()) {
+                            Text(
+                                text = "搜索版本号或版本说明",
+                                style = IosTypography.body,
+                                color = colors.tertiaryContent,
+                                maxLines = 1,
+                            )
+                        }
+                        inner()
+                    },
+                )
+            }
+        }
+        Box(
+            Modifier
+                .size(44.dp)
+                .clip(RoundedCornerShape(50))
+                .background(colors.container.copy(alpha = 0.92f))
+                .clickable {
+                    onSearchClick()
+                    if (!searchOpen) {
+                        focusRequester.requestFocus()
+                        keyboard?.show()
+                    }
+                },
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(
+                imageVector = if (searchOpen) GsIcons.Close else GsIcons.Search,
+                contentDescription = if (searchOpen) "关闭版本搜索" else "搜索版本",
+                tint = colors.content,
+                modifier = Modifier.size(19.dp),
+            )
         }
     }
 }
+
