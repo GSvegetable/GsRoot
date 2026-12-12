@@ -227,6 +227,9 @@ fun <T> GsTopTabs(
     val materialContext = rememberGlassMaterialContext()
     val innerShadows = rememberNavigationInnerShadows(appearance.usesBackdrop, renderScale = .5f)
     val scope = rememberCoroutineScope()
+    // The bubble's clock belongs to the capsule, and the capsule belongs to
+    // the navigation shell: it outlives the page it was drawn on.
+    val motionScope = motionHolder?.scope ?: scope
     val density = LocalDensity.current
     val isLtr = LocalLayoutDirection.current == LayoutDirection.Ltr
     val tabs = items
@@ -234,6 +237,7 @@ fun <T> GsTopTabs(
     val currentItems by rememberUpdatedState(tabs)
     val currentSelection by rememberUpdatedState(selectedIndex)
     val reselect by rememberUpdatedState(onReselect)
+    val currentSearchClick by rememberUpdatedState<(() -> Unit)?>(onSearchClick)
     val select by rememberUpdatedState<(T) -> Unit> { key -> onSelected(key) }
     var coordinates by remember { mutableStateOf<LayoutCoordinates?>(null) }
     // A phone's capsule joins the morph late: it takes the framework's
@@ -343,28 +347,30 @@ fun <T> GsTopTabs(
                 onDragStarted = { position ->
                     val x = currentLogicalX(position)
                     if (isSearchSlot(x)) {
+                        // The search has an action of its own; the lens does
+                        // not follow it.
                         pressedSearch = true
-                        return@onDragStarted
+                    } else {
+                        pressedSearch = false
+                        val index = indexAt(x)
+                        pressedIndex = index
+                        val width = currentWidths[index]
+                        touchAnchor = ((x - currentLefts[index]) / width).coerceIn(0f, 1f)
+                        moveTo(currentCenters[index], width, tracking = true)
                     }
-                    pressedSearch = false
-                    val index = indexAt(x)
-                    pressedIndex = index
-                    val width = currentWidths[index]
-                    touchAnchor = ((x - currentLefts[index]) / width).coerceIn(0f, 1f)
-                    moveTo(currentCenters[index], width, tracking = true)
                 },
                 onDragStopped = { position, isTap ->
                     if (pressedSearch) {
                         pressedSearch = false
                         currentSearchClick?.invoke()
                         motionScope.launch { dragOffset.animateTo(0f, spring(1f, 300f, .5f)) }
-                        return@onDragStopped
+                    } else {
+                        val index = indexAt(currentLogicalX(position))
+                        moveTo(currentCenters[index], currentWidths[index])
+                        if (index != currentSelection) select(currentItems[index].key)
+                        else if (isTap && index == pressedIndex) reselect?.invoke(currentItems[index].key)
+                        motionScope.launch { dragOffset.animateTo(0f, spring(1f, 300f, .5f)) }
                     }
-                    val index = indexAt(currentLogicalX(position))
-                    moveTo(currentCenters[index], currentWidths[index])
-                    if (index != currentSelection) select(currentItems[index].key)
-                    else if (isTap && index == pressedIndex) reselect?.invoke(currentItems[index].key)
-                    motionScope.launch { dragOffset.animateTo(0f, spring(1f, 300f, .5f)) }
                 },
                 onDragCancelled = {
                     pressedSearch = false
@@ -374,12 +380,13 @@ fun <T> GsTopTabs(
                 },
                 onDrag = { position, amount ->
                     val x = currentLogicalX(position)
-                    if (isSearchSlot(x)) return@onDrag
-                    val width = currentWidths[indexAt(x)]
-                    val center = (x + (.5f - touchAnchor) * width)
-                        .coerceIn(currentCenters.first(), currentCenters.last())
-                    moveTo(center, width, tracking = true)
-                    motionScope.launch { dragOffset.snapTo(amount.x) }
+                    if (!isSearchSlot(x)) {
+                        val width = currentWidths[indexAt(x)]
+                        val center = (x + (.5f - touchAnchor) * width)
+                            .coerceIn(currentCenters.first(), currentCenters.last())
+                        moveTo(center, width, tracking = true)
+                        motionScope.launch { dragOffset.snapTo(amount.x) }
+                    }
                 },
             ).also { motionHolder?.motion = it }
         }
