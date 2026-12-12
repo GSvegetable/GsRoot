@@ -57,7 +57,7 @@ fun RootTab(
                 .verticalScroll(rememberScrollState())
                 .windowInsetsPadding(WindowInsets.navigationBars)
                 .padding(padding)
-                .padding(bottom = 40.dp),
+                .padding(bottom = gsPageBottomPadding()),
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 HeroBadge(model = hero)

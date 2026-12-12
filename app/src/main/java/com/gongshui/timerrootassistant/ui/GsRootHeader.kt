@@ -23,8 +23,14 @@ internal fun gsHeaderSpec(
     actions: GsRootActions,
     menuAnchor: GlasmioMenuAnchorState,
     onOpenMenu: () -> Unit,
+    compact: Boolean,
 ): GlasmioHeaderSpec {
     val colors = GlasmioTheme.colors
+    // On a phone the two round controls live at the bottom edge, so the toolbar
+    // holds nothing but the capsule and the space it needs.
+    if (compact) {
+        return GlasmioHeaderSpec(title = state.tab.title)
+    }
     return GlasmioHeaderSpec(
         title = state.tab.title,
         leading = listOf(

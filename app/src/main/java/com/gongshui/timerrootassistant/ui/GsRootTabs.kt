@@ -45,7 +45,7 @@ fun DeviceTab(
                 .verticalScroll(rememberScrollState())
                 .windowInsetsPadding(WindowInsets.navigationBars)
                 .padding(padding)
-                .padding(bottom = 40.dp),
+                .padding(bottom = gsPageBottomPadding()),
         ) {
             Text(
                 text = "只读信息，来自系统公开属性。",
@@ -92,7 +92,7 @@ fun SettingsTab(
                 .verticalScroll(rememberScrollState())
                 .windowInsetsPadding(WindowInsets.navigationBars)
                 .padding(padding)
-                .padding(bottom = 40.dp),
+                .padding(bottom = gsPageBottomPadding()),
         ) {
             Spacer(Modifier.height(22.dp))
 

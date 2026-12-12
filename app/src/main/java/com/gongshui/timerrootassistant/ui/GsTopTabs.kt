@@ -72,7 +72,9 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.compose.ui.unit.toIntSize
 import com.kyant.capsule.ContinuousRoundedRectangle
 import com.kyant.shapes.Capsule
@@ -121,12 +123,15 @@ object GsTopTabDefaults {
     /** The bar hugs this width; a caller's smaller maximum width compresses its cells. */
     @Composable
     fun <T> preferredWidth(items: List<GsTabEntry<T>>, showsSidebar: Boolean = false): Dp =
-        tabBarNaturalWidths(items).fold(ContentPadding * 2) { total, width -> total + width } +
+        tabBarMetrics(items).fold(ContentPadding * 2) { total, metrics -> total + metrics.cellWidth } +
             if (showsSidebar) ActionWidth else 0.dp
 }
 
+/** One tab's natural geometry: the text it needs, and the cell it occupies. */
+private data class GsTabMetrics(val textWidth: Dp, val cellWidth: Dp)
+
 @Composable
-private fun <T> tabBarNaturalWidths(items: List<GsTabEntry<T>>): List<Dp> {
+private fun <T> tabBarMetrics(items: List<GsTabEntry<T>>): List<GsTabMetrics> {
     val density = LocalDensity.current
     val textMeasurer = rememberTextMeasurer()
     val labelStyle = IosTypography.body
@@ -144,7 +149,8 @@ private fun <T> tabBarNaturalWidths(items: List<GsTabEntry<T>>): List<Dp> {
                     maxLines = 1,
                 ).size.width,
             )
-            with(density) { width.toDp() } + 32.dp
+            val textWidth = with(density) { width.toDp() }
+            GsTabMetrics(textWidth = textWidth, cellWidth = textWidth + 32.dp)
         }
     }
 }
@@ -188,7 +194,8 @@ fun <T> GsTopTabs(
     val select by rememberUpdatedState<(T) -> Unit> { key -> onSelected(key) }
     var coordinates by remember { mutableStateOf<LayoutCoordinates?>(null) }
     val labelStyle = IosTypography.body.copy(fontWeight = FontWeight.SemiBold)
-    val naturalWidths = tabBarNaturalWidths(items)
+    val metrics = tabBarMetrics(items)
+    val naturalWidths = metrics.map { it.cellWidth }
     val sidebarWidth = if (onSidebarToggle != null) GsTopTabDefaults.ActionWidth else 0.dp
     val naturalWidth = naturalWidths.fold(GsTopTabDefaults.ContentPadding * 2 + sidebarWidth) { total, width -> total + width }
 
@@ -239,6 +246,16 @@ fun <T> GsTopTabs(
         val labelSpace = (totalWidthPx - actionWidthPx * actionCount).coerceAtLeast(.001f)
         val labelRatio = labelSpace / labelWidthsPx.sum().coerceAtLeast(1f)
         val widthsPx = labelWidthsPx.map { (it * labelRatio).coerceAtLeast(.001f) }
+        // A cell that the toolbar squeezed shortens its label instead of cutting
+        // it off: the title scales with the cell, the way a compact tab bar keeps
+        // every word readable.
+        val labelPaddingPx = with(density) { 16.dp.toPx() }
+        val labelScale = metrics.indices.fold(1f) { scale, index ->
+            val text = with(density) { metrics[index].textWidth.toPx() }
+            if (text <= 0f) scale else minOf(scale, (widthsPx[index] - labelPaddingPx) / text)
+        }.coerceIn(.75f, 1f)
+        val scaledLabelStyle = if (labelStyle.fontSize == TextUnit.Unspecified) labelStyle
+        else labelStyle.copy(fontSize = (labelStyle.fontSize.value * labelScale).sp)
         val lefts = widthsPx.runningFold(sidebarWidthPx, Float::plus).dropLast(1)
         val centers = widthsPx.indices.map { lefts[it] + widthsPx[it] / 2f }
         val currentWidths by rememberUpdatedState(widthsPx)
@@ -392,7 +409,8 @@ fun <T> GsTopTabs(
                     contentAlignment = Alignment.Center,
                 ) {
                     BasicText(item.label,
-                        style = if (interactive) labelStyle else labelStyle.copy(fontWeight = FontWeight.Bold),
+                        style = if (interactive) scaledLabelStyle
+                        else scaledLabelStyle.copy(fontWeight = FontWeight.Bold),
                         maxLines = 1, overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.padding(horizontal = 8.dp),
                         color = {

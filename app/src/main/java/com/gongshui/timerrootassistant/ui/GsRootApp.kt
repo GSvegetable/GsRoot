@@ -2,6 +2,8 @@ package com.gongshui.timerrootassistant.ui
 
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -10,11 +12,13 @@ import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.unit.dp
 import io.github.neoruaa.glasmio.core.GlasmioTheme
+import io.github.neoruaa.glasmio.core.IosPageHorizontalPadding
 import io.github.neoruaa.glasmio.glass.LocalBlurBackdrop
 import io.github.neoruaa.glasmio.glass.LocalGlassBackdrop
 import io.github.neoruaa.glasmio.glass.rememberGlasmioMenuAnchorState
@@ -30,7 +34,6 @@ import io.github.neoruaa.glasmio.ui.GlasmioAlertButtonSpec
 import io.github.neoruaa.glasmio.ui.GlasmioAlertDialog
 import io.github.neoruaa.glasmio.ui.GlasmioBottomSheet
 import io.github.neoruaa.glasmio.ui.GlasmioMenu
-import io.github.neoruaa.glasmio.ui.GlasmioMenuItem
 
 /**
  * The whole GsRoot interface.
@@ -46,6 +49,8 @@ fun GsRootApp(
 ) {
     GlasmioTheme(isDark = state.isDark, typography = gsTypography()) {
         val adaptive = rememberGlasmioAdaptiveNavigationState()
+        val layout = rememberGsLayout()
+        val compact = layout == GsLayout.Compact
         val navigationBackdrop = rememberLayerBackdrop()
         val menuAnchor = rememberGlasmioMenuAnchorState()
         var menuExpanded by remember { mutableStateOf(false) }
@@ -88,6 +93,7 @@ fun GsRootApp(
                                 actions = actions,
                                 menuAnchor = menuAnchor,
                                 onOpenMenu = { menuExpanded = true },
+                                compact = compact,
                             )
                         }
                     },
@@ -162,33 +168,35 @@ fun GsRootApp(
                     )
                 }
 
-                GlasmioMenu(
-                    expanded = menuExpanded,
-                    onExpandedChange = { menuExpanded = it },
-                    itemCount = 3,
-                    menuAnchorState = menuAnchor,
-                    expandFromAnchor = androidx.compose.ui.Alignment.End,
-                    anchor = {},
-                ) { backdrop, close ->
-                    GlasmioMenuItem(
-                        title = "分享诊断报告",
-                        onClick = { actions.shareReport(); close() },
-                        backdrop = backdrop,
-                        icon = { GsMenuIcon(GsIcons.Share) },
-                    )
-                    GlasmioMenuItem(
-                        title = "检查 Root 通道",
-                        onClick = { actions.checkRootChannel(); close() },
-                        backdrop = backdrop,
-                        icon = { GsMenuIcon(GsIcons.Shield) },
-                    )
-                    GlasmioMenuItem(
-                        title = "重启设备",
-                        onClick = { actions.rebootDevice(); close() },
-                        destructive = true,
-                        backdrop = backdrop,
-                        icon = { GsMenuIcon(GsIcons.Restart) },
-                    )
+                if (compact) {
+                    // A phone keeps both round controls at the bottom edge, and the
+                    // menu grows out of the button that opened it.
+                    Box(
+                        Modifier
+                            .align(Alignment.BottomCenter)
+                            .fillMaxWidth()
+                            .navigationBarsPadding()
+                            .padding(horizontal = IosPageHorizontalPadding, vertical = 10.dp),
+                    ) {
+                        GsBottomControls(
+                            state = state,
+                            actions = actions,
+                            menuExpanded = menuExpanded,
+                            onMenuExpandedChange = { menuExpanded = it },
+                        )
+                    }
+                } else {
+                    GlasmioMenu(
+                        expanded = menuExpanded,
+                        onExpandedChange = { menuExpanded = it },
+                        itemCount = GsOverflowItemCount,
+                        menuAnchorState = menuAnchor,
+                        externalAnchorBounds = menuAnchor.bounds,
+                        expandFromAnchor = Alignment.End,
+                        anchor = {},
+                    ) { backdrop, close ->
+                        GsOverflowMenuItems(backdrop = backdrop, close = close, actions = actions)
+                    }
                 }
             }
         }
