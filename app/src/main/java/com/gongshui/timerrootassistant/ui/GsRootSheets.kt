@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
@@ -257,6 +258,12 @@ internal fun TerminalSheet(
 
 @Composable
 private fun TerminalBlock(text: String) {
+    // The terminal follows its own output: a line that arrives below the
+    // fold is a line nobody sees, and the shell looks as if it did nothing.
+    val scroll = rememberScrollState()
+    LaunchedEffect(text) {
+        if (text.isNotBlank()) scroll.scrollTo(scroll.maxValue)
+    }
     Box(
         modifier = Modifier
             .fillMaxWidth()
@@ -264,7 +271,7 @@ private fun TerminalBlock(text: String) {
             .clip(ContinuousRoundedRectangle(18.dp))
             .background(Color(0xFF0A0A0C))
             .padding(horizontal = 16.dp, vertical = 14.dp)
-            .verticalScroll(rememberScrollState()),
+            .verticalScroll(scroll),
     ) {
         Text(
             text = text.ifBlank { "root@iPA2453:/# " },
@@ -314,6 +321,11 @@ internal fun RiskSheet(actions: GsRootActions) {
 @Composable
 internal fun MonoBlock(text: String, maxHeight: Dp) {
     val colors = GlasmioTheme.colors
+    // The block follows the text that is put into it.
+    val scroll = rememberScrollState()
+    LaunchedEffect(text) {
+        if (text.isNotBlank()) scroll.scrollTo(scroll.maxValue)
+    }
     Box(
         modifier = Modifier
             .fillMaxWidth()
@@ -321,7 +333,7 @@ internal fun MonoBlock(text: String, maxHeight: Dp) {
             .clip(ContinuousRoundedRectangle(16.dp))
             .background(colors.container)
             .padding(14.dp)
-            .verticalScroll(rememberScrollState()),
+            .verticalScroll(scroll),
     ) {
         Text(
             text = text,

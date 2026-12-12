@@ -160,7 +160,14 @@ private fun GsPageHandover(
         leaving = visible
         visible = state.tab
         clock.reset()
-        clock.run()
+        try {
+            clock.run()
+        } finally {
+            // If the destination changes while the page is on its way, the
+            // page that is on its way finishes at once instead of being cut
+            // off in the middle.
+            clock.finish()
+        }
         leaving = null
     }
     Box(Modifier.fillMaxSize()) {
