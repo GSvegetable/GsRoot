@@ -326,11 +326,9 @@ fun <T> GsTopTabs(
                 },
             )
         }
-        val searchCenterPx = if (isLtr) {
-            surfaceWidthPx - paddingPx - searchWidthPx / 2f
-        } else {
-            paddingPx + searchWidthPx / 2f
-        }
+        // Match the tab indicator's logical coordinate system so the lens
+        // travels smoothly from the selected tab into the trailing search slot.
+        val searchCenterPx = surfaceWidthPx - paddingPx * 2f - searchWidthPx / 2f
         val indicatorCenterAnimated by animateFloatAsState(
             targetValue = if (searchActive) searchCenterPx else animation.centerPx,
             animationSpec = spring(dampingRatio = 0.78f, stiffness = 420f),
@@ -500,8 +498,10 @@ fun <T> GsTopTabs(
 
         if (selectedIndex >= 0) Box(
             Modifier.align(AbsoluteAlignment.TopLeft).graphicsLayer {
-                val center = if (searchActive) indicatorCenterAnimated else {
-                    if (isLtr) paddingPx + indicatorCenterAnimated else surfaceWidthPx - paddingPx - indicatorCenterAnimated
+                val center = if (isLtr) {
+                    paddingPx + indicatorCenterAnimated
+                } else {
+                    surfaceWidthPx - paddingPx - indicatorCenterAnimated
                 }
                 val panelCenter = surfaceWidthPx / 2f
                 translationX = panelCenter + (center - panelCenter) * panelScale() + panelOffset() - size.width / 2f
@@ -539,6 +539,23 @@ fun <T> GsTopTabs(
                         if (!appearance.usesRefraction) drawRect(colors.content.copy(alpha = .1f))
                     },
                 ))
+        }
+        if (searchActive && onSearchClick != null) {
+            // Keep the magnifier crisp above the moving glass lens.
+            Box(
+                Modifier
+                    .align(AbsoluteAlignment.TopRight)
+                    .width(with(density) { searchWidthPx.toDp() })
+                    .fillMaxHeight(),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    imageVector = GsIcons.Search,
+                    contentDescription = "搜索",
+                    tint = colors.content,
+                    modifier = Modifier.size(17.dp),
+                )
+            }
         }
         Box(
             Modifier.fillMaxSize()
