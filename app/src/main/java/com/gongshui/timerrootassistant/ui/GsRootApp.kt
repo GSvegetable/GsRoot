@@ -17,8 +17,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.layout.boundsInWindow
-import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
 import io.github.neoruaa.glasmio.core.GlasmioTheme
 import io.github.neoruaa.glasmio.core.IosPageHorizontalPadding
@@ -26,12 +26,14 @@ import io.github.neoruaa.glasmio.glass.LocalBlurBackdrop
 import io.github.neoruaa.glasmio.glass.LocalGlassBackdrop
 import io.github.neoruaa.glasmio.glass.rememberGlasmioMenuAnchorState
 import io.github.neoruaa.glasmio.glass.render.backdrops.rememberLayerBackdrop
-import io.github.neoruaa.glasmio.scaffold.GlasmioAdaptiveNavigationScaffold
 import io.github.neoruaa.glasmio.scaffold.GlasmioNavigationLayout
 import io.github.neoruaa.glasmio.scaffold.GlasmioNavigationScaffold
 import io.github.neoruaa.glasmio.scaffold.navigation.GlasmioNavHeaderMotion
 import io.github.neoruaa.glasmio.scaffold.GlasmioNavigationOperation
 import io.github.neoruaa.glasmio.scaffold.rememberGlasmioAdaptiveNavigationState
+import io.github.neoruaa.glasmio.scaffold.LocalGlasmioNavigationLayout
+import io.github.neoruaa.glasmio.ui.LocalGlasmioTabBarPresentation
+import androidx.activity.compose.BackHandler
 
 /**
  * The whole GsRoot interface.
@@ -47,6 +49,8 @@ fun GsRootApp(
 ) {
     GsRootTheme(isDark = state.isDark) {
         val adaptive = rememberGlasmioAdaptiveNavigationState()
+        val transition = rememberGsSidebarTransition(adaptive.sidebarExpanded)
+        val topBarPresentation = remember(transition) { GsTopBarPresentation(transition) }
         val layout = rememberGsLayout()
         val compact = layout == GsLayout.Compact
         val navigationBackdrop = rememberLayerBackdrop()
@@ -60,6 +64,23 @@ fun GsRootApp(
         val headerMotion = remember { GlasmioNavHeaderMotion(state.tab) { _, _, _ -> GlasmioNavigationOperation.Tab } }
         val entries = remember { GsTab.entries.map { GsTabEntry(it, it.label) } }
         val background = GlasmioTheme.colors.groupedBackground
+        val configuration = LocalConfiguration.current
+        val density = LocalDensity.current
+        // The page gives the column some room instead of being covered by it.
+        val columnWidth = gsSidebarColumnWidth(
+            configuration.screenWidthDp.toFloat(),
+            configuration.screenHeightDp.toFloat(),
+        )
+        val shiftPx = with(density) {
+            (columnWidth * if (compact) 0.16f else 0.3f).toPx()
+        }
+        val contentShiftPx: () -> Float = { shiftPx * transition.travel.value }
+        // The back gesture folds the column away.
+        BackHandler(adaptive.sidebarExpanded) { adaptive.sidebarExpanded = false }
+        // A sheet or a confirmation takes the whole screen.
+        androidx.compose.runtime.LaunchedEffect(state.sheet, state.confirm) {
+            if (state.sheet != null || state.confirm != null) adaptive.sidebarExpanded = false
+        }
         val searchIndex = rememberGsSearchIndex(state, actions)
 
         // The title belongs to the page, so a destination change publishes the
@@ -91,20 +112,12 @@ fun GsRootApp(
         CompositionLocalProvider(
             LocalGlassBackdrop provides navigationBackdrop,
             LocalBlurBackdrop provides navigationBackdrop,
+            LocalGlasmioNavigationLayout provides GlasmioNavigationLayout.TopTabs,
         ) {
-            GlasmioAdaptiveNavigationScaffold(
-                state = adaptive,
-                contentBackdrop = navigationBackdrop,
-                layout = GlasmioNavigationLayout.TopTabs,
-                sidebar = {
-                    GsSidebar(
-                        state = state,
-                        actions = actions,
-                        onCollapse = { adaptive.sidebarExpanded = false },
-                        backdrop = navigationBackdrop,
-                    )
-                },
-            ) {
+            Box(Modifier.fillMaxSize()) {
+                CompositionLocalProvider(
+                    LocalGlasmioTabBarPresentation provides topBarPresentation,
+                ) {
                 GlasmioNavigationScaffold(
                     motion = headerMotion,
                     contentBackdrop = navigationBackdrop,
@@ -132,11 +145,7 @@ fun GsRootApp(
                             searchActive = search.active,
                             modifier = Modifier
                                 .widthIn(max = minOf(560.dp, availableWidth))
-                                .offset(y = GsTopBarTopInset)
-                                .onGloballyPositioned {
-                                    // The morph needs the capsule's window bounds.
-                                    adaptive.tabBarBounds.value = it.boundsInWindow()
-                                },
+                                .offset(y = GsTopBarTopInset),
                         )
                     },
                     topBarPreferredWidth = minOf(
@@ -160,6 +169,19 @@ fun GsRootApp(
                             null
                         },
                         onOpenCatalogue = { adaptive.sidebarExpanded = true },
+                        contentShift = { contentShiftPx() },
+                    )
+                }
+                }
+
+                // The primary column, and the glass on its way into it.
+                if (adaptive.sidebarExpanded || transition.present) {
+                    GsSidebarOverlay(
+                        state = state,
+                        actions = actions,
+                        transition = transition,
+                        backdrop = navigationBackdrop,
+                        onCollapse = { adaptive.sidebarExpanded = false },
                     )
                 }
 

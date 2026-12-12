@@ -44,6 +44,8 @@ internal fun GsPage(
     onBackgroundTap: (() -> Unit)?,
     /** Opens the primary column on the catalogue of builds. */
     onOpenCatalogue: () -> Unit,
+    /** How far the page steps aside while the column is open. */
+    contentShift: () -> Float = { 0f },
 ) {
     GlasmioBackdropHost(
         modifier = Modifier.fillMaxSize(),
@@ -83,6 +85,7 @@ internal fun GsPage(
                             .graphicsLayer {
                                 scaleX = lean
                                 scaleY = lean
+                                translationX = contentShift()
                                 transformOrigin = TransformOrigin(0.5f, 0f)
                             },
                     ) {
