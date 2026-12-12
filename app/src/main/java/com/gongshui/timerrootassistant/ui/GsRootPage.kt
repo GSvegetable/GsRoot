@@ -39,6 +39,8 @@ internal fun GsPage(
     state: GsRootUiState,
     actions: GsRootActions,
     padding: PaddingValues,
+    /** Zero is the light appearance, one the dark one; the wallpaper follows it. */
+    darkMix: Float,
     sweep: GsSweepState,
     /** Set while the primary column is open: a tap no control took folds it away. */
     onBackgroundTap: (() -> Unit)?,
@@ -52,7 +54,7 @@ internal fun GsPage(
         sampledContentClipped = true,
         sampledContent = { source ->
             GsRootStage(
-                isDark = state.isDark,
+                darkMix = darkMix,
                 modifier = Modifier
                     .drawWithContent {
                         if (drawContext.graphicsLayer === source.graphicsLayer) drawContent()

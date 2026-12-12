@@ -13,19 +13,20 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import io.github.neoruaa.glasmio.core.GlasmioTheme
 import io.github.neoruaa.glasmio.core.IosPageHorizontalPadding
 import io.github.neoruaa.glasmio.glass.LocalBlurBackdrop
 import io.github.neoruaa.glasmio.glass.LocalGlassBackdrop
@@ -37,6 +38,9 @@ import io.github.neoruaa.glasmio.scaffold.GlasmioNavigationScaffold
 import io.github.neoruaa.glasmio.scaffold.navigation.GlasmioNavHeaderMotion
 import io.github.neoruaa.glasmio.scaffold.GlasmioNavigationOperation
 import io.github.neoruaa.glasmio.scaffold.rememberGlasmioAdaptiveNavigationState
+import io.github.neoruaa.glasmio.ui.GlasmioTabBarPresentation
+import io.github.neoruaa.glasmio.ui.LocalGlasmioTabBarPresentation
+import kotlinx.coroutines.launch
 
 /**
  * The whole GsRoot interface.
@@ -50,7 +54,8 @@ fun GsRootApp(
     state: GsRootUiState,
     actions: GsRootActions,
 ) {
-    GsRootTheme(isDark = state.isDark) {
+    val appearance = remember { GsAppearanceState(state.isDark) }
+    GsRootTheme(isDark = state.isDark, colors = appearance.colors) {
         val adaptive = rememberGlasmioAdaptiveNavigationState()
         val layout = rememberGsLayout()
         val compact = layout == GsLayout.Compact
@@ -59,38 +64,39 @@ fun GsRootApp(
         val overflow = remember { GsOverflowState() }
         val search = remember { GsSearchState() }
         val sweep = remember { GsSweepState() }
+        val scope = rememberCoroutineScope()
         var committedTab by remember { mutableStateOf(state.tab) }
-        var appearanceOrigin by remember { mutableStateOf<Offset?>(null) }
-        var curtain by remember { mutableStateOf<GsCurtain?>(null) }
         val headerMotion = remember { GlasmioNavHeaderMotion(state.tab) { _, _, _ -> GlasmioNavigationOperation.Tab } }
         val entries = remember { GsTab.entries.map { GsTabEntry(it, it.label) } }
-        val background = GlasmioTheme.colors.groupedBackground
         val statusBarTop = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
         val searchIndex = rememberGsSearchIndex(state, actions)
 
+        // The framework's own presentation of the top capsule.  A phone keeps
+        // the capsule in the page, so the page needs this as well: it is what
+        // hands the capsule's rectangle and its pixels to the column's morph.
+        val tabPresentation = remember { mutableStateOf<GlasmioTabBarPresentation?>(null) }
+
         // The title belongs to the page, so a destination change publishes the
         // new key to the header registry.
-        androidx.compose.runtime.LaunchedEffect(state.tab) {
+        LaunchedEffect(state.tab) {
             if (committedTab != state.tab) {
                 committedTab = state.tab
                 headerMotion.finish(state.tab)
             }
         }
 
+        // The toolbar's menu button is the anchor the menu panel grows out of.
+        val toolbarAnchorBounds = if (compact) null else menuAnchor.bounds
+        SideEffect {
+            if (!compact) overflow.anchorBounds = toolbarAnchorBounds
+        }
+
         val toggleAppearance: () -> Unit = {
-            if (curtain == null) {
-                // Leaving the dark appearance draws the old one back into the
-                // control; arriving at it opens the new one out of the control.
-                curtain = GsCurtain(
-                    origin = appearanceOrigin,
-                    tint = background,
-                    direction = if (state.isDark) {
-                        GsCurtainDirection.Shrink
-                    } else {
-                        GsCurtainDirection.Grow
-                    },
-                )
-            }
+            // The appearance travels as a cross-fade of every colour at once,
+            // so no control is ever covered while it changes.
+            val from = gsGlassColors(state.isDark)
+            val to = gsGlassColors(!state.isDark)
+            scope.launch { appearance.travel(from, to) }
             actions.toggleAppearance()
         }
 
@@ -110,13 +116,14 @@ fun GsRootApp(
                     )
                 },
             ) {
-                // A tablet keeps the capsule in the framework's toolbar. A phone
-                // has no toolbar at all: the capsule belongs to the page, and the
-                // page puts it under the title.
-                val topBarSlot: (@Composable (Dp) -> Unit)? = if (compact) {
-                    null
-                } else {
-                    { availableWidth ->
+                // The slot that holds the capsule is always given to the
+                // framework, so the column's morph is never switched off.  A
+                // tablet draws the capsule in it; a phone draws the capsule in
+                // the page and only takes the presentation from it.
+                val topBarSlot: (@Composable (Dp) -> Unit)? = { availableWidth ->
+                    val presentation = LocalGlasmioTabBarPresentation.current
+                    SideEffect { tabPresentation.value = presentation }
+                    if (!compact) {
                         GsTopTabs(
                             items = entries,
                             selectedKey = state.tab,
@@ -142,12 +149,10 @@ fun GsRootApp(
                         key(entryKey) {
                             gsHeaderSpec(
                                 state = state,
-                                actions = actions,
                                 menuAnchor = menuAnchor,
                                 onOpenMenu = { overflow.expanded = true },
                                 compact = compact,
                                 onToggleAppearance = toggleAppearance,
-                                onAppearanceOrigin = { appearanceOrigin = it },
                             )
                         }
                     },
@@ -165,26 +170,35 @@ fun GsRootApp(
                         state = state,
                         actions = actions,
                         padding = gsPagePadding(padding),
+                        darkMix = appearance.darkMix,
                         sweep = sweep,
                         navigation = {
                             // On a phone the page owns the capsule, so it is drawn
-                            // here rather than in the toolbar.
+                            // here rather than in the toolbar.  The framework's
+                            // presentation comes with it, so the column still
+                            // grows out of the capsule instead of sliding in.
                             if (compact) {
+                                val presentation = tabPresentation.value
                                 BoxWithConstraints {
-                                    GsTopTabs(
-                                        items = entries,
-                                        selectedKey = state.tab,
-                                        onSelected = { actions.selectTab(it) },
-                                        onSidebarToggle = { adaptive.toggleSidebar() },
-                                        sidebarToggleLabel = if (adaptive.sidebarExpanded) "隐藏侧栏" else "显示侧栏",
-                                        onSearchClick = { search.open() },
-                                        searchActive = search.active,
-                                        modifier = Modifier
-                                            .widthIn(max = minOf(560.dp, maxWidth))
-                                            .onGloballyPositioned {
-                                                adaptive.tabBarBounds.value = it.boundsInWindow()
-                                            },
-                                    )
+                                    CompositionLocalProvider(
+                                        LocalGlasmioTabBarPresentation provides
+                                            (presentation ?: LocalGlasmioTabBarPresentation.current),
+                                    ) {
+                                        GsTopTabs(
+                                            items = entries,
+                                            selectedKey = state.tab,
+                                            onSelected = { actions.selectTab(it) },
+                                            onSidebarToggle = { adaptive.toggleSidebar() },
+                                            sidebarToggleLabel = if (adaptive.sidebarExpanded) "隐藏侧栏" else "显示侧栏",
+                                            onSearchClick = { search.open() },
+                                            searchActive = search.active,
+                                            modifier = Modifier
+                                                .widthIn(max = minOf(560.dp, maxWidth))
+                                                .onGloballyPositioned {
+                                                    adaptive.tabBarBounds.value = it.boundsInWindow()
+                                                },
+                                        )
+                                    }
                                 }
                             }
                         },
@@ -223,8 +237,8 @@ fun GsRootApp(
                 }
 
                 if (compact) {
-                    // A phone keeps both round controls at the bottom edge, and the
-                    // menu grows out of the button that opened it.
+                    // A phone keeps both round controls at the bottom edge, and
+                    // the menu opens above the button that opened it.
                     Box(
                         Modifier
                             .align(Alignment.BottomCenter)
@@ -234,19 +248,21 @@ fun GsRootApp(
                     ) {
                         GsBottomControls(
                             state = state,
-                            actions = actions,
                             overflow = overflow,
                             onToggleAppearance = toggleAppearance,
-                            onAppearanceOrigin = { appearanceOrigin = it },
                         )
                     }
-                } else {
-                    GsToolbarOverflowMenu(
-                        overflow = overflow,
-                        menuAnchor = menuAnchor,
-                        actions = actions,
-                    )
                 }
+
+                // The menu is a panel of this window, so the control that opened
+                // it can be used again the moment the menu closes.
+                GsOverflowMenuOverlay(
+                    overflow = overflow,
+                    anchor = overflow.anchorBounds,
+                    opensAbove = compact,
+                    actions = actions,
+                    backdrop = navigationBackdrop,
+                )
 
                 if (search.active) {
                     GsSearchOverlay(
@@ -269,10 +285,6 @@ fun GsRootApp(
                 }
 
                 GsSweepOverlay(state = sweep)
-
-                curtain?.let { active ->
-                    GsAppearanceCurtain(curtain = active, onFinished = { curtain = null })
-                }
             }
         }
     }

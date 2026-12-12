@@ -17,6 +17,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.lerp
 
 /**
  * The wallpaper the glass reads from.
@@ -25,12 +26,16 @@ import androidx.compose.ui.graphics.graphicsLayer
  * it, so the stage is a quiet field of large soft blooms that drift at
  * different speeds, over a system background, finished with a faint vignette
  * that keeps the edges calm.
+ *
+ * [darkMix] carries the field from the light appearance to the dark one, so
+ * the wallpaper changes with the glass instead of jumping to it.
  */
 @Composable
 fun GsRootStage(
-    isDark: Boolean,
+    darkMix: Float,
     modifier: Modifier = Modifier,
 ) {
+    val dark = darkMix.coerceIn(0f, 1f)
     val transition = rememberInfiniteTransition(label = "stage")
     val slow by transition.animateFloat(
         initialValue = 0f,
@@ -51,33 +56,33 @@ fun GsRootStage(
         label = "gentle",
     )
 
-    val base = if (isDark) Color(0xFF050506) else Color(0xFFF2F2F7)
+    val base = lerp(Color(0xFFF2F2F7), Color(0xFF050506), dark)
     Box(modifier.fillMaxSize().background(base)) {
         Bloom(
             fraction = 0.82f,
             color = Color(0xFF7FA8FF),
-            alpha = if (isDark) 0.26f else 0.42f,
+            alpha = lerp(0.42f, 0.26f, dark),
             drift = slow,
             modifier = Modifier.align(Alignment.TopStart),
         )
         Bloom(
             fraction = 0.70f,
             color = Color(0xFFFFC4A8),
-            alpha = if (isDark) 0.20f else 0.36f,
+            alpha = lerp(0.36f, 0.20f, dark),
             drift = -medium,
             modifier = Modifier.align(Alignment.BottomEnd),
         )
         Bloom(
             fraction = 0.54f,
             color = Color(0xFFA8E6C8),
-            alpha = if (isDark) 0.15f else 0.30f,
+            alpha = lerp(0.30f, 0.15f, dark),
             drift = gentle,
             modifier = Modifier.align(Alignment.CenterEnd),
         )
         Bloom(
             fraction = 0.46f,
             color = Color(0xFFC7B6FF),
-            alpha = if (isDark) 0.17f else 0.28f,
+            alpha = lerp(0.28f, 0.17f, dark),
             drift = -slow,
             modifier = Modifier.align(Alignment.BottomStart),
         )
@@ -87,7 +92,7 @@ fun GsRootStage(
                 brush = Brush.radialGradient(
                     colors = listOf(
                         Color.Transparent,
-                        Color.Black.copy(alpha = if (isDark) 0.38f else 0.07f),
+                        Color.Black.copy(alpha = lerp(0.07f, 0.38f, dark)),
                     ),
                     center = center,
                     radius = radius,

@@ -1,18 +1,50 @@
 package com.gongshui.timerrootassistant.ui
 
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.offset
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
-import io.github.neoruaa.glasmio.glass.GlasmioMenuAnchorState
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInWindow
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.dp
+import io.github.neoruaa.glasmio.glass.render.Backdrop
 import io.github.neoruaa.glasmio.glass.render.backdrops.LayerBackdrop
-import io.github.neoruaa.glasmio.ui.GlasmioMenu
+import io.github.neoruaa.glasmio.ui.GlasmioContextMenu
 import io.github.neoruaa.glasmio.ui.GlasmioMenuItem
 
 /** How many rows the overflow menu holds. */
 internal const val GsOverflowItemCount = 3
+
+/** The height of one row. */
+private val GsOverflowRowHeight = 44.dp
+
+/** The panel's own padding, above and below the rows. */
+private val GsOverflowPanelPadding = 10.dp
+
+/** The width of the panel. */
+private val GsOverflowMenuWidth = 238.dp
+
+/** The height of the panel: three rows and the panel's padding. */
+private val GsOverflowMenuHeight =
+    GsOverflowRowHeight * GsOverflowItemCount + GsOverflowPanelPadding * 2
+
+/** The gap between the control that opened the menu and the menu itself. */
+private val GsOverflowMenuGap = 8.dp
 
 /**
  * Whether the overflow menu is open.
@@ -24,39 +56,99 @@ internal const val GsOverflowItemCount = 3
 @Stable
 internal class GsOverflowState {
     var expanded by mutableStateOf(false)
+
+    /** Where the control that opens the menu sits, in window coordinates. */
+    var anchorBounds by mutableStateOf<Rect?>(null)
 }
 
 /**
- * The overflow menu of the toolbar.
+ * The overflow menu.
  *
- * It reads the flag itself, so a tap on the toolbar button does not redraw
- * the page behind it.
+ * It is drawn inside the app's own window instead of a system popup.  A popup
+ * owns the whole screen until it is torn down, so the control that opened it
+ * could not be pressed again while the panel was still on its way out.  Here
+ * the panel is a sheet of the app's own glass: it grows out of the control
+ * that opened it, and the control is free again the moment the menu closes.
  */
 @Composable
-internal fun GsToolbarOverflowMenu(
+internal fun GsOverflowMenuOverlay(
     overflow: GsOverflowState,
-    menuAnchor: GlasmioMenuAnchorState,
+    /** The control that opens the menu, in window coordinates. */
+    anchor: Rect?,
+    /** The menu opens above the control instead of below it. */
+    opensAbove: Boolean,
     actions: GsRootActions,
+    backdrop: Backdrop,
+    modifier: Modifier = Modifier,
 ) {
-    GlasmioMenu(
-        expanded = overflow.expanded,
-        onExpandedChange = { overflow.expanded = it },
-        itemCount = GsOverflowItemCount,
-        menuAnchorState = menuAnchor,
-        externalAnchorBounds = menuAnchor.bounds,
-        expandFromAnchor = Alignment.End,
-        // The liquid morph: the sheet grows out of the button that opened it.
-        morphFromAnchor = true,
-        anchor = {},
-    ) { backdrop, close ->
-        GsOverflowMenuItems(backdrop = backdrop, close = close, actions = actions)
+    val progress = remember { Animatable(0f) }
+    LaunchedEffect(overflow.expanded) {
+        if (overflow.expanded) {
+            progress.animateTo(1f, spring(dampingRatio = 0.86f, stiffness = 420f))
+        } else {
+            progress.animateTo(0f, tween(170))
+        }
+    }
+    val value = progress.value
+    if (value <= 0f && !overflow.expanded) return
+    val density = LocalDensity.current
+    var origin by remember { mutableStateOf(Offset.Zero) }
+    Box(
+        modifier
+            .fillMaxSize()
+            .onGloballyPositioned { origin = it.positionInWindow() },
+    ) {
+        // A tap that no row took folds the menu away.  The catcher is only
+        // there while the menu is open, so it never keeps a control from
+        // being used.
+        if (overflow.expanded) {
+            Box(
+                Modifier
+                    .fillMaxSize()
+                    .clickable(
+                        interactionSource = null,
+                        indication = null,
+                    ) { overflow.expanded = false },
+            )
+        }
+        val bounds = anchor
+        if (bounds != null) {
+            val left = with(density) { (bounds.right - origin.x).toDp() } - GsOverflowMenuWidth
+            val top = with(density) {
+                (if (opensAbove) bounds.top - origin.y else bounds.bottom - origin.y).toDp()
+            } + if (opensAbove) -GsOverflowMenuHeight - GsOverflowMenuGap else GsOverflowMenuGap
+            GlasmioContextMenu(
+                visible = true,
+                modifier = Modifier.offset(x = left, y = top),
+                backdrop = backdrop,
+                animationProgress = value,
+                // The panel keeps the pivot of the control that opened it, so it
+                // grows out of that corner instead of out of its middle.
+                transformOriginProgress = 0f,
+                menuAlpha = value,
+                contentAlpha = value,
+                shadowAlpha = value,
+                opensAbove = opensAbove,
+                itemCount = GsOverflowItemCount,
+                compact = true,
+                heightOverride = GsOverflowMenuHeight,
+                menuWidth = GsOverflowMenuWidth,
+                initialTransformOrigin = TransformOrigin(1f, if (opensAbove) 1f else 0f),
+            ) { childBackdrop ->
+                GsOverflowMenuItems(
+                    backdrop = childBackdrop,
+                    close = { overflow.expanded = false },
+                    actions = actions,
+                )
+            }
+        }
     }
 }
 
 /**
  * The overflow menu itself.
  *
- * Both the toolbar button and the phone's bottom button open this same sheet;
+ * The toolbar button and the phone's bottom button open this same panel;
  * only the anchor it grows out of differs.
  */
 @Composable

@@ -208,6 +208,13 @@ fun <T> GsTopTabs(
     val reselect by rememberUpdatedState(onReselect)
     val select by rememberUpdatedState<(T) -> Unit> { key -> onSelected(key) }
     var coordinates by remember { mutableStateOf<LayoutCoordinates?>(null) }
+    // A phone's capsule joins the morph late: it takes the framework's
+    // presentation from the toolbar's slot.  Republish the rectangle whenever
+    // that presentation changes, so the morph always has a source to grow
+    // from, even when the capsule itself did not move.
+    SideEffect {
+        coordinates?.let { presentation.onSurfaceBounds(it.boundsInWindow()) }
+    }
     val labelStyle = IosTypography.body.copy(fontWeight = FontWeight.SemiBold)
     val metrics = tabBarMetrics(items)
     val naturalWidths = metrics.map { it.cellWidth }

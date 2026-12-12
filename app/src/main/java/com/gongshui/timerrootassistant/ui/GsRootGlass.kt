@@ -2,6 +2,7 @@ package com.gongshui.timerrootassistant.ui
 
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.lerp
 import io.github.neoruaa.glasmio.core.GlassAppearance
 import io.github.neoruaa.glasmio.core.GlassColors
 import io.github.neoruaa.glasmio.core.GlasmioTheme
@@ -25,6 +26,30 @@ internal fun gsGlassColors(isDark: Boolean): GlassColors {
     )
 }
 
+/**
+ * One appearance carried into another.
+ *
+ * Every colour moves on the same clock, so the interface changes as a single
+ * thing instead of one surface at a time.
+ */
+internal fun lerpGlassColors(from: GlassColors, to: GlassColors, t: Float): GlassColors {
+    val f = t.coerceIn(0f, 1f)
+    return GlassColors(
+        isDark = to.isDark,
+        accent = lerp(from.accent, to.accent, f),
+        content = lerp(from.content, to.content, f),
+        secondaryContent = lerp(from.secondaryContent, to.secondaryContent, f),
+        container = lerp(from.container, to.container, f),
+        prominentContainer = lerp(from.prominentContainer, to.prominentContainer, f),
+        subtleStroke = lerp(from.subtleStroke, to.subtleStroke, f),
+        groupedBackground = lerp(from.groupedBackground, to.groupedBackground, f),
+        elevatedBackground = lerp(from.elevatedBackground, to.elevatedBackground, f),
+        separator = lerp(from.separator, to.separator, f),
+        tertiaryContent = lerp(from.tertiaryContent, to.tertiaryContent, f),
+        destructive = lerp(from.destructive, to.destructive, f),
+    )
+}
+
 /** Less tint, more see-through: the same spread, a thinner colour. */
 internal val gsGlassAppearance: GlassAppearance = GlassAppearance(glassDiffusion = 0.32f)
 
@@ -32,12 +57,13 @@ internal val gsGlassAppearance: GlassAppearance = GlassAppearance(glassDiffusion
 @Composable
 internal fun GsRootTheme(
     isDark: Boolean,
+    colors: GlassColors = gsGlassColors(isDark),
     content: @Composable () -> Unit,
 ) {
     GlasmioTheme(
         isDark = isDark,
         typography = gsTypography(),
-        colors = gsGlassColors(isDark),
+        colors = colors,
         appearance = gsGlassAppearance,
         content = content,
     )
