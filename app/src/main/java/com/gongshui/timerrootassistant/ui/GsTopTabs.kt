@@ -465,7 +465,7 @@ fun <T> GsTopTabs(
                         Modifier
                             .size(38.dp)
                             .clip(Capsule())
-                            .then(if (interactive && isInteractive) Modifier
+                            .then(if (interactive) Modifier
                                 .semantics { contentDescription = "搜索" }
                                 .clickable(interactionSource = null, indication = null, role = Role.Button,
                                     onClick = onSearchClick) else Modifier),
