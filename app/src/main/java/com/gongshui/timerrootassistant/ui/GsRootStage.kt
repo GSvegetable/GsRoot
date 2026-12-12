@@ -114,8 +114,9 @@ private fun DrawScope.bloom(
     drift: Float,
     anchor: Alignment,
 ) {
-    val box = Size(size.width * fraction, size.height * fraction)
-    val topLeft = anchor.align(box, size, LayoutDirection.Ltr)
+    val space = IntSize(size.width.toInt(), size.height.toInt())
+    val box = IntSize((size.width * fraction).toInt(), (size.height * fraction).toInt())
+    val topLeft = anchor.align(box, space, LayoutDirection.Ltr)
     val radius = minOf(box.width, box.height) / 2f * (1f + drift * 0.07f)
     val center = Offset(
         x = topLeft.x + box.width / 2f + drift * 28f,
