@@ -27,6 +27,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import com.gongshui.timerrootassistant.adb.AdbInvalidPairingCodeException
+import com.gongshui.timerrootassistant.adb.AdbMdns
 import com.gongshui.timerrootassistant.adb.AdbKey
 import com.gongshui.timerrootassistant.adb.AdbPairingClient
 import com.gongshui.timerrootassistant.adb.AdbServerStarter
@@ -81,6 +82,7 @@ class MainActivity : ComponentActivity(), GsRootActions {
     private var reportText by mutableStateOf("尚未检测。")
     private var deviceFacts by mutableStateOf<List<Pair<String, String>>>(emptyList())
     private var adbPort by mutableStateOf<Int?>(null)
+    private var pairingDiscovery: AdbMdns? = null
     private var shizukuStatus by mutableStateOf("无线配对：尚未检测")
 
     private val permissionRequestCode = 1001
@@ -203,6 +205,19 @@ class MainActivity : ComponentActivity(), GsRootActions {
     override fun onResume() {
         super.onResume()
         refreshShizukuStatus()
+        takePendingPairing()
+    }
+
+    /** A code that was typed into the notification while the app was away. */
+    private fun takePendingPairing() {
+        val prefs = getSharedPreferences(PairingInputReceiver.PENDING, MODE_PRIVATE)
+        val port = prefs.getInt(PairingNotification.EXTRA_PORT, -1)
+        val code = prefs.getString(PairingNotification.EXTRA_CODE, null).orEmpty()
+        if (port !in 1..65535 || code.isEmpty()) return
+        prefs.edit().clear().apply()
+        pairingPort = port.toString()
+        pairingCode = code
+        pair()
     }
 
     /**
@@ -216,6 +231,8 @@ class MainActivity : ComponentActivity(), GsRootActions {
     }
 
     override fun onDestroy() {
+        pairingDiscovery?.stop()
+        pairingDiscovery = null
         runCatching { unregisterReceiver(pairingReceiver) }
         Shizuku.removeBinderReceivedListener(binderReceivedListener)
         Shizuku.removeBinderDeadListener(binderDeadListener)
@@ -323,13 +340,14 @@ class MainActivity : ComponentActivity(), GsRootActions {
     override fun openWirelessSettings() {
         // The system holds its pairing dialog on top of everything, so the code
         // can only be typed from somewhere else.  The notification is that
-        // somewhere else: it opens a small window over the system page.
+        // somewhere else: it carries an input of its own, so the code is typed
+        // straight into the notification.
         ensureNotificationPermission()
-        PairingNotification.post(this)
-        // Land on the wireless debugging page itself.  The developer options
-        // list is long, and on some builds the entry sits far down in it.
-        val direct = Intent("android.settings.WIRELESS_DEBUGGING_SETTINGS")
-        if (runCatching { startActivity(direct) }.isSuccess) {
+        PairingNotification.post(this, pairingPort.takeIf { it.isNotBlank() }?.toIntOrNull())
+        // The page publishes its pairing port; pick it up so the code alone
+        // is enough.
+        startPairingDiscovery()
+        if (openWirelessDebuggingPage()) {
             advanceTo(1)
             return
         }
@@ -342,6 +360,49 @@ class MainActivity : ComponentActivity(), GsRootActions {
             showToast("无法直接打开设置，请搜索「无线调试」")
         }
         advanceTo(1)
+    }
+
+    /**
+     * Opens the wireless debugging page itself.
+     *
+     * The page is a privileged screen on some builds and the plain action is
+     * refused there.  The settings app can be asked for the page from the
+     * inside, and that is the second try.
+     */
+    private fun openWirelessDebuggingPage(): Boolean {
+        val action = Intent("android.settings.WIRELESS_DEBUGGING_SETTINGS")
+        if (!landsOnDeveloperOptions(action) &&
+            runCatching { startActivity(action) }.isSuccess
+        ) {
+            return true
+        }
+        val viaFragment = Intent()
+            .setClassName("com.android.settings", "com.android.settings.Settings")
+            .putExtra(":settings:show_fragment", "com.android.settings.WirelessDebugging")
+        if (runCatching { startActivity(viaFragment) }.isSuccess) return true
+        val direct = Intent()
+            .setClassName("com.android.settings", "com.android.settings.WirelessDebugging")
+        return runCatching { startActivity(direct) }.isSuccess
+    }
+
+    /** True when the action would only open the long developer options list. */
+    private fun landsOnDeveloperOptions(intent: Intent): Boolean {
+        val resolved = runCatching { packageManager.resolveActivity(intent, 0) }.getOrNull()
+        val name = resolved?.activityInfo?.name.orEmpty()
+        return name.contains("Development", ignoreCase = true)
+    }
+
+    /** Looks for the pairing port the device publishes while the page is open. */
+    private fun startPairingDiscovery() {
+        if (pairingDiscovery != null) return
+        val discovery = AdbMdns(this, AdbMdns.PAIRING_SERVICE) { port ->
+            runOnUiThread {
+                pairingPort = port.toString()
+                PairingNotification.post(this, port)
+            }
+        }
+        pairingDiscovery = discovery
+        discovery.start()
     }
 
     /** Asks for the notification permission the pairing offer needs. */

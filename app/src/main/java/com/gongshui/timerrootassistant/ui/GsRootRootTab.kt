@@ -49,6 +49,8 @@ import io.github.neoruaa.glasmio.core.IosTypography
 import io.github.neoruaa.glasmio.glass.GlassEmphasis
 import io.github.neoruaa.glasmio.ui.GlasmioButton
 import io.github.neoruaa.glasmio.ui.GlasmioButtonSize
+import io.github.neoruaa.glasmio.ui.GlasmioGroupedList
+import io.github.neoruaa.glasmio.ui.GlasmioListRow
 
 /**
  * The main screen: one line that says where the chain stands, one list, one
@@ -59,6 +61,7 @@ fun RootTab(
     state: GsRootUiState,
     actions: GsRootActions,
     padding: PaddingValues,
+    onOpenCatalogue: () -> Unit,
 ) {
     val colors = GlasmioTheme.colors
     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
@@ -71,25 +74,39 @@ fun RootTab(
                 .padding(padding)
                 .padding(bottom = gsPageBottomPadding()),
         ) {
-            Column(
+            Row(
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(top = 2.dp, bottom = 2.dp),
+                verticalAlignment = Alignment.Top,
             ) {
-                Text(
-                    text = "GsRoot",
-                    fontFamily = gsDisplayFont(),
-                    fontWeight = androidx.compose.ui.text.font.FontWeight.Black,
-                    fontSize = 32.sp,
-                    letterSpacing = (-1.1).sp,
-                    lineHeight = 36.sp,
-                    color = colors.content,
-                )
-                Spacer(Modifier.height(3.dp))
-                Text(
-                    text = "APP v${state.versionName}  ·  版本目录 ${state.payloadVersion.label}",
-                    style = IosTypography.caption1,
-                    color = colors.secondaryContent,
+                Column(Modifier.weight(1f)) {
+                    Text(
+                        text = "GsRoot",
+                        fontFamily = gsDisplayFont(),
+                        fontWeight = androidx.compose.ui.text.font.FontWeight.Black,
+                        fontSize = 32.sp,
+                        letterSpacing = (-1.1).sp,
+                        lineHeight = 36.sp,
+                        color = colors.content,
+                    )
+                    Spacer(Modifier.height(3.dp))
+                    Text(
+                        text = "APP v${state.versionName}  ·  版本目录 ${state.payloadVersion.label}",
+                        style = IosTypography.caption1,
+                        color = colors.secondaryContent,
+                    )
+                }
+                Spacer(Modifier.width(10.dp))
+                VersionBadge(version = state.payloadVersion)
+            }
+            Spacer(Modifier.height(18.dp))
+            GlasmioGroupedList(Modifier.fillMaxWidth()) {
+                GlasmioListRow(
+                    title = "选择版本号",
+                    detail = state.payloadVersion.label,
+                    onClick = onOpenCatalogue,
+                    showTopSeparator = false,
                 )
             }
             if (state.running) {

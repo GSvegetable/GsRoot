@@ -27,6 +27,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.shape.RectangleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.material3.Icon
@@ -59,7 +60,10 @@ import com.gongshui.timerrootassistant.root.GsPayloadVersion
 import com.gongshui.timerrootassistant.root.label
 import io.github.neoruaa.glasmio.core.GlasmioTheme
 import io.github.neoruaa.glasmio.core.IosTypography
+import io.github.neoruaa.glasmio.glass.render.Backdrop
+import io.github.neoruaa.glasmio.glass.render.drawPlainBackdrop
 import io.github.neoruaa.glasmio.ui.GlasmioSidebarRow
+import io.github.neoruaa.glasmio.ui.LocalGlasmioSidebarPressReset
 
 /**
  * The primary column: what is being exploited on top, the destinations in the
@@ -75,8 +79,12 @@ internal fun GsSidebar(
     state: GsRootUiState,
     actions: GsRootActions,
     onCollapse: () -> Unit,
+    backdrop: Backdrop,
 ) {
     val colors = GlasmioTheme.colors
+    // While the capsule morphs into the column, the column has no panel of
+    // its own yet and the morph must not be covered.
+    val morphing = (LocalGlasmioSidebarPressReset.current as? Pair<*, *>)?.first as? Boolean ?: false
     var versionSearchOpen by rememberSaveable { mutableStateOf(false) }
     var versionQuery by rememberSaveable { mutableStateOf("") }
     val focusRequester = remember { FocusRequester() }
@@ -90,13 +98,28 @@ internal fun GsSidebar(
             if (matches.isEmpty()) null else group.copy(versions = matches)
         }
     }
-    Column(
-        Modifier
-            .fillMaxSize()
-            .statusBarsPadding()
-            .navigationBarsPadding()
-            .padding(horizontal = 10.dp),
-    ) {
+    Box(Modifier.fillMaxSize()) {
+        if (!morphing) {
+            // The column has no panel of its own: the page that is behind it
+            // is drawn over the shared background, so every bubble below
+            // stands on its own ground.
+            Box(
+                Modifier
+                    .matchParentSize()
+                    .drawPlainBackdrop(
+                        backdrop = backdrop,
+                        shape = { RectangleShape },
+                        effects = {},
+                    ),
+            )
+        }
+        Column(
+            Modifier
+                .fillMaxSize()
+                .statusBarsPadding()
+                .navigationBarsPadding()
+                .padding(horizontal = 10.dp),
+        ) {
         GsSidebarHeader(
             searchOpen = versionSearchOpen,
             query = versionQuery,
@@ -157,6 +180,7 @@ internal fun GsSidebar(
             }
         }
         }
+        }
     }
 }
 
@@ -188,21 +212,23 @@ private fun GsSidebarHeader(
         animationSpec = spring(dampingRatio = 0.72f, stiffness = 260f),
         label = "CVE pill search flip",
     )
-    Column(
+    Row(
         modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp).padding(top = 14.dp),
-        horizontalAlignment = Alignment.End,
-        verticalArrangement = Arrangement.spacedBy(12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
     ) {
-        // Surface 1: standalone kernel version capsule.
+        // Surface 1: standalone kernel version capsule.  It turns over its own
+        // horizontal axis when the search opens, and the field comes up in the
+        // place the capsule was.
         Box(
             modifier = Modifier
-                .fillMaxWidth()
+                .weight(1f)
                 .height(44.dp)
                 .shadow(12.dp, RoundedCornerShape(50.dp))
                 .clip(RoundedCornerShape(50.dp))
                 .background(colors.container.copy(alpha = 0.94f))
                 .border(1.dp, colors.content.copy(alpha = 0.12f), RoundedCornerShape(50.dp))
-                .graphicsLayer { rotationZ = spin; cameraDistance = 24 * density }
+                .graphicsLayer { rotationX = spin; cameraDistance = 24 * density }
                 .padding(horizontal = 16.dp),
             contentAlignment = Alignment.CenterStart,
         ) {
@@ -239,7 +265,7 @@ private fun GsSidebarHeader(
             }
         }
 
-        // Surface 2: the magnifier floats independently below the version capsule.
+        // Surface 2: the magnifier stands beside the version capsule.
         Box(
             modifier = Modifier
                 .size(44.dp)

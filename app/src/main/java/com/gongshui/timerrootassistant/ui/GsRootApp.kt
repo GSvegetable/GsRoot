@@ -101,6 +101,7 @@ fun GsRootApp(
                         state = state,
                         actions = actions,
                         onCollapse = { adaptive.sidebarExpanded = false },
+                        backdrop = navigationBackdrop,
                     )
                 },
             ) {
@@ -152,6 +153,13 @@ fun GsRootApp(
                         actions = actions,
                         padding = padding,
                         sweep = sweep,
+                        // A tap that no control took folds the column back away.
+                        onBackgroundTap = if (adaptive.sidebarExpanded) {
+                            { adaptive.sidebarExpanded = false }
+                        } else {
+                            null
+                        },
+                        onOpenCatalogue = { adaptive.sidebarExpanded = true },
                     )
                 }
 

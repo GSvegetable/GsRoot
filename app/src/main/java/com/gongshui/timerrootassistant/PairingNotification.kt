@@ -10,22 +10,36 @@ import android.content.pm.PackageManager
 import android.os.Build
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
+import androidx.core.app.RemoteInput
 
 /**
  * The pairing offer that does not need this app in front.
  *
  * The system holds its pairing dialog on top of everything, so the code can
- * only be typed from somewhere else.  A notification is that somewhere else: it
- * opens a small window over the system page, the way a chat client offers the
- * code while the system dialog is still up.
+ * only be typed from somewhere else.  The notification is that somewhere else:
+ * it carries an input of its own, so the code is typed straight into the
+ * notification and sent from there, the way Shizuku asks for it.  Tapping the
+ * notification still opens the small window, for the case where the port has
+ * to be read by hand as well.
  */
 object PairingNotification {
 
-    private const val CHANNEL_ID = "gsroot_pairing"
+    const val CHANNEL_ID = "gsroot_pairing"
+    const val ACTION_REPLY = "com.gongshui.timerrootassistant.action.PAIRING_REPLY"
+    const val EXTRA_PORT = "pairing_port"
+
+    /** The key the typed code arrives under. */
+    const val EXTRA_CODE = "pairing_code"
+
     private const val NOTIFICATION_ID = 19_001
 
-    /** Posts the notification, unless the user has not allowed notifications. */
-    fun post(context: Context) {
+    /**
+     * Posts the notification.
+     *
+     * [port] is the pairing port the device advertises.  Without it the
+     * notification waits for the port and asks for the code afterwards.
+     */
+    fun post(context: Context, port: Int? = null) {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
             context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) !=
             PackageManager.PERMISSION_GRANTED
@@ -47,15 +61,48 @@ object PairingNotification {
             intent,
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
         )
-        val notification = NotificationCompat.Builder(context, CHANNEL_ID)
+        val builder = NotificationCompat.Builder(context, CHANNEL_ID)
             .setSmallIcon(R.drawable.ic_stat_pairing)
             .setContentTitle("无线配对")
-            .setContentText("在系统窗口里点「使用配对码配对设备」，然后点这里填写端口和配对码。")
             .setContentIntent(pending)
             .setAutoCancel(true)
             .setCategory(NotificationCompat.CATEGORY_CALL)
             .setPriority(NotificationCompat.PRIORITY_HIGH)
+            .setOnlyAlertOnce(true)
+        if (port != null && port in 1..65535) {
+            builder.setContentText("在系统窗口里点「使用配对码配对设备」，把 6 位配对码填在下面的输入框里。")
+            builder.addAction(replyAction(context, port))
+        } else {
+            builder.setContentText("正在寻找本机的配对端口… 找到后就可以在通知里直接填配对码。")
+        }
+        NotificationManagerCompat.from(context).notify(NOTIFICATION_ID, builder.build())
+    }
+
+    /** Removes the notification once the pairing is through. */
+    fun dismiss(context: Context) {
+        NotificationManagerCompat.from(context).cancel(NOTIFICATION_ID)
+    }
+
+    /**
+     * The reply action: an input of its own, so the code is typed into the
+     * notification and sent from there.
+     */
+    private fun replyAction(context: Context, port: Int): NotificationCompat.Action {
+        val remoteInput = RemoteInput.Builder(EXTRA_CODE)
+            .setLabel("配对码")
             .build()
-        NotificationManagerCompat.from(context).notify(NOTIFICATION_ID, notification)
+        val reply = Intent(context, PairingInputReceiver::class.java)
+            .setAction(ACTION_REPLY)
+            .putExtra(EXTRA_PORT, port)
+        val pending = PendingIntent.getBroadcast(
+            context,
+            1,
+            reply,
+            PendingIntent.FLAG_MUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+        )
+        return NotificationCompat.Action.Builder(0, "输入配对码", pending)
+            .addRemoteInput(remoteInput)
+            .setAllowGeneratedContextualActions(false)
+            .build()
     }
 }

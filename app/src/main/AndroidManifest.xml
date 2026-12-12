@@ -15,6 +15,7 @@
     <uses-permission android:name="com.gongshui.timerrootassistant.permission.MANAGER" />
 
     <queries>
+        <package android:name="com.android.settings" />
         <package android:name="com.topjohnwu.magisk" />
         <package android:name="me.weishu.kernelsu" />
         <package android:name="me.bmax.apatch" />
@@ -54,6 +55,9 @@
             android:exported="false"
             android:launchMode="singleTop"
             android:theme="@style/Theme.GsRoot.Pairing" />
+        <receiver
+            android:name=".PairingInputReceiver"
+            android:exported="false" />
         <activity
             android:name=".MainActivity"
             android:exported="true">

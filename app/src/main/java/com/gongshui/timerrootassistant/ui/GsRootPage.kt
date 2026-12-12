@@ -3,6 +3,7 @@ package com.gongshui.timerrootassistant.ui
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
@@ -39,6 +40,10 @@ internal fun GsPage(
     actions: GsRootActions,
     padding: PaddingValues,
     sweep: GsSweepState,
+    /** Set while the primary column is open: a tap no control took folds it away. */
+    onBackgroundTap: (() -> Unit)?,
+    /** Opens the primary column on the catalogue of builds. */
+    onOpenCatalogue: () -> Unit,
 ) {
     GlasmioBackdropHost(
         modifier = Modifier.fillMaxSize(),
@@ -65,6 +70,16 @@ internal fun GsPage(
                     Box(
                         Modifier
                             .fillMaxSize()
+                            .then(
+                                if (onBackgroundTap != null) {
+                                    Modifier.clickable(
+                                        interactionSource = null,
+                                        indication = null,
+                                    ) { onBackgroundTap() }
+                                } else {
+                                    Modifier
+                                },
+                            )
                             .graphicsLayer {
                                 scaleX = lean
                                 scaleY = lean
@@ -72,7 +87,12 @@ internal fun GsPage(
                             },
                     ) {
                         when (state.tab) {
-                            GsTab.Root -> RootTab(state = state, actions = actions, padding = padding)
+                            GsTab.Root -> RootTab(
+                                state = state,
+                                actions = actions,
+                                padding = padding,
+                                onOpenCatalogue = onOpenCatalogue,
+                            )
                             GsTab.Device -> DeviceTab(state = state, actions = actions, padding = padding)
                             GsTab.Settings -> SettingsTab(
                                 state = state,
