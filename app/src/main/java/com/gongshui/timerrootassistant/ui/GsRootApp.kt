@@ -258,11 +258,12 @@ fun GsRootApp(
                         },
                         onDismiss = { search.close() },
                         // The phone's capsule sits under the title, so the search
-                        // takes that place instead of the top of the window.
+                        // takes that place instead of the top of the window. On a
+                        // tablet it takes the capsule's own line.
                         topInset = if (compact) {
                             statusBarTop + GsCompactCapsuleOffset
                         } else {
-                            GsTopBarTopInset
+                            statusBarTop + GsTopBarTopInset
                         },
                     )
                 }

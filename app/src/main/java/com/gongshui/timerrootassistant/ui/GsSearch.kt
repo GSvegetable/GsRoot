@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -104,8 +105,9 @@ internal fun gsFuzzyScore(query: String, target: String): Int? {
 
     val whole = haystack.indexOf(needle)
     if (whole >= 0) {
-        // A hit at the front of the word beats one buried in the middle.
-        return 240 - whole + (40 - haystack.length.coerceAtMost(40))
+        // A hit at the front of the word beats one buried in the middle, and a
+        // whole hit always beats a scattered one.
+        return 1000 - whole.coerceAtMost(400) + (40 - haystack.length.coerceAtMost(40))
     }
 
     var score = 100
@@ -131,9 +133,11 @@ internal fun gsFuzzyScore(query: String, target: String): Int? {
 internal fun gsSearchRank(
     query: String,
     entries: List<GsSearchEntry>,
-    limit: Int = 40,
+    limit: Int = 80,
 ): List<GsSearchEntry> {
-    if (query.isBlank()) return emptyList()
+    // An empty field still shows everything: the search is a list, not a
+    // guessing game.
+    if (query.isBlank()) return entries.take(limit)
     return entries
         .mapNotNull { entry ->
             val score = listOfNotNull(
@@ -260,6 +264,44 @@ internal fun rememberGsSearchIndex(
                 onPick = { actions.startRoot() },
             ),
         )
+        add(
+            GsSearchEntry(
+                kind = GsSearchKind.Action,
+                title = "开发者",
+                detail = "Twitter @gsyxyc · Telegram @gs66gs",
+                keywords = "联系方式 twitter telegram 频道 作者",
+                onPick = { actions.openDeveloper() },
+            ),
+        )
+        SetupStep.entries.forEachIndexed { index, step ->
+            add(
+                GsSearchEntry(
+                    kind = GsSearchKind.Setting,
+                    title = step.title,
+                    detail = step.pending,
+                    keywords = "准备 步骤 ${step.action}",
+                    onPick = { actions.openStep(index) },
+                ),
+            )
+        }
+        listOf(
+            Triple("外观", "跟随系统 · 浅色 · 深色", "设置"),
+            Triple("版本", "GsRoot 的版本号", "关于"),
+            Triple("内核 profile", "V19.1 · iPA2453", "关于"),
+            Triple("状态强制刷新", "重新采集设备状态", "设置"),
+            Triple("检查现有 Root 通道", "只读检查，不修改系统", "设置"),
+            Triple("重启设备", "结束内存态的临时 Root", "设置"),
+        ).forEach { entry ->
+            add(
+                GsSearchEntry(
+                    kind = GsSearchKind.Setting,
+                    title = entry.first,
+                    detail = entry.second,
+                    keywords = entry.third,
+                    onPick = { actions.selectTab(GsTab.Settings) },
+                ),
+            )
+        }
         state.deviceSections.forEach { section ->
             add(
                 GsSearchEntry(
@@ -270,6 +312,17 @@ internal fun rememberGsSearchIndex(
                     onPick = { actions.selectTab(GsTab.Device) },
                 ),
             )
+            section.rows.forEach { row ->
+                add(
+                    GsSearchEntry(
+                        kind = GsSearchKind.Device,
+                        title = row.label,
+                        detail = row.value,
+                        keywords = section.title,
+                        onPick = { actions.selectTab(GsTab.Device) },
+                    ),
+                )
+            }
         }
     }
 }
@@ -314,6 +367,7 @@ internal fun GsSearchOverlay(
             Modifier
                 .align(Alignment.TopCenter)
                 .fillMaxWidth()
+                .imePadding()
                 .padding(top = topInset),
         ) {
             GlassSurface(
@@ -377,6 +431,23 @@ internal fun GsSearchOverlay(
                             )
                         }
                     }
+                }
+            }
+
+            if (results.isEmpty() && search.query.isNotBlank()) {
+                Spacer(Modifier.height(10.dp))
+                GlassSurface(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 12.dp),
+                    shape = ContinuousRoundedRectangle(22.dp),
+                ) {
+                    Text(
+                        text = "没有匹配「${search.query}」的内容",
+                        style = IosTypography.body,
+                        color = colors.secondaryContent,
+                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 14.dp),
+                    )
                 }
             }
 
