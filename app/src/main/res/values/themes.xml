@@ -8,7 +8,7 @@
         <item name="android:windowLightStatusBar">true</item>
         <item name="android:windowLightNavigationBar">true</item>
         <item name="android:windowActionModeOverlay">true</item>
-        <item name="android:colorAccent">#007AFF</item>
+        <item name="android:colorAccent">#234A78</item>
     </style>
 
     <style name="Theme.GsRoot.Pairing" parent="@android:style/Theme.Material.Light.Dialog.Alert">
