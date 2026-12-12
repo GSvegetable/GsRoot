@@ -80,7 +80,7 @@ fun DeviceTab(
 
 /** Appearance, about, and the two device actions that are not the main flow. */
 @Composable
-fun SettingsTab(
+internal fun SettingsTab(
     state: GsRootUiState,
     actions: GsRootActions,
     padding: PaddingValues,

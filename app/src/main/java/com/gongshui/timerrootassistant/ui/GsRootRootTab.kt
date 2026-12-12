@@ -37,7 +37,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.unit.IntSize
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.gongshui.timerrootassistant.root.GsPayloadCatalogue
@@ -138,7 +138,7 @@ private fun VersionBadge(version: GsPayloadVersion) {
         AnimatedContent(
             targetState = version.label.removePrefix("v"),
             transitionSpec = {
-                val slide = spring<IntSize>(dampingRatio = 0.78f, stiffness = 420f)
+                val slide = spring<IntOffset>(dampingRatio = 0.78f, stiffness = 420f)
                 val grow = spring<Float>(dampingRatio = 0.78f, stiffness = 420f)
                 (slideInVertically(slide) { height -> height / 2 } + fadeIn() +
                     scaleIn(initialScale = 0.86f, animationSpec = grow)) togetherWith
