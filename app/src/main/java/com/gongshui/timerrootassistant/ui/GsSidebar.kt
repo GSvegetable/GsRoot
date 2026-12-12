@@ -267,7 +267,7 @@ private fun GsSidebarDestinations(
         settle.animateTo(
             target,
             spring(dampingRatio = 0.82f, stiffness = 460f),
-        ) { value -> indicatorY = value }
+        ) { indicatorY = value }
         settleTarget = null
     }
     LaunchedEffect(dragging) {
