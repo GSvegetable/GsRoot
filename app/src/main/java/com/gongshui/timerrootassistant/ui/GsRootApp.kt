@@ -23,6 +23,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.unit.Dp
@@ -65,6 +66,7 @@ fun GsRootApp(
         val search = remember { GsSearchState() }
         val sweep = remember { GsSweepState() }
         val scope = rememberCoroutineScope()
+        val entrance = remember { GsEntrance() }
         var committedTab by remember { mutableStateOf(state.tab) }
         val headerMotion = remember { GlasmioNavHeaderMotion(state.tab) { _, _, _ -> GlasmioNavigationOperation.Tab } }
         val entries = remember { GsTab.entries.map { GsTabEntry(it, it.label) } }
@@ -75,6 +77,10 @@ fun GsRootApp(
         // the capsule in the page, so the page needs this as well: it is what
         // hands the capsule's rectangle and its pixels to the column's morph.
         val tabPresentation = remember { mutableStateOf<GlasmioTabBarPresentation?>(null) }
+
+        // The window opens: the wallpaper, the page and the capsule settle
+        // into place one after the other.
+        LaunchedEffect(Unit) { entrance.open() }
 
         // The title belongs to the page, so a destination change publishes the
         // new key to the header registry.
@@ -144,6 +150,12 @@ fun GsRootApp(
                             modifier = Modifier
                                 .widthIn(max = minOf(560.dp, availableWidth))
                                 .offset(y = GsTopBarTopInset)
+                                .graphicsLayer {
+                                    // The capsule arrives after the page.
+                                    val arrival = entrance.alpha(0.3f)
+                                    alpha = arrival
+                                    translationY = entrance.rise(0.3f, 8.dp).toPx()
+                                }
                                 .onGloballyPositioned {
                                     // The morph needs the capsule's window bounds.
                                     adaptive.tabBarBounds.value = it.boundsInWindow()
@@ -180,6 +192,7 @@ fun GsRootApp(
                         actions = actions,
                         padding = gsPagePadding(padding),
                         darkMix = appearance.darkMix,
+                        entrance = entrance,
                         sweep = sweep,
                         navigation = {
                             // On a phone the page owns the capsule, so it is drawn
@@ -253,7 +266,13 @@ fun GsRootApp(
                             .align(Alignment.BottomCenter)
                             .fillMaxWidth()
                             .navigationBarsPadding()
-                            .padding(horizontal = IosPageHorizontalPadding, vertical = 10.dp),
+                            .padding(horizontal = IosPageHorizontalPadding, vertical = 10.dp)
+                            .graphicsLayer {
+                                // The controls arrive last of all.
+                                val arrival = entrance.alpha(0.34f)
+                                alpha = arrival
+                                translationY = entrance.rise(0.34f, 10.dp).toPx()
+                            },
                     ) {
                         GsBottomControls(
                             state = state,

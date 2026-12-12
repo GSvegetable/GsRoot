@@ -44,10 +44,11 @@ fun DeviceTab(
     actions: GsRootActions,
     padding: PaddingValues,
     navigation: @Composable () -> Unit,
+    modifier: Modifier = Modifier,
 ) {
     val colors = GlasmioTheme.colors
     val compact = rememberGsLayout() == GsLayout.Compact
-    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
+    Box(modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
         Column(
             modifier = Modifier
                 .widthIn(max = 600.dp)
