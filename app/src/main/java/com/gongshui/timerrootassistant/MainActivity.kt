@@ -11,6 +11,7 @@ import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
+import android.view.View
 import android.view.ViewTreeObserver
 import android.content.IntentFilter
 import android.provider.Settings
@@ -153,19 +154,10 @@ class MainActivity : ComponentActivity(), GsRootActions {
         // A tool that is used with one hand does not need the system clock in
         // the way; the window takes the whole screen the way a game does.
         WindowCompat.setDecorFitsSystemWindows(window, false)
-        WindowInsetsControllerCompat(window, window.decorView).apply {
-            hide(WindowInsetsCompat.Type.statusBars())
-            systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
-        }
-        // The hide call above reaches the window manager asynchronously, so
-        // without a gate the first frames are laid out as if the status bar
-        // were still there; when the hide lands the insets are dispatched
-        // again, and some builds correct them once more. The interface then
-        // visibly drops and rises a couple of times over the first seconds.
-        // Holding the splash screen until the bar is really gone and the
-        // insets have stopped moving hands the first drawn frame the settled
-        // values, so the layout never jumps.
-        holdSplashUntilBarsSettle()
+        // Lay out edge-to-edge from the very first frame. Hiding the status bar
+        // is asynchronous; LAYOUT_FULLSCREEN prevents the content height from
+        // being recalculated when the visibility/insets update arrives.
+        applyImmersiveLayout()
 
         setContent {
             val isDark = when (appearanceMode) {
@@ -210,7 +202,33 @@ class MainActivity : ComponentActivity(), GsRootActions {
 
     override fun onResume() {
         super.onResume()
+        applyImmersiveLayout()
         refreshShizukuStatus()
+    }
+
+    override fun onWindowFocusChanged(hasFocus: Boolean) {
+        super.onWindowFocusChanged(hasFocus)
+        if (hasFocus) applyImmersiveLayout()
+    }
+
+    /**
+     * Keep the content's coordinate space stable while the status bar is
+     * hidden. The legacy layout flags establish fullscreen geometry before
+     * the asynchronous insets-controller request takes effect; the modern
+     * controller remains responsible for transient-bar swipe behavior.
+     */
+    private fun applyImmersiveLayout() {
+        window.decorView.systemUiVisibility = (
+            View.SYSTEM_UI_FLAG_LAYOUT_STABLE or
+                View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN or
+                View.SYSTEM_UI_FLAG_FULLSCREEN or
+                View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY
+            )
+        WindowInsetsControllerCompat(window, window.decorView).apply {
+            hide(WindowInsetsCompat.Type.statusBars())
+            systemBarsBehavior =
+                WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+        }
     }
 
     override fun onDestroy() {
@@ -683,41 +701,7 @@ class MainActivity : ComponentActivity(), GsRootActions {
             "不可用"
         }
 
-    /**
-     * Keeps the splash screen on screen until the hidden status bar is actually
-     * reflected in the window insets and those insets hold the same values for
-     * two layout passes. The safety timeout keeps a build that never settles
-     * from freezing the launch; it only re-exposes the jump, nothing worse.
-     */
-    private fun holdSplashUntilBarsSettle() {
-        val startedAt = SystemClock.elapsedRealtime()
-        var lastSignature = Int.MIN_VALUE
-        val observer = window.decorView.viewTreeObserver
-        val listener = object : ViewTreeObserver.OnPreDrawListener {
-            override fun onPreDraw(): Boolean {
-                val root = ViewCompat.getRootWindowInsets(window.decorView)
-                val statusBarGone = root == null ||
-                    !root.isVisible(WindowInsetsCompat.Type.statusBars())
-                val bars = root?.getInsets(
-                    WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout(),
-                )
-                val signature = ((bars?.top ?: 0) * 31 + (bars?.bottom ?: 0) * 17 +
-                    (bars?.left ?: 0) * 7 + (bars?.right ?: 0))
-                val insetsStable = root != null && signature == lastSignature
-                val timedOut = SystemClock.elapsedRealtime() - startedAt > SPLASH_SETTLE_TIMEOUT_MS
-                lastSignature = signature
-                if (timedOut || (statusBarGone && insetsStable)) {
-                    observer.removeOnPreDrawListener(this)
-                    return true
-                }
-                return false
-            }
-        }
-        observer.addOnPreDrawListener(listener)
-    }
-
     companion object {
         private const val PREFS_NAME = "gsroot_preferences"
-        private const val SPLASH_SETTLE_TIMEOUT_MS = 800L
     }
 }
