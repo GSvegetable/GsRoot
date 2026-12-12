@@ -11,7 +11,6 @@ import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
-import android.view.View
 import android.view.ViewTreeObserver
 import android.content.IntentFilter
 import android.provider.Settings
@@ -154,9 +153,10 @@ class MainActivity : ComponentActivity(), GsRootActions {
         // A tool that is used with one hand does not need the system clock in
         // the way; the window takes the whole screen the way a game does.
         WindowCompat.setDecorFitsSystemWindows(window, false)
-        // Lay out edge-to-edge from the very first frame. Hiding the status bar
-        // is asynchronous; LAYOUT_FULLSCREEN prevents the content height from
-        // being recalculated when the visibility/insets update arrives.
+        // The theme starts in fullscreen before the first frame. Configure
+        // transient system-bar behavior once; do not toggle visibility again
+        // from onResume/onWindowFocusChanged, which can dispatch new insets
+        // and resize the Compose root during the first seconds.
         applyImmersiveLayout()
 
         setContent {
@@ -202,33 +202,17 @@ class MainActivity : ComponentActivity(), GsRootActions {
 
     override fun onResume() {
         super.onResume()
-        applyImmersiveLayout()
         refreshShizukuStatus()
     }
 
-    override fun onWindowFocusChanged(hasFocus: Boolean) {
-        super.onWindowFocusChanged(hasFocus)
-        if (hasFocus) applyImmersiveLayout()
-    }
-
     /**
-     * Keep the content's coordinate space stable while the status bar is
-     * hidden. The legacy layout flags establish fullscreen geometry before
-     * the asynchronous insets-controller request takes effect; the modern
-     * controller remains responsible for transient-bar swipe behavior.
+     * Fullscreen is declared in the window theme so it is active before the
+     * first Compose measure. Only configure transient-bar behavior here;
+     * repeatedly hiding bars after focus/resume causes extra inset dispatches.
      */
     private fun applyImmersiveLayout() {
-        window.decorView.systemUiVisibility = (
-            View.SYSTEM_UI_FLAG_LAYOUT_STABLE or
-                View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN or
-                View.SYSTEM_UI_FLAG_FULLSCREEN or
-                View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY
-            )
-        WindowInsetsControllerCompat(window, window.decorView).apply {
-            hide(WindowInsetsCompat.Type.statusBars())
-            systemBarsBehavior =
-                WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
-        }
+        WindowInsetsControllerCompat(window, window.decorView).systemBarsBehavior =
+            WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
     }
 
     override fun onDestroy() {
