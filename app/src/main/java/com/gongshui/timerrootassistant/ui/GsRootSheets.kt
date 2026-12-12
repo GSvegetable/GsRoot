@@ -153,6 +153,57 @@ private fun Field(label: String, content: @Composable () -> Unit) {
     }
 }
 
+/**
+ * Who builds this, and where to find them.
+ *
+ * The two lines are the only way to reach the author, so they are the whole
+ * content of the sheet: a name, a channel, and a way to copy both.
+ */
+@Composable
+internal fun DeveloperSheet(actions: GsRootActions) {
+    val colors = GlasmioTheme.colors
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 20.dp)
+            .padding(bottom = 28.dp),
+    ) {
+        Text(
+            text = "有问题、建议，或者只是想打个招呼，都可以在这里找到我。",
+            style = IosTypography.subheadline,
+            color = colors.secondaryContent,
+        )
+        Spacer(Modifier.height(18.dp))
+        GlasmioGroupedList(Modifier.fillMaxWidth()) {
+            GlasmioListRow(
+                title = "Twitter",
+                detail = "@gsyxyc",
+                onClick = { actions.openLink("https://twitter.com/gsyxyc") },
+                showTopSeparator = false,
+                showDisclosure = true,
+            )
+            GlasmioListRow(
+                title = "Telegram 频道",
+                detail = "@gs66gs",
+                onClick = { actions.openLink("https://t.me/gs66gs") },
+                showDisclosure = true,
+            )
+            GlasmioListRow(
+                title = "复制联系方式",
+                detail = "@gsyxyc · @gs66gs",
+                onClick = { actions.copyToClipboard("@gsyxyc  @gs66gs") },
+                showDisclosure = true,
+            )
+        }
+        Spacer(Modifier.height(12.dp))
+        Text(
+            text = "点一行即打开对应页面。",
+            style = IosTypography.caption1,
+            color = colors.secondaryContent,
+        )
+    }
+}
+
 /** The uid 0 shell. */
 @Composable
 internal fun TerminalSheet(

@@ -78,10 +78,9 @@ internal fun GsOverflowMenuItems(
         icon = { GsMenuIcon(GsIcons.Shield) },
     )
     GlasmioMenuItem(
-        title = "重启设备",
-        onClick = { actions.rebootDevice(); close() },
-        destructive = true,
+        title = "开发者",
+        onClick = { actions.openDeveloper(); close() },
         backdrop = backdrop,
-        icon = { GsMenuIcon(GsIcons.Restart) },
+        icon = { GsMenuIcon(GsIcons.Info) },
     )
 }

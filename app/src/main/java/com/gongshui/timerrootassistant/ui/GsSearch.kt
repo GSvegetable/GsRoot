@@ -161,7 +161,7 @@ internal fun rememberGsSearchIndex(
 ): List<GsSearchEntry> = remember(
     state.tab,
     state.payloadVersion,
-    state.deviceFacts,
+    state.deviceSections,
     state.setupStep,
     state.rootReady,
 ) {
@@ -260,12 +260,13 @@ internal fun rememberGsSearchIndex(
                 onPick = { actions.startRoot() },
             ),
         )
-        state.deviceFacts.forEach { fact ->
+        state.deviceSections.forEach { section ->
             add(
                 GsSearchEntry(
                     kind = GsSearchKind.Device,
-                    title = fact.first,
-                    detail = fact.second,
+                    title = section.title,
+                    detail = "设备信息 · " + section.rows.size + " 项",
+                    keywords = section.rows.joinToString(" ") { it.label },
                     onPick = { actions.selectTab(GsTab.Device) },
                 ),
             )

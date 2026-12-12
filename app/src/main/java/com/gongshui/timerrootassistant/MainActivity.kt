@@ -2,6 +2,8 @@ package com.gongshui.timerrootassistant
 
 import android.Manifest
 import android.content.BroadcastReceiver
+import android.content.ClipData
+import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
 import android.content.res.Configuration
@@ -10,6 +12,7 @@ import android.os.Build
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
+import android.net.Uri
 import android.os.SystemClock
 import android.view.ViewTreeObserver
 import android.content.IntentFilter
@@ -30,6 +33,8 @@ import com.gongshui.timerrootassistant.adb.AdbMdns
 import com.gongshui.timerrootassistant.adb.AdbKey
 import com.gongshui.timerrootassistant.adb.AdbPairingClient
 import com.gongshui.timerrootassistant.adb.AdbServerStarter
+import com.gongshui.timerrootassistant.device.DeviceInspector
+import com.gongshui.timerrootassistant.device.DeviceSection
 import com.gongshui.timerrootassistant.adb.PreferenceAdbKeyStore
 import com.gongshui.timerrootassistant.root.GsPayloadCatalogue
 import com.gongshui.timerrootassistant.root.label
@@ -63,6 +68,7 @@ class MainActivity : ComponentActivity(), GsRootActions {
 
     private val rootController by lazy { RootController(this) }
     private val pairingExecutor = Executors.newSingleThreadExecutor()
+    private val inspectExecutor = Executors.newSingleThreadExecutor()
     private val pairingInProgress = AtomicBoolean(false)
     private val toastHandler = Handler(Looper.getMainLooper())
     private val report = StringBuilder()
@@ -79,13 +85,21 @@ class MainActivity : ComponentActivity(), GsRootActions {
     private var pairingCode by mutableStateOf("")
     private var connectPort by mutableStateOf("")
     private var reportText by mutableStateOf("尚未检测。")
-    private var deviceFacts by mutableStateOf<List<Pair<String, String>>>(emptyList())
+    private var deviceSections by mutableStateOf<List<DeviceSection>>(emptyList())
+    private var deviceNeedsPermission by mutableStateOf(false)
     private var adbPort by mutableStateOf<Int?>(null)
     private var pairingDiscovery: AdbMdns? = null
     private var wirelessEntry by mutableStateOf("")
     private var shizukuStatus by mutableStateOf("无线配对：尚未检测")
 
     private val permissionRequestCode = 1001
+
+    /** The deeper device lines need the telephone and the location. */
+    private val devicePermissionLauncher = registerForActivityResult(
+        ActivityResultContracts.RequestMultiplePermissions(),
+    ) {
+        collectDeviceInfo()
+    }
 
     /** The notification the pairing offer needs; the answer only decides the offer. */
     private val notificationPermission = registerForActivityResult(
@@ -184,7 +198,8 @@ class MainActivity : ComponentActivity(), GsRootActions {
                     needsReboot = rootController.needsReboot,
                     terminalText = rootController.terminalText,
                     reportText = reportText,
-                    deviceFacts = deviceFacts,
+                    deviceSections = deviceSections,
+                    deviceNeedsPermission = deviceNeedsPermission,
                     pairingPort = pairingPort,
                     pairingCode = pairingCode,
                     connectPort = connectPort,
@@ -201,6 +216,7 @@ class MainActivity : ComponentActivity(), GsRootActions {
         Shizuku.addRequestPermissionResultListener(permissionResultListener)
         refreshShizukuStatus()
         runDiagnostics()
+        collectDeviceInfo()
     }
 
     override fun onResume() {
@@ -239,6 +255,7 @@ class MainActivity : ComponentActivity(), GsRootActions {
         Shizuku.removeBinderDeadListener(binderDeadListener)
         Shizuku.removeRequestPermissionResultListener(permissionResultListener)
         pairingExecutor.shutdownNow()
+        inspectExecutor.shutdownNow()
         super.onDestroy()
     }
 
@@ -675,6 +692,49 @@ class MainActivity : ComponentActivity(), GsRootActions {
         connectPort = value.filter { it.isDigit() }.take(5)
     }
 
+    /**
+     * Reads the device's own account of itself.
+     *
+     * The walk touches the file system and a few system services, so it runs
+     * off the main thread and publishes what it found.
+     */
+    private fun collectDeviceInfo() {
+        deviceNeedsPermission = DeviceInspector.missingPermissions(this).isNotEmpty()
+        inspectExecutor.execute {
+            val sections = runCatching { DeviceInspector.collect(this) }.getOrDefault(emptyList())
+            runOnUiThread {
+                if (isFinishing || isDestroyed) return@runOnUiThread
+                deviceSections = sections
+                runDiagnostics()
+            }
+        }
+    }
+
+    override fun requestDevicePermissions() {
+        devicePermissionLauncher.launch(DeviceInspector.wantedPermissions)
+    }
+
+    override fun refreshDeviceInfo() {
+        collectDeviceInfo()
+        showToast("正在重新采集设备信息")
+    }
+
+    override fun openDeveloper() {
+        sheet = GsSheet.Developer
+    }
+
+    override fun openLink(url: String) {
+        val intent = Intent(Intent.ACTION_VIEW, Uri.parse(url))
+        runCatching { startActivity(intent) }
+            .onFailure { showToast("没有可以打开该链接的应用") }
+    }
+
+    override fun copyToClipboard(text: String) {
+        val clipboard = getSystemService(ClipboardManager::class.java)
+        clipboard.setPrimaryClip(ClipData.newPlainText("GsRoot", text))
+        showToast("已复制 " + text)
+    }
+
     private fun runDiagnostics() {
         report.setLength(0)
         val stamp = SimpleDateFormat("yyyy-MM-dd HH:mm:ss Z", Locale.US).format(Date())
@@ -706,13 +766,16 @@ class MainActivity : ComponentActivity(), GsRootActions {
         )
         appendReportLine("本检测只读取公开设备属性与无线配对状态，不修改系统。")
 
-        deviceFacts = listOf(
-            "型号" to (Build.MODEL + " · " + Build.DEVICE),
-            "系统" to (Build.VERSION.RELEASE + " · API " + Build.VERSION.SDK_INT),
-            "内核" to readProperty("os.version"),
-            "安全补丁" to Build.VERSION.SECURITY_PATCH,
-            "适配" to if (target) "已匹配 V19.1" else "未匹配目标型号",
-        )
+        if (deviceSections.isNotEmpty()) {
+            appendReportLine("")
+            appendReportLine("[设备信息]")
+            deviceSections.forEach { section ->
+                appendReportLine("— " + section.title)
+                section.rows.forEach { row ->
+                    appendReportLine(row.label + "：" + row.value)
+                }
+            }
+        }
     }
 
     private fun readProperty(name: String): String =

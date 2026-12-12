@@ -31,60 +31,6 @@ import io.github.neoruaa.glasmio.ui.GlasmioGroupedTableFooter
 import io.github.neoruaa.glasmio.ui.GlasmioListRow
 import io.github.neoruaa.glasmio.ui.GlasmioSectionTitle
 
-/** What the tablet is, and what the last run left behind. */
-@Composable
-fun DeviceTab(
-    state: GsRootUiState,
-    actions: GsRootActions,
-    padding: PaddingValues,
-    navigation: @Composable () -> Unit,
-) {
-    val colors = GlasmioTheme.colors
-    val compact = rememberGsLayout() == GsLayout.Compact
-    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
-        Column(
-            modifier = Modifier
-                .widthIn(max = 600.dp)
-                .fillMaxSize()
-                .verticalScroll(rememberScrollState())
-                .windowInsetsPadding(WindowInsets.navigationBars)
-                .padding(padding)
-                .padding(bottom = gsPageBottomPadding()),
-        ) {
-            if (compact) {
-                // A phone has no toolbar: the capsule belongs to the page.
-                navigation()
-                Spacer(Modifier.height(20.dp))
-            }
-            Text(
-                text = "只读信息，来自系统公开属性。",
-                style = IosTypography.subheadline,
-                color = colors.secondaryContent,
-            )
-            Spacer(Modifier.height(22.dp))
-
-            GlasmioSectionTitle("硬件")
-            GlasmioGroupedList(Modifier.fillMaxWidth()) {
-                state.deviceFacts.forEachIndexed { index, fact ->
-                    GlasmioListRow(
-                        title = fact.first,
-                        detail = fact.second,
-                        showTopSeparator = index != 0,
-                    )
-                }
-            }
-
-            Spacer(Modifier.height(24.dp))
-            GlasmioSectionTitle("诊断报告")
-            MonoBlock(text = state.reportText.ifBlank { "尚未生成报告。" }, maxHeight = 320.dp)
-            Spacer(Modifier.height(14.dp))
-            GlasmioButton(onClick = { actions.shareReport() }, modifier = Modifier.fillMaxWidth()) {
-                Text(text = "分享报告", style = IosTypography.headline, color = colors.accent)
-            }
-        }
-    }
-}
-
 /** Appearance, about, and the two device actions that are not the main flow. */
 @Composable
 internal fun SettingsTab(

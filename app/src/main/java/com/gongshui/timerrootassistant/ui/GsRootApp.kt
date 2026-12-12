@@ -4,7 +4,6 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
-import androidx.compose.foundation.layout.calculateTopPadding
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.statusBars
@@ -210,6 +209,7 @@ fun GsRootApp(
                             GsSheet.Terminal -> TerminalSheet(state = state, actions = actions)
                             GsSheet.Log -> LogSheet(state = state)
                             GsSheet.Risk -> RiskSheet(actions = actions)
+                            GsSheet.Developer -> DeveloperSheet(actions = actions)
                         }
                     }
                 }
@@ -282,5 +282,6 @@ private fun sheetTitle(state: GsRootUiState): String = when (state.sheet) {
     GsSheet.Terminal -> "Root 终端"
     GsSheet.Log -> "实时日志"
     GsSheet.Risk -> "执行范围"
+    GsSheet.Developer -> "开发者"
     null -> ""
 }
