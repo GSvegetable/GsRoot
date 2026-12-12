@@ -73,24 +73,26 @@ fun RootTab(
                 .padding(padding)
                 .padding(bottom = gsPageBottomPadding()),
         ) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                HeroBadge(model = hero)
-                Spacer(Modifier.width(12.dp))
-                Column(Modifier.weight(1f)) {
-                    Text(
-                        text = hero.title,
-                        style = IosTypography.title3,
-                        color = colors.content,
-                    )
-                    Spacer(Modifier.height(2.dp))
-                    Text(
-                        text = hero.subtitle,
-                        style = IosTypography.subheadline,
-                        color = colors.secondaryContent,
-                    )
-                }
-                Spacer(Modifier.width(12.dp))
-                VersionBadge(version = state.payloadVersion)
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(top = 2.dp, bottom = 2.dp),
+            ) {
+                Text(
+                    text = "GsRoot",
+                    fontFamily = gsDisplayFont(),
+                    fontWeight = androidx.compose.ui.text.font.FontWeight.Black,
+                    fontSize = 32.sp,
+                    letterSpacing = (-1.1).sp,
+                    lineHeight = 36.sp,
+                    color = colors.content,
+                )
+                Spacer(Modifier.height(3.dp))
+                Text(
+                    text = "APP v${state.versionName}  ·  版本目录 ${state.payloadVersion.label}",
+                    style = IosTypography.caption1,
+                    color = colors.secondaryContent,
+                )
             }
             if (state.running) {
                 Spacer(Modifier.height(16.dp))
