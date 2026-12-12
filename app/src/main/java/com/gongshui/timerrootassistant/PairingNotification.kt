@@ -102,7 +102,6 @@ object PairingNotification {
         )
         return NotificationCompat.Action.Builder(0, "输入配对码", pending)
             .addRemoteInput(remoteInput)
-            .setAllowGeneratedContextualActions(false)
             .build()
     }
 }
