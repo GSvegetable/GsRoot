@@ -124,6 +124,12 @@ jobs:
               raise SystemExit("Multiple Kotlin Android plugin declarations; refusing an unsafe patch")
           PY
 
+      - name: Fetch the CVE-2026-98260 payloads
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        shell: bash
+        run: python3 scripts/fetch_payloads.py
+
       - name: Build native components and debug APK
         # Run both task sets in one Gradle invocation: avoids starting a second JVM
         # and configuring the full multi-project Shizuku build twice.
@@ -186,6 +192,34 @@ jobs:
           echo "14cad18d7895ffc2cbf35c9b262288b9  $tmp/timer_vivo19" | md5sum -c -
           unzip -p "$APK" assets/payload/timer.conf > "$tmp/timer.conf"
           echo "253d615fb2b1b48b5359441663fe6cc4  $tmp/timer.conf" | md5sum -c -
+
+          # Every build of the catalogue has to be inside the package, byte
+          # for byte: the app verifies the same md5 again on the device.
+          python3 - <<'PY'
+          import hashlib
+          import re
+          import subprocess
+          import sys
+
+          catalogue = open(
+              "app/src/main/java/com/gongshui/timerrootassistant/root/GsPayloadCatalogue.kt",
+              encoding="utf-8",
+          ).read()
+          entries = re.findall(r'id = (\d+),.*?md5 = "([0-9a-f]{32})"', catalogue, re.S)
+          apk = "app/build/outputs/apk/debug/app-debug.apk"
+          for build, digest in entries:
+              name = "timer_vivo%s" % build
+              data = subprocess.run(
+                  ["unzip", "-p", apk, "assets/payload/%s" % name],
+                  capture_output=True,
+                  check=True,
+              ).stdout
+              got = hashlib.md5(data).hexdigest()
+              if got != digest:
+                  print("payload %s: md5 %s, expected %s" % (name, got, digest))
+                  sys.exit(1)
+          print("%d payloads verified inside the APK." % len(entries))
+          PY
 
           echo "GsRoot APK verification passed."
           sha256sum "$APK"

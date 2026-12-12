@@ -1,5 +1,8 @@
 package com.gongshui.timerrootassistant
 
+import android.Manifest
+import android.content.BroadcastReceiver
+import android.content.Context
 import android.content.Intent
 import android.content.res.Configuration
 import android.content.pm.PackageManager
@@ -7,10 +10,16 @@ import android.os.Build
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
+import android.content.IntentFilter
 import android.provider.Settings
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.core.app.ActivityCompat
+import androidx.core.content.ContextCompat
+import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.WindowInsetsControllerCompat
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -19,6 +28,9 @@ import com.gongshui.timerrootassistant.adb.AdbKey
 import com.gongshui.timerrootassistant.adb.AdbPairingClient
 import com.gongshui.timerrootassistant.adb.AdbServerStarter
 import com.gongshui.timerrootassistant.adb.PreferenceAdbKeyStore
+import com.gongshui.timerrootassistant.root.GsPayloadCatalogue
+import com.gongshui.timerrootassistant.root.label
+import com.gongshui.timerrootassistant.root.GsPayloadVersion
 import com.gongshui.timerrootassistant.root.RootController
 import com.gongshui.timerrootassistant.ui.Appearance
 import com.gongshui.timerrootassistant.ui.GsRootActions
@@ -53,6 +65,7 @@ class MainActivity : ComponentActivity(), GsRootActions {
     private val report = StringBuilder()
 
     private var appearanceMode by mutableStateOf(Appearance.System)
+    private var payloadVersionId by mutableStateOf(GsPayloadCatalogue.VERIFIED_ID)
     private var tab by mutableStateOf(GsTab.Root)
     private var sheet by mutableStateOf<GsSheet?>(null)
     private var sheetStep by mutableStateOf(0)
@@ -68,6 +81,22 @@ class MainActivity : ComponentActivity(), GsRootActions {
     private var shizukuStatus by mutableStateOf("无线配对：尚未检测")
 
     private val permissionRequestCode = 1001
+    private val notificationPermissionCode = 1002
+
+    /**
+     * The pairing window hands the port and the code back here, so the pairing
+     * itself still runs in the activity that owns the wireless channel.
+     */
+    private val pairingReceiver = object : BroadcastReceiver() {
+        override fun onReceive(context: Context?, intent: Intent?) {
+            val port = intent?.getStringExtra(PairingActivity.EXTRA_PORT).orEmpty()
+            val code = intent?.getStringExtra(PairingActivity.EXTRA_CODE).orEmpty()
+            if (port.isEmpty() || code.isEmpty()) return
+            pairingPort = port
+            pairingCode = code
+            pair()
+        }
+    }
 
     private val binderReceivedListener = Shizuku.OnBinderReceivedListener {
         runOnUiThread { refreshShizukuStatus() }
@@ -100,8 +129,25 @@ class MainActivity : ComponentActivity(), GsRootActions {
             .getString("appearance", Appearance.System.name)
         appearanceMode = runCatching { Appearance.valueOf(stored ?: Appearance.System.name) }
             .getOrDefault(Appearance.System)
+        ContextCompat.registerReceiver(
+            this,
+            pairingReceiver,
+            IntentFilter(PairingActivity.ACTION_PAIR),
+            ContextCompat.RECEIVER_NOT_EXPORTED,
+        )
         adbPort = loadAdbPort()
         adbPort?.let { rootController.setPort(it) }
+        payloadVersionId = getSharedPreferences(PREFS_NAME, MODE_PRIVATE)
+            .getInt("payload_version", GsPayloadCatalogue.VERIFIED_ID)
+            .let { GsPayloadCatalogue.byId(it).id }
+        rootController.setPayloadVersion(GsPayloadCatalogue.byId(payloadVersionId))
+        // A tool that is used with one hand does not need the system clock in
+        // the way; the window takes the whole screen the way a game does.
+        WindowCompat.setDecorFitsSystemWindows(window, false)
+        WindowInsetsControllerCompat(window, window.decorView).apply {
+            hide(WindowInsetsCompat.Type.statusBars())
+            systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+        }
 
         setContent {
             val isDark = when (appearanceMode) {
@@ -115,6 +161,7 @@ class MainActivity : ComponentActivity(), GsRootActions {
                     appearance = appearanceMode,
                     versionName = appVersionName(),
                     tab = tab,
+                    payloadVersion = GsPayloadCatalogue.byId(payloadVersionId),
                     sheet = sheet,
                     sheetStep = sheetStep,
                     setupStep = setupStep,
@@ -149,6 +196,7 @@ class MainActivity : ComponentActivity(), GsRootActions {
     }
 
     override fun onDestroy() {
+        runCatching { unregisterReceiver(pairingReceiver) }
         Shizuku.removeBinderReceivedListener(binderReceivedListener)
         Shizuku.removeBinderDeadListener(binderDeadListener)
         Shizuku.removeRequestPermissionResultListener(permissionResultListener)
@@ -221,6 +269,14 @@ class MainActivity : ComponentActivity(), GsRootActions {
         tab = target
     }
 
+    override fun selectPayloadVersion(version: GsPayloadVersion) {
+        payloadVersionId = version.id
+        rootController.setPayloadVersion(version)
+        getSharedPreferences(PREFS_NAME, MODE_PRIVATE)
+            .edit().putInt("payload_version", version.id).apply()
+        appendReportLine("已选择载荷：" + version.label + "（" + version.status.label + "）")
+    }
+
     override fun openStep(step: Int) {
         sheetStep = step.coerceIn(0, SetupStep.entries.lastIndex)
         sheet = GsSheet.Step
@@ -245,9 +301,14 @@ class MainActivity : ComponentActivity(), GsRootActions {
     // ----------------------------------------------------------- preparation
 
     override fun openWirelessSettings() {
-        // Prefer the OEM's dedicated wireless-debugging page. Android does not
-        // expose a supported API for scrolling or tapping inside Settings.
-        val direct = Intent("android.settings.WIRELESS_DEBUGGING_SETTINGS")
+        // The system holds its pairing dialog on top of everything, so the code
+        // can only be typed from somewhere else.  The notification is that
+        // somewhere else: it opens a small window over the system page.
+        ensureNotificationPermission()
+        PairingNotification.post(this)
+        // Land on the wireless debugging page itself.  The developer options
+        // list is long, and on some builds the entry sits far down in it.
+        val direct = Intent(Settings.ACTION_WIRELESS_DEBUGGING_SETTINGS)
         if (runCatching { startActivity(direct) }.isSuccess) {
             advanceTo(1)
             return
@@ -261,6 +322,33 @@ class MainActivity : ComponentActivity(), GsRootActions {
             showToast("无法直接打开设置，请搜索「无线调试」")
         }
         advanceTo(1)
+    }
+
+    /** Asks for the notification permission the pairing offer needs. */
+    private fun ensureNotificationPermission() {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return
+        if (checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) ==
+            PackageManager.PERMISSION_GRANTED
+        ) {
+            return
+        }
+        ActivityCompat.requestPermissions(
+            this,
+            arrayOf(Manifest.permission.POST_NOTIFICATIONS),
+            notificationPermissionCode,
+        )
+    }
+
+    override fun onRequestPermissionsResult(
+        requestCode: Int,
+        permissions: Array<out String>,
+        grantResults: IntArray,
+    ) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        if (requestCode != notificationPermissionCode) return
+        if (grantResults.firstOrNull() == PackageManager.PERMISSION_GRANTED) {
+            PairingNotification.post(this)
+        }
     }
 
     override fun pair() {

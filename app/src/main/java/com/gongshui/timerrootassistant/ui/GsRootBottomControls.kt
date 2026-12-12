@@ -8,6 +8,9 @@ import androidx.compose.material3.Icon
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.layout.boundsInWindow
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.unit.dp
 import io.github.neoruaa.glasmio.core.GlasmioTheme
 import io.github.neoruaa.glasmio.ui.GlasmioIconButton
@@ -27,6 +30,8 @@ internal fun GsBottomControls(
     actions: GsRootActions,
     menuExpanded: Boolean,
     onMenuExpandedChange: (Boolean) -> Unit,
+    onToggleAppearance: () -> Unit,
+    onAppearanceOrigin: (Offset) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val colors = GlasmioTheme.colors
@@ -35,12 +40,14 @@ internal fun GsBottomControls(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.SpaceBetween,
     ) {
-        GlasmioIconButton(onClick = { actions.toggleAppearance() }) {
+        GlasmioIconButton(onClick = onToggleAppearance) {
             Icon(
                 imageVector = if (state.isDark) GsIcons.Sun else GsIcons.Moon,
                 contentDescription = if (state.isDark) "切换到浅色外观" else "切换到深色外观",
                 tint = colors.content,
-                modifier = Modifier.size(19.dp),
+                modifier = Modifier
+                    .size(19.dp)
+                    .onGloballyPositioned { onAppearanceOrigin(it.boundsInWindow().center) },
             )
         }
         GlasmioMenu(
@@ -48,6 +55,11 @@ internal fun GsBottomControls(
             onExpandedChange = onMenuExpandedChange,
             itemCount = GsOverflowItemCount,
             expandFromAnchor = Alignment.End,
+            // The liquid morph opens the sheet in a full screen window and waits for
+            // the native surface before anything is drawn.  On a panel this size that
+            // wait reads as a dead second, so the menu opens in its own window right
+            // away, still anchored to this button.
+            morphFromAnchor = false,
             anchor = { openMenu ->
                 GlasmioIconButton(onClick = openMenu) {
                     Icon(

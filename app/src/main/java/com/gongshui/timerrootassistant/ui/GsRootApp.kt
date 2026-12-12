@@ -15,6 +15,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.unit.dp
@@ -39,8 +40,8 @@ import io.github.neoruaa.glasmio.ui.GlasmioMenu
 /**
  * The whole GsRoot interface.
  *
- * The navigation lives in the framework's own shell: the destinations sit in a
- * capsule at the top of the toolbar, and the leading sidebar action morphs
+ * The navigation lives in the framework's own shell: the destinations sit in
+ * a capsule at the top of the toolbar, and the leading sidebar action morphs
  * that capsule into the primary column. Everything below is the page.
  */
 @Composable
@@ -48,7 +49,7 @@ fun GsRootApp(
     state: GsRootUiState,
     actions: GsRootActions,
 ) {
-    GlasmioTheme(isDark = state.isDark, typography = gsTypography()) {
+    GsRootTheme(isDark = state.isDark) {
         val adaptive = rememberGlasmioAdaptiveNavigationState()
         val layout = rememberGsLayout()
         val compact = layout == GsLayout.Compact
@@ -56,8 +57,11 @@ fun GsRootApp(
         val menuAnchor = rememberGlasmioMenuAnchorState()
         var menuExpanded by remember { mutableStateOf(false) }
         var committedTab by remember { mutableStateOf(state.tab) }
+        var appearanceOrigin by remember { mutableStateOf<Offset?>(null) }
+        var curtain by remember { mutableStateOf<GsCurtain?>(null) }
         val headerMotion = remember { GlasmioNavHeaderMotion(state.tab) { _, _, _ -> GlasmioNavigationOperation.Tab } }
         val entries = remember { GsTab.entries.map { GsTabEntry(it, it.label) } }
+        val background = GlasmioTheme.colors.groupedBackground
 
         // The title belongs to the page, so a destination change publishes the
         // new key to the header registry.
@@ -66,6 +70,13 @@ fun GsRootApp(
                 committedTab = state.tab
                 headerMotion.finish(state.tab)
             }
+        }
+
+        val toggleAppearance: () -> Unit = {
+            if (curtain == null) {
+                curtain = GsCurtain(origin = appearanceOrigin, tint = background)
+            }
+            actions.toggleAppearance()
         }
 
         CompositionLocalProvider(
@@ -95,6 +106,8 @@ fun GsRootApp(
                                 menuAnchor = menuAnchor,
                                 onOpenMenu = { menuExpanded = true },
                                 compact = compact,
+                                onToggleAppearance = toggleAppearance,
+                                onAppearanceOrigin = { appearanceOrigin = it },
                             )
                         }
                     },
@@ -184,6 +197,8 @@ fun GsRootApp(
                             actions = actions,
                             menuExpanded = menuExpanded,
                             onMenuExpandedChange = { menuExpanded = it },
+                            onToggleAppearance = toggleAppearance,
+                            onAppearanceOrigin = { appearanceOrigin = it },
                         )
                     }
                 } else {
@@ -194,10 +209,17 @@ fun GsRootApp(
                         menuAnchorState = menuAnchor,
                         externalAnchorBounds = menuAnchor.bounds,
                         expandFromAnchor = Alignment.End,
+                        // See the note in GsBottomControls: the liquid morph waits
+                        // for a full screen surface before it draws anything.
+                        morphFromAnchor = false,
                         anchor = {},
                     ) { backdrop, close ->
                         GsOverflowMenuItems(backdrop = backdrop, close = close, actions = actions)
                     }
+                }
+
+                curtain?.let { active ->
+                    GsAppearanceCurtain(curtain = active, onFinished = { curtain = null })
                 }
             }
         }

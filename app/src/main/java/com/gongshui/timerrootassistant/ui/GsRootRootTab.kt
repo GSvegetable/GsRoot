@@ -132,7 +132,7 @@ private fun heroOf(state: GsRootUiState): HeroModel = when {
         tone = HeroTone.Accent,
         icon = GsIcons.Bolt,
         title = "就绪",
-        subtitle = "V19.1 · 仅适配 iQOO Pad 2",
+        subtitle = state.payloadVersion.label + " · 仅适配 iQOO Pad 2",
     )
 
     else -> HeroModel(

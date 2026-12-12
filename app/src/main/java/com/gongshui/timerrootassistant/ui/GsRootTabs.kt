@@ -21,6 +21,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import com.gongshui.timerrootassistant.root.GsPayloadCatalogue
+import com.gongshui.timerrootassistant.root.label
 import io.github.neoruaa.glasmio.core.GlasmioTheme
 import io.github.neoruaa.glasmio.core.IosTypography
 import io.github.neoruaa.glasmio.ui.GlasmioButton
@@ -126,6 +128,18 @@ fun SettingsTab(
                 GlasmioListRow(title = "内核 profile", detail = "V19.1 · iPA2453")
             }
             GlasmioGroupedTableFooter("载荷与 profile 的 md5 由 CI 与设备端各校验一次。")
+
+            Spacer(Modifier.height(24.dp))
+            GlasmioSectionTitle("载荷")
+            GlasmioGroupedList(Modifier.fillMaxWidth()) {
+                GlasmioListRow(
+                    title = state.payloadVersion.label,
+                    detail = state.payloadVersion.note,
+                    showTopSeparator = false,
+                )
+                GlasmioListRow(title = "分类", detail = GsPayloadCatalogue.CVE)
+                GlasmioListRow(title = "状态", detail = state.payloadVersion.status.label)
+            }
 
             Spacer(Modifier.height(24.dp))
             GlasmioSectionTitle("设备")

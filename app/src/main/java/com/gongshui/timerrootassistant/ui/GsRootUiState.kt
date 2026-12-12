@@ -1,5 +1,7 @@
 package com.gongshui.timerrootassistant.ui
 
+import com.gongshui.timerrootassistant.root.GsPayloadCatalogue
+import com.gongshui.timerrootassistant.root.GsPayloadVersion
 import com.gongshui.timerrootassistant.root.RootController
 
 /** The four things that have to be true before the chain may run. */
@@ -17,7 +19,7 @@ enum class SetupStep(val title: String, val pending: String, val action: String)
 
 /** Destinations in the capsule at the top of the interface. */
 enum class GsTab(val label: String, val title: String) {
-    Root("获取 Root", "GsRoot"),
+    Root("root", "GsRoot"),
     Device("设备", "设备"),
     Settings("设置", "设置"),
 }
@@ -48,6 +50,8 @@ data class GsRootUiState(
     val appearance: Appearance = Appearance.System,
     val versionName: String = "0.6.0",
     val tab: GsTab = GsTab.Root,
+    /** The exploit build the flow will deploy. */
+    val payloadVersion: GsPayloadVersion = GsPayloadCatalogue.default,
     val sheet: GsSheet? = null,
     /** Which preparation step the open sheet is showing. */
     val sheetStep: Int = 0,
@@ -99,6 +103,7 @@ data class GsRootUiState(
  */
 interface GsRootActions {
     fun selectTab(tab: GsTab) {}
+    fun selectPayloadVersion(version: GsPayloadVersion) {}
     fun openStep(step: Int) {}
     fun closeSheet() {}
     fun openTerminal() {}

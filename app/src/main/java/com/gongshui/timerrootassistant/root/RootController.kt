@@ -35,6 +35,15 @@ class RootController(private val context: Context) {
     var report by mutableStateOf("")
     var busy by mutableStateOf(false)
 
+    /** The exploit build the next run deploys. */
+    var payloadVersion: GsPayloadVersion = GsPayloadCatalogue.default
+        private set
+
+    /** Arms the flow with another build of the chain. */
+    fun setPayloadVersion(version: GsPayloadVersion) {
+        payloadVersion = version
+    }
+
     private val main = Handler(Looper.getMainLooper())
     private val executor: ExecutorService = Executors.newSingleThreadExecutor()
     private var deploySession: AdbShellSession? = null
@@ -188,8 +197,10 @@ class RootController(private val context: Context) {
         currentPort = port
         appendReport("GsRoot Root 流程")
         appendReport("时间：${java.text.SimpleDateFormat("yyyy-MM-dd HH:mm:ss Z", java.util.Locale.US).format(java.util.Date())}")
-        appendReport("载荷：timer_vivo19 (v19.1, md5 ${RootPayload.BINARY_MD5})")
-        appendReport("profile：${RootPayload.TARGET_KERNEL} / protocol ${RootPayload.APP_PROTOCOL}")
+        val version = payloadVersion
+        appendReport("载荷：${version.binaryName}（${version.label}）")
+        appendReport("md5：${version.md5}")
+        appendReport("内核：${RootPayload.TARGET_KERNEL} · 调用方式：${version.mode.label}")
         appendReport("")
 
         setPhase(Phase.CHECK, "环境自检", "正在通过无线调试读取设备身份。")
@@ -235,42 +246,54 @@ class RootController(private val context: Context) {
             return
         }
 
-        setPhase(Phase.DEPLOY, "部署载荷", "推送 V19.1 二进制、Kernel Profile 与引导脚本。")
+        setPhase(Phase.DEPLOY, "部署载荷", "推送 ${version.label} 二进制、Kernel Profile 与引导脚本。")
         shell.run("rm -f ${RootPayload.REMOTE_LOG} ${RootPayload.REMOTE_PROOF} ${RootPayload.REMOTE_STEP}")
         shell.run("echo 16384 > /sys/kernel/tracing/buffer_size_kb 2>/dev/null || echo 16384 > /sys/kernel/debug/tracing/buffer_size_kb 2>/dev/null || true")
 
-        pushAsset(shell, RootPayload.BINARY_ASSET, "${RootPayload.REMOTE_DIR}/${RootPayload.BINARY_NAME}", RootPayload.BINARY_MODE)
-        pushAsset(shell, RootPayload.CONF_ASSET, "${RootPayload.REMOTE_DIR}/${RootPayload.CONF_NAME}", RootPayload.TEXT_MODE)
+        pushAsset(shell, version.asset, "${RootPayload.REMOTE_DIR}/${version.binaryName}", RootPayload.BINARY_MODE)
+        version.confAsset?.let { conf ->
+            pushAsset(shell, conf, "${RootPayload.REMOTE_DIR}/${RootPayload.CONF_NAME}", RootPayload.TEXT_MODE)
+        }
         pushAsset(shell, RootPayload.BOOTSTRAP_ASSET, "${RootPayload.REMOTE_DIR}/${RootPayload.BOOTSTRAP_NAME}", RootPayload.BINARY_MODE)
 
-        val digest = lastValue(shell.run("md5sum ${RootPayload.REMOTE_DIR}/${RootPayload.BINARY_NAME} 2>/dev/null | cut -d' ' -f1"))
+        val digest = lastValue(shell.run("md5sum ${RootPayload.REMOTE_DIR}/${version.binaryName} 2>/dev/null | cut -d' ' -f1"))
         appendReport("[载荷校验]")
         appendReport("设备端 md5：$digest")
-        appendReport("期望 md5：${RootPayload.BINARY_MD5}")
+        appendReport("期望 md5：${version.md5}")
         appendReport("")
-        if (!digest.equals(RootPayload.BINARY_MD5, ignoreCase = true)) {
+        if (!digest.equals(version.md5, ignoreCase = true)) {
             fail("校验失败", "二进制校验失败。已停止，未执行利用。")
             return
         }
+        version.confMd5?.let { expected ->
+            val confDigest = lastValue(shell.run("md5sum ${RootPayload.REMOTE_DIR}/${RootPayload.CONF_NAME} 2>/dev/null | cut -d' ' -f1"))
+            appendReport("Profile md5：$confDigest")
+            if (!confDigest.equals(expected, ignoreCase = true)) {
+                fail("校验失败", "Kernel Profile 校验失败。已停止，未执行利用。")
+                return
+            }
+        }
 
         setPhase(Phase.SELFCHECK, "Profile 自检", "只读检查内核 profile 与本机是否匹配。")
-        val target = shell.run(
-            "${RootPayload.REMOTE_DIR}/${RootPayload.BINARY_NAME} --conf ${RootPayload.REMOTE_DIR}/${RootPayload.CONF_NAME} --protocol ${RootPayload.APP_PROTOCOL} target"
-        )
-        val selfcheck = shell.run(
-            "${RootPayload.REMOTE_DIR}/${RootPayload.BINARY_NAME} --conf ${RootPayload.REMOTE_DIR}/${RootPayload.CONF_NAME} --protocol ${RootPayload.APP_PROTOCOL} selfcheck"
-        )
+        val target = shell.run(probeCommand(version))
+        val selfcheck = if (version.mode == GsPayloadMode.Upstream) {
+            target
+        } else {
+            shell.run(selfcheckCommand(version))
+        }
         appendReport("[只读自检]")
         appendReport(target.output.trim())
-        appendReport(selfcheck.output.trim())
+        if (selfcheck !== target) appendReport(selfcheck.output.trim())
         appendReport("")
+        val failure = Regex("(?im)^.*\\b(FAIL|FAILED|ERROR|MISMATCH)\\b.*$")
         val selfcheckFailed = selfcheck.exitCode != 0 ||
             selfcheck.output.isBlank() ||
-            Regex("(?im)^.*\\b(FAIL|FAILED|ERROR|MISMATCH)\\b.*$").containsMatchIn(selfcheck.output)
-        if (target.exitCode != 0 ||
-            !target.output.contains("protocol=${RootPayload.APP_PROTOCOL}") ||
-            selfcheckFailed
-        ) {
+            failure.containsMatchIn(selfcheck.output)
+        val handshakeOk = when (version.mode) {
+            GsPayloadMode.Protocol -> target.output.contains("protocol=${RootPayload.APP_PROTOCOL}")
+            GsPayloadMode.Upstream -> target.output.isNotBlank() && !failure.containsMatchIn(target.output)
+        }
+        if (target.exitCode != 0 || !handshakeOk || selfcheckFailed) {
             fail(
                 "内核 Profile 自检未通过。未执行利用。将诊断报告发送开发者。"
             )
@@ -282,8 +305,7 @@ class RootController(private val context: Context) {
             PreferenceAdbKeyStore(context.getSharedPreferences(KEY_PREFS, Context.MODE_PRIVATE)),
             KEY_ALIAS,
         )
-        val command = "cd ${RootPayload.REMOTE_DIR} && ./${RootPayload.BINARY_NAME} " +
-            "--conf ${RootPayload.CONF_NAME} --protocol ${RootPayload.APP_PROTOCOL} shell"
+        val command = "cd ${RootPayload.REMOTE_DIR} && ./${version.binaryName} " + shellArgs(version)
         val session = AdbShellSession("127.0.0.1", port, key, command)
         exploitSession = session
         val exploit = RemoteShell(session)
@@ -294,6 +316,13 @@ class RootController(private val context: Context) {
                 post {
                     sessionLive = true
                     appendTerminal("[gsroot] 利用会话已建立，等待利用结果。\n")
+                }
+                if (payloadVersion.mode == GsPayloadMode.Upstream) {
+                    // The upstream build opens a shell without announcing the
+                    // identity, so the session is asked who it is.
+                    main.postDelayed({
+                        runCatching { exploitShell?.send("id\n") }
+                    }, 1500)
                 }
             }
 
@@ -321,6 +350,41 @@ class RootController(private val context: Context) {
             busy = false
         }
     }
+
+    /** The read only probe every build understands. */
+    private fun probeCommand(version: GsPayloadVersion): String = when (version.mode) {
+        GsPayloadMode.Protocol -> payloadCommand(version, "target")
+        GsPayloadMode.Upstream -> payloadCommand(version, "build")
+    }
+
+    /** The read only self check every build understands. */
+    private fun selfcheckCommand(version: GsPayloadVersion): String = when (version.mode) {
+        GsPayloadMode.Protocol -> payloadCommand(version, "selfcheck")
+        GsPayloadMode.Upstream -> payloadCommand(version, "build")
+    }
+
+    /** The interactive root session. */
+    private fun shellArgs(version: GsPayloadVersion): String = when (version.mode) {
+        GsPayloadMode.Protocol ->
+            "--conf ${RootPayload.CONF_NAME} --protocol ${RootPayload.APP_PROTOCOL} shell"
+        GsPayloadMode.Upstream -> "shell"
+    }
+
+    private fun payloadCommand(version: GsPayloadVersion, verb: String): String {
+        val binary = "${RootPayload.REMOTE_DIR}/${version.binaryName}"
+        return when (version.mode) {
+            GsPayloadMode.Protocol ->
+                "$binary --conf ${RootPayload.REMOTE_DIR}/${RootPayload.CONF_NAME} --protocol ${RootPayload.APP_PROTOCOL} $verb"
+            GsPayloadMode.Upstream -> "$binary $verb"
+        }
+    }
+
+    /** The lines that mean the chain reached uid 0. */
+    private val rootMarkers: List<String>
+        get() = when (payloadVersion.mode) {
+            GsPayloadMode.Protocol -> listOf("ROOT_SHELL_OK", "child confirmed uid=0")
+            GsPayloadMode.Upstream -> listOf("uid=0(root)", "ROOT_SHELL_OK")
+        }
 
     private fun openDeployShell(port: Int): RemoteShell {
         val key = AdbKey(
@@ -443,7 +507,7 @@ class RootController(private val context: Context) {
     }
 
     private fun inspect(text: String) {
-        if (!rootReady && (text.contains("ROOT_SHELL_OK") || text.contains("child confirmed uid=0"))) {
+        if (!rootReady && rootMarkers.any { text.contains(it) }) {
             rootReady = true
             phase = Phase.ROOTED
             phaseTitle = "已获得 Root"
