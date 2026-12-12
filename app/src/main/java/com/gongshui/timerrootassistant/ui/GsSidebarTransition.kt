@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -92,11 +93,9 @@ internal class GsSidebarTransition {
 
     /** The column is on screen: it is open, or on its way there or back. */
     var present by mutableStateOf(false)
-        private set
 
     /** The top bar owns the glass again: nothing is travelling. */
     var resting by mutableStateOf(true)
-        private set
 
     fun publishCapsule(bounds: Rect) {
         if (capsuleBounds != bounds) capsuleBounds = bounds
@@ -213,7 +212,10 @@ internal fun GsSidebarOverlay(
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val columnWidth = gsSidebarColumnWidth(maxWidth.value, maxHeight.value)
         val bubbleWidth = columnWidth - gsColumnEdge * 2 - gsHeaderGap - gsHeaderHeight
-        val headerTopPx = WindowInsets.statusBars.union(WindowInsets.displayCutout).getTop(density)
+        val headerTopPx = maxOf(
+            WindowInsets.statusBars.getTop(density),
+            WindowInsets.displayCutout.getTop(density),
+        )
         // The column's header sits where the top bar sits, so the glass only
         // has to travel sideways.
         val headerTop = GsTopBarTopInset + with(density) { headerTopPx.toDp() }
