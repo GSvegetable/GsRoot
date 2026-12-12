@@ -16,6 +16,7 @@ import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.unit.dp
 import io.github.neoruaa.glasmio.core.GlasmioTheme
 import io.github.neoruaa.glasmio.glass.LocalBlurBackdrop
+import io.github.neoruaa.glasmio.glass.LocalGlassBackdrop
 import io.github.neoruaa.glasmio.glass.rememberGlasmioMenuAnchorState
 import io.github.neoruaa.glasmio.glass.render.backdrops.rememberLayerBackdrop
 import io.github.neoruaa.glasmio.scaffold.GlasmioAdaptiveNavigationScaffold
@@ -61,7 +62,10 @@ fun GsRootApp(
             }
         }
 
-        CompositionLocalProvider(LocalBlurBackdrop provides navigationBackdrop) {
+        CompositionLocalProvider(
+            LocalGlassBackdrop provides navigationBackdrop,
+            LocalBlurBackdrop provides navigationBackdrop,
+        ) {
             GlasmioAdaptiveNavigationScaffold(
                 state = adaptive,
                 contentBackdrop = navigationBackdrop,
