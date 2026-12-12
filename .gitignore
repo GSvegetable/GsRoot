@@ -30,3 +30,4 @@ adbpairing/src/main/java/com/gongshui/timerrootassistant/adb/AdbProtocol.kt
 
 # The CVE-2026-98260 payloads are fetched from TimerRoot-vivo by the build.
 app/src/main/assets/payload/timer_vivo*
+ci*.log
