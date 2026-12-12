@@ -14,8 +14,8 @@ import android.content.IntentFilter
 import android.provider.Settings
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.isSystemInDarkTheme
-import androidx.core.app.ActivityCompat
 import androidx.core.content.ContextCompat
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
@@ -81,7 +81,13 @@ class MainActivity : ComponentActivity(), GsRootActions {
     private var shizukuStatus by mutableStateOf("无线配对：尚未检测")
 
     private val permissionRequestCode = 1001
-    private val notificationPermissionCode = 1002
+
+    /** The notification the pairing offer needs; the answer only decides the offer. */
+    private val notificationPermission = registerForActivityResult(
+        ActivityResultContracts.RequestPermission(),
+    ) { granted ->
+        if (granted) PairingNotification.post(this)
+    }
 
     /**
      * The pairing window hands the port and the code back here, so the pairing
@@ -308,7 +314,7 @@ class MainActivity : ComponentActivity(), GsRootActions {
         PairingNotification.post(this)
         // Land on the wireless debugging page itself.  The developer options
         // list is long, and on some builds the entry sits far down in it.
-        val direct = Intent(Settings.ACTION_WIRELESS_DEBUGGING_SETTINGS)
+        val direct = Intent("android.settings.WIRELESS_DEBUGGING_SETTINGS")
         if (runCatching { startActivity(direct) }.isSuccess) {
             advanceTo(1)
             return
@@ -332,23 +338,7 @@ class MainActivity : ComponentActivity(), GsRootActions {
         ) {
             return
         }
-        ActivityCompat.requestPermissions(
-            this,
-            arrayOf(Manifest.permission.POST_NOTIFICATIONS),
-            notificationPermissionCode,
-        )
-    }
-
-    override fun onRequestPermissionsResult(
-        requestCode: Int,
-        permissions: Array<out String>,
-        grantResults: IntArray,
-    ) {
-        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
-        if (requestCode != notificationPermissionCode) return
-        if (grantResults.firstOrNull() == PackageManager.PERMISSION_GRANTED) {
-            PairingNotification.post(this)
-        }
+        notificationPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
     }
 
     override fun pair() {
