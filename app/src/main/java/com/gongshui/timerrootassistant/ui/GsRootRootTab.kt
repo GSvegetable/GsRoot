@@ -1,5 +1,14 @@
 package com.gongshui.timerrootassistant.ui
 
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
@@ -28,7 +37,12 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.gongshui.timerrootassistant.root.GsPayloadCatalogue
+import com.gongshui.timerrootassistant.root.GsPayloadVersion
+import com.kyant.capsule.ContinuousRoundedRectangle
 import io.github.neoruaa.glasmio.core.GlassColors
 import io.github.neoruaa.glasmio.core.GlasmioTheme
 import io.github.neoruaa.glasmio.core.IosTypography
@@ -62,7 +76,7 @@ fun RootTab(
             Row(verticalAlignment = Alignment.CenterVertically) {
                 HeroBadge(model = hero)
                 Spacer(Modifier.width(12.dp))
-                Column {
+                Column(Modifier.weight(1f)) {
                     Text(
                         text = hero.title,
                         style = IosTypography.title3,
@@ -75,6 +89,8 @@ fun RootTab(
                         color = colors.secondaryContent,
                     )
                 }
+                Spacer(Modifier.width(12.dp))
+                VersionBadge(version = state.payloadVersion)
             }
             if (state.running) {
                 Spacer(Modifier.height(16.dp))
@@ -93,6 +109,49 @@ fun RootTab(
             PrimaryAction(state = state, actions = actions)
             Spacer(Modifier.height(10.dp))
             TertiaryAction(state = state, actions = actions)
+        }
+    }
+}
+
+/**
+ * The classification and the build that is armed.
+ *
+ * The number travels when it changes: the old one leaves upwards and the new
+ * one arrives from below, the way a counter rolls over.
+ */
+@Composable
+private fun VersionBadge(version: GsPayloadVersion) {
+    val colors = GlasmioTheme.colors
+    Row(
+        modifier = Modifier
+            .clip(ContinuousRoundedRectangle(12.dp))
+            .background(colors.container)
+            .padding(start = 10.dp, end = 10.dp, top = 6.dp, bottom = 6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(
+            text = GsPayloadCatalogue.CVE,
+            style = IosTypography.caption1.copy(letterSpacing = 0.6.sp),
+            color = colors.secondaryContent,
+        )
+        Spacer(Modifier.width(8.dp))
+        AnimatedContent(
+            targetState = version.label.removePrefix("v"),
+            transitionSpec = {
+                val slide = spring<IntSize>(dampingRatio = 0.78f, stiffness = 420f)
+                val grow = spring<Float>(dampingRatio = 0.78f, stiffness = 420f)
+                (slideInVertically(slide) { height -> height / 2 } + fadeIn() +
+                    scaleIn(initialScale = 0.86f, animationSpec = grow)) togetherWith
+                    (slideOutVertically(slide) { height -> -height / 2 } + fadeOut() +
+                        scaleOut(targetScale = 0.86f, animationSpec = grow))
+            },
+            label = "Version number",
+        ) { number ->
+            Text(
+                text = number,
+                style = IosTypography.headline,
+                color = colors.accent,
+            )
         }
     }
 }

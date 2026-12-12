@@ -14,7 +14,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.CompositingStrategy
@@ -23,12 +22,23 @@ import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInWindow
 import kotlin.math.hypot
 
+/** Which way an appearance change travels across the page. */
+internal enum class GsCurtainDirection {
+    /** The new appearance opens out of the control that was tapped. */
+    Grow,
+
+    /** The old appearance draws back into the control that was tapped. */
+    Shrink,
+}
+
 /** One appearance change: where it started and what it covered. */
 internal data class GsCurtain(
     /** The control that was tapped, in window coordinates. */
     val origin: Offset?,
     /** The background of the appearance that is being left. */
     val tint: Color,
+    /** The direction the change travels. */
+    val direction: GsCurtainDirection,
 )
 
 /**
@@ -36,8 +46,11 @@ internal data class GsCurtain(
  *
  * The theme underneath already holds the new colours.  This layer paints the
  * old background over it and opens a circle around the control that was
- * tapped, so the new appearance is revealed from that control outwards, the
- * way a chat client changes its theme.
+ * tapped, so the new appearance is revealed from that control outwards.
+ *
+ * Turning the dark appearance off is the same journey in reverse: the old
+ * background keeps only a disc around the control and that disc shrinks into
+ * it, so the new appearance comes back from the edges of the page.
  */
 @Composable
 internal fun GsAppearanceCurtain(
@@ -49,7 +62,7 @@ internal fun GsAppearanceCurtain(
     var windowOrigin by remember { mutableStateOf(Offset.Zero) }
     LaunchedEffect(curtain) {
         progress.snapTo(0f)
-        progress.animateTo(1f, tween(420, easing = FastOutSlowInEasing))
+        progress.animateTo(1f, tween(440, easing = FastOutSlowInEasing))
         onFinished()
     }
     Box(
@@ -59,10 +72,30 @@ internal fun GsAppearanceCurtain(
             .onGloballyPositioned { windowOrigin = it.positionInWindow() },
     ) {
         Canvas(Modifier.fillMaxSize()) {
-            drawRect(curtain.tint)
             val center = curtain.origin?.let { it - windowOrigin } ?: return@Canvas
-            val radius = progress.value * hypot(size.width.toFloat(), size.height.toFloat())
-            drawCircle(Color.Transparent, radius = radius, center = center, blendMode = BlendMode.Clear)
+            val reach = hypot(size.width.toFloat(), size.height.toFloat())
+            when (curtain.direction) {
+                GsCurtainDirection.Grow -> {
+                    // The old appearance holds the page while a hole opens around the control.
+                    drawRect(curtain.tint)
+                    drawCircle(
+                        color = Color.Transparent,
+                        radius = progress.value * reach,
+                        center = center,
+                        blendMode = BlendMode.Clear,
+                    )
+                }
+
+                GsCurtainDirection.Shrink -> {
+                    // The old appearance keeps only the disc around the control, and the
+                    // disc closes into it.
+                    drawCircle(
+                        color = curtain.tint,
+                        radius = (1f - progress.value) * reach,
+                        center = center,
+                    )
+                }
+            }
         }
     }
 }

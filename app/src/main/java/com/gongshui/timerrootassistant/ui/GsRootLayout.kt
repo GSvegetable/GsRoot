@@ -28,6 +28,9 @@ internal fun rememberGsLayout(): GsLayout {
 /** The room the floating controls need at the bottom of a phone. */
 internal val GsBottomControlsClearance: Dp = 56.dp
 
+/** The gap the navigation capsule keeps from the top edge of the window. */
+internal val GsTopBarTopInset: Dp = 14.dp
+
 /** The tail every page keeps below its last row. */
 @Composable
 internal fun gsPageBottomPadding(): Dp =

@@ -119,6 +119,8 @@ interface GsRootActions {
     fun sendCommand(command: String) {}
     fun shareReport() {}
     fun checkRootChannel() {}
+    fun checkVersionUpdate() {}
+    fun forceRefreshState() {}
     fun setAppearance(value: Appearance) {}
     fun toggleAppearance() {}
     fun dismissConfirm() {}

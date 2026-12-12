@@ -232,6 +232,20 @@ object GsIcons {
         dot(18f, 12f, 1.7f)
     }
 
+    /** A magnifying glass. */
+    val Search: ImageVector = glyph("Search") {
+        circle(10.5f, 10.5f, 5.6f)
+        moveTo(14.7f, 14.7f)
+        lineTo(19.5f, 19.5f)
+    }
+
+    /** A chevron that points down. */
+    val ChevronDown: ImageVector = glyph("ChevronDown") {
+        moveTo(6.5f, 9.5f)
+        lineTo(12f, 15f)
+        lineTo(17.5f, 9.5f)
+    }
+
     val Sun: ImageVector = glyph("Sun") {
         circle(12f, 12f, 4f)
         moveTo(12f, 3f)

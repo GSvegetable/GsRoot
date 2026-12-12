@@ -559,6 +559,23 @@ class MainActivity : ComponentActivity(), GsRootActions {
         }
     }
 
+    override fun checkVersionUpdate() {
+        val armed = GsPayloadCatalogue.byId(payloadVersionId)
+        val latest = GsPayloadCatalogue.versions.lastOrNull()
+        val message = when {
+            latest == null -> "目录中没有可用的构建。"
+            latest.id == armed.id -> "已是目录中最新的构建：${armed.label}"
+            else -> "目录中有更新的构建：${latest.label}，当前 ${armed.label}"
+        }
+        showToast(message)
+    }
+
+    override fun forceRefreshState() {
+        runDiagnostics()
+        refreshShizukuStatus()
+        showToast("状态已刷新")
+    }
+
     override fun shareReport() {
         val text = report.toString().ifBlank { "请先运行检测。" }
         val intent = Intent(Intent.ACTION_SEND).apply {

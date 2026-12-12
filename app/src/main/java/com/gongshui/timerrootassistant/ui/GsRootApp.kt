@@ -4,6 +4,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.runtime.Composable
@@ -31,11 +32,6 @@ import io.github.neoruaa.glasmio.scaffold.GlasmioNavigationScaffold
 import io.github.neoruaa.glasmio.scaffold.navigation.GlasmioNavHeaderMotion
 import io.github.neoruaa.glasmio.scaffold.GlasmioNavigationOperation
 import io.github.neoruaa.glasmio.scaffold.rememberGlasmioAdaptiveNavigationState
-import io.github.neoruaa.glasmio.ui.GlasmioAlertButtonRole
-import io.github.neoruaa.glasmio.ui.GlasmioAlertButtonSpec
-import io.github.neoruaa.glasmio.ui.GlasmioAlertDialog
-import io.github.neoruaa.glasmio.ui.GlasmioBottomSheet
-import io.github.neoruaa.glasmio.ui.GlasmioMenu
 
 /**
  * The whole GsRoot interface.
@@ -55,13 +51,16 @@ fun GsRootApp(
         val compact = layout == GsLayout.Compact
         val navigationBackdrop = rememberLayerBackdrop()
         val menuAnchor = rememberGlasmioMenuAnchorState()
-        var menuExpanded by remember { mutableStateOf(false) }
+        val overflow = remember { GsOverflowState() }
+        val search = remember { GsSearchState() }
+        val sweep = remember { GsSweepState() }
         var committedTab by remember { mutableStateOf(state.tab) }
         var appearanceOrigin by remember { mutableStateOf<Offset?>(null) }
         var curtain by remember { mutableStateOf<GsCurtain?>(null) }
         val headerMotion = remember { GlasmioNavHeaderMotion(state.tab) { _, _, _ -> GlasmioNavigationOperation.Tab } }
         val entries = remember { GsTab.entries.map { GsTabEntry(it, it.label) } }
         val background = GlasmioTheme.colors.groupedBackground
+        val searchIndex = rememberGsSearchIndex(state, actions)
 
         // The title belongs to the page, so a destination change publishes the
         // new key to the header registry.
@@ -74,7 +73,17 @@ fun GsRootApp(
 
         val toggleAppearance: () -> Unit = {
             if (curtain == null) {
-                curtain = GsCurtain(origin = appearanceOrigin, tint = background)
+                // Leaving the dark appearance draws the old one back into the
+                // control; arriving at it opens the new one out of the control.
+                curtain = GsCurtain(
+                    origin = appearanceOrigin,
+                    tint = background,
+                    direction = if (state.isDark) {
+                        GsCurtainDirection.Shrink
+                    } else {
+                        GsCurtainDirection.Grow
+                    },
+                )
             }
             actions.toggleAppearance()
         }
@@ -104,7 +113,7 @@ fun GsRootApp(
                                 state = state,
                                 actions = actions,
                                 menuAnchor = menuAnchor,
-                                onOpenMenu = { menuExpanded = true },
+                                onOpenMenu = { overflow.expanded = true },
                                 compact = compact,
                                 onToggleAppearance = toggleAppearance,
                                 onAppearanceOrigin = { appearanceOrigin = it },
@@ -118,8 +127,11 @@ fun GsRootApp(
                             onSelected = { actions.selectTab(it) },
                             onSidebarToggle = { adaptive.toggleSidebar() },
                             sidebarToggleLabel = if (adaptive.sidebarExpanded) "隐藏侧栏" else "显示侧栏",
+                            onSearchClick = { search.open() },
+                            searchActive = search.active,
                             modifier = Modifier
                                 .widthIn(max = minOf(560.dp, availableWidth))
+                                .offset(y = GsTopBarTopInset)
                                 .onGloballyPositioned {
                                     // The morph needs the capsule's window bounds.
                                     adaptive.tabBarBounds.value = it.boundsInWindow()
@@ -128,21 +140,26 @@ fun GsRootApp(
                     },
                     topBarPreferredWidth = minOf(
                         560.dp,
-                        GsTopTabDefaults.preferredWidth(entries, showsSidebar = true),
+                        GsTopTabDefaults.preferredWidth(
+                            entries,
+                            showsSidebar = true,
+                            showsSearch = true,
+                        ),
                     ),
                 ) { padding ->
                     GsPage(
                         state = state,
                         actions = actions,
                         padding = padding,
+                        sweep = sweep,
                     )
                 }
 
                 val sheet = state.sheet
                 if (sheet != null) {
-                    GlasmioBottomSheet(
-                        onDismissRequest = { actions.closeSheet() },
+                    GsGlassPane(
                         title = sheetTitle(state),
+                        onDismiss = { actions.closeSheet() },
                     ) {
                         when (sheet) {
                             GsSheet.Step -> StepSheet(state = state, actions = actions)
@@ -155,30 +172,9 @@ fun GsRootApp(
 
                 val confirm = state.confirm
                 if (confirm != null) {
-                    GlasmioAlertDialog(
-                        visible = true,
-                        title = confirm.title,
-                        message = confirm.message,
-                        onDismissRequest = { actions.dismissConfirm() },
-                        buttons = listOf(
-                            GlasmioAlertButtonSpec(
-                                label = "取消",
-                                onClick = { actions.dismissConfirm() },
-                                role = GlasmioAlertButtonRole.Cancel,
-                            ),
-                            GlasmioAlertButtonSpec(
-                                label = confirm.confirmLabel,
-                                onClick = {
-                                    actions.dismissConfirm()
-                                    confirm.onConfirm()
-                                },
-                                role = if (confirm.destructive) {
-                                    GlasmioAlertButtonRole.Destructive
-                                } else {
-                                    GlasmioAlertButtonRole.Default
-                                },
-                            ),
-                        ),
+                    GsConfirmPane(
+                        confirm = confirm,
+                        onDismiss = { actions.dismissConfirm() },
                     )
                 }
 
@@ -195,28 +191,33 @@ fun GsRootApp(
                         GsBottomControls(
                             state = state,
                             actions = actions,
-                            menuExpanded = menuExpanded,
-                            onMenuExpandedChange = { menuExpanded = it },
+                            overflow = overflow,
                             onToggleAppearance = toggleAppearance,
                             onAppearanceOrigin = { appearanceOrigin = it },
                         )
                     }
                 } else {
-                    GlasmioMenu(
-                        expanded = menuExpanded,
-                        onExpandedChange = { menuExpanded = it },
-                        itemCount = GsOverflowItemCount,
-                        menuAnchorState = menuAnchor,
-                        externalAnchorBounds = menuAnchor.bounds,
-                        expandFromAnchor = Alignment.End,
-                        // See the note in GsBottomControls: the liquid morph waits
-                        // for a full screen surface before it draws anything.
-                        morphFromAnchor = false,
-                        anchor = {},
-                    ) { backdrop, close ->
-                        GsOverflowMenuItems(backdrop = backdrop, close = close, actions = actions)
-                    }
+                    GsToolbarOverflowMenu(
+                        overflow = overflow,
+                        menuAnchor = menuAnchor,
+                        actions = actions,
+                    )
                 }
+
+                if (search.active) {
+                    GsSearchOverlay(
+                        search = search,
+                        entries = searchIndex,
+                        onPick = { entry ->
+                            entry.onPick()
+                            search.close()
+                        },
+                        onDismiss = { search.close() },
+                        topInset = GsTopBarTopInset,
+                    )
+                }
+
+                GsSweepOverlay(state = sweep)
 
                 curtain?.let { active ->
                     GsAppearanceCurtain(curtain = active, onFinished = { curtain = null })

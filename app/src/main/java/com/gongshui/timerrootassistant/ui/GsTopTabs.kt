@@ -18,6 +18,8 @@ import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.EaseOut
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -32,6 +34,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.text.BasicText
+import androidx.compose.material3.Icon
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
@@ -120,11 +123,19 @@ object GsTopTabDefaults {
     val IndicatorHeight = 36.dp
     val ActionWidth = 54.dp
 
+    /** The width the search action takes at the trailing edge. */
+    val SearchActionWidth = 46.dp
+
     /** The bar hugs this width; a caller's smaller maximum width compresses its cells. */
     @Composable
-    fun <T> preferredWidth(items: List<GsTabEntry<T>>, showsSidebar: Boolean = false): Dp =
+    fun <T> preferredWidth(
+        items: List<GsTabEntry<T>>,
+        showsSidebar: Boolean = false,
+        showsSearch: Boolean = false,
+    ): Dp =
         tabBarMetrics(items).fold(ContentPadding * 2) { total, metrics -> total + metrics.cellWidth } +
-            if (showsSidebar) ActionWidth else 0.dp
+            (if (showsSidebar) ActionWidth else 0.dp) +
+            (if (showsSearch) SearchActionWidth else 0.dp)
 }
 
 /** One tab's natural geometry: the text it needs, and the cell it occupies. */
@@ -168,6 +179,10 @@ fun <T> GsTopTabs(
     onReselect: ((T) -> Unit)? = null,
     onSidebarToggle: (() -> Unit)? = null,
     sidebarToggleLabel: String = "显示侧边栏",
+    /** The trailing action that opens the search. */
+    onSearchClick: (() -> Unit)? = null,
+    /** The search is open, so the capsule steps aside for it. */
+    searchActive: Boolean = false,
     backdrop: Backdrop = LocalGlassBackdrop.current,
 ) {
     require(items.map { it.key }.distinct().size == items.size) { "Duplicate tab keys" }
@@ -197,7 +212,8 @@ fun <T> GsTopTabs(
     val metrics = tabBarMetrics(items)
     val naturalWidths = metrics.map { it.cellWidth }
     val sidebarWidth = if (onSidebarToggle != null) GsTopTabDefaults.ActionWidth else 0.dp
-    val naturalWidth = naturalWidths.fold(GsTopTabDefaults.ContentPadding * 2 + sidebarWidth) { total, width -> total + width }
+    val searchWidth = if (onSearchClick != null) GsTopTabDefaults.SearchActionWidth else 0.dp
+    val naturalWidth = naturalWidths.fold(GsTopTabDefaults.ContentPadding * 2 + sidebarWidth) { total, width -> total + width } + searchWidth
 
     BoxWithConstraints(
         modifier.width(naturalWidth).swipeBackExcluded().height(GsTopTabDefaults.Height)
@@ -243,7 +259,10 @@ fun <T> GsTopTabs(
         else minOf(with(density) { GsTopTabDefaults.ActionWidth.toPx() }, totalWidthPx / actionCount)
         val sidebarWidthPx = actionWidthPx
         val labelWidthsPx = naturalWidths.map { with(density) { it.toPx() } }
-        val labelSpace = (totalWidthPx - actionWidthPx * actionCount).coerceAtLeast(.001f)
+        val searchWidthPx = if (onSearchClick != null) {
+            minOf(with(density) { searchWidth.toPx() }, totalWidthPx / 2f)
+        } else 0f
+        val labelSpace = (totalWidthPx - actionWidthPx * actionCount - searchWidthPx).coerceAtLeast(.001f)
         val labelRatio = labelSpace / labelWidthsPx.sum().coerceAtLeast(1f)
         val widthsPx = labelWidthsPx.map { (it * labelRatio).coerceAtLeast(.001f) }
         // A cell that the toolbar squeezed shortens its label instead of cutting
@@ -360,6 +379,12 @@ fun <T> GsTopTabs(
             spring<Float>(damping, (4.0 * PI * PI / (response * response)).toFloat(), .001f)
         }
         val puff = animateFloatAsState(if (pressed) 1f else 0f, puffSpring, .001f, "Top tabs press")
+        // The search takes the capsule's place, so the capsule steps out of the way.
+        val searchFade by animateFloatAsState(
+            targetValue = if (searchActive) 0f else 1f,
+            animationSpec = tween(180),
+            label = "Top tabs search fade",
+        )
         fun panelScale(): Float = 1f + 16f * puff.value / longDimension
         val panelTransform = Modifier.graphicsLayer {
             translationX = panelOffset()
@@ -368,7 +393,7 @@ fun <T> GsTopTabs(
         }
         Box(Modifier.fillMaxSize().graphicsLayer {
                 translationX = panelOffset()
-                alpha = if (presentation.backgroundVisible()) 1f else 0f
+                alpha = (if (presentation.backgroundVisible()) 1f else 0f) * searchFade
             }
             .then(if (appearance.usesBackdrop) Modifier.layerBackdrop(trackBackdrop) else Modifier)
             .navigationGlassBackground(
@@ -420,9 +445,45 @@ fun <T> GsTopTabs(
                         })
                 }
             }
+            if (onSearchClick != null) {
+                // The search action sits at the trailing edge, behind a hairline.
+                Box(
+                    Modifier
+                        .width(with(density) { searchWidthPx.toDp() })
+                        .fillMaxHeight(),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Canvas(
+                        Modifier
+                            .fillMaxHeight()
+                            .width(1.dp)
+                            .align(Alignment.CenterStart),
+                    ) {
+                        drawRect(colors.separator)
+                    }
+                    Box(
+                        Modifier
+                            .size(38.dp)
+                            .clip(Capsule())
+                            .then(if (interactive && isInteractive) Modifier
+                                .semantics { contentDescription = "搜索" }
+                                .clickable(interactionSource = null, indication = null, role = Role.Button,
+                                    onClick = onSearchClick) else Modifier),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Icon(
+                            imageVector = GsIcons.Search,
+                            contentDescription = null,
+                            tint = colors.content,
+                            modifier = Modifier.size(17.dp),
+                        )
+                    }
+                }
+            }
         }
         Row(Modifier.fillMaxSize()
             .padding(GsTopTabDefaults.ContentPadding).clip(Capsule())
+            .graphicsLayer { alpha = searchFade }
             .then(panelTransform)) { Labels(interactive = true) }
 
         if (selectedIndex >= 0 && appearance.usesRefraction) Row(
@@ -438,6 +499,7 @@ fun <T> GsTopTabs(
                 val panelCenter = surfaceWidthPx / 2f
                 translationX = panelCenter + (center - panelCenter) * panelScale() + panelOffset() - size.width / 2f
                 translationY = GsTopTabDefaults.ContentPadding.toPx()
+                alpha = searchFade
             }.height(GsTopTabDefaults.IndicatorHeight).clearAndSetSemantics { }
                 .layout { measurable, constraints ->
                     val width = indicatorWidthPx

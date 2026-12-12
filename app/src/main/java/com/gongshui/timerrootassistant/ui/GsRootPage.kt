@@ -1,5 +1,8 @@
 package com.gongshui.timerrootassistant.ui
 
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
@@ -7,9 +10,13 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.unit.dp
 import com.kyant.capsule.ContinuousRoundedRectangle
@@ -31,6 +38,7 @@ internal fun GsPage(
     state: GsRootUiState,
     actions: GsRootActions,
     padding: PaddingValues,
+    sweep: GsSweepState,
 ) {
     GlasmioBackdropHost(
         modifier = Modifier.fillMaxSize(),
@@ -47,18 +55,39 @@ internal fun GsPage(
         },
         overlayContent = {
             CompositionLocalProvider(LocalBlurBackdrop provides LocalGlassBackdrop.current) {
+                val leaning = state.toast != null
+                val lean by animateFloatAsState(
+                    targetValue = if (leaning) 0.985f else 1f,
+                    animationSpec = spring(dampingRatio = 0.9f, stiffness = 260f),
+                    label = "Page lean",
+                )
                 Box(Modifier.fillMaxSize()) {
-                    when (state.tab) {
-                        GsTab.Root -> RootTab(state = state, actions = actions, padding = padding)
-                        GsTab.Device -> DeviceTab(state = state, actions = actions, padding = padding)
-                        GsTab.Settings -> SettingsTab(state = state, actions = actions, padding = padding)
+                    Box(
+                        Modifier
+                            .fillMaxSize()
+                            .graphicsLayer {
+                                scaleX = lean
+                                scaleY = lean
+                                transformOrigin = TransformOrigin(0.5f, 0f)
+                            },
+                    ) {
+                        when (state.tab) {
+                            GsTab.Root -> RootTab(state = state, actions = actions, padding = padding)
+                            GsTab.Device -> DeviceTab(state = state, actions = actions, padding = padding)
+                            GsTab.Settings -> SettingsTab(
+                                state = state,
+                                actions = actions,
+                                padding = padding,
+                                sweep = sweep,
+                            )
+                        }
                     }
                     if (state.toast != null) {
                         Toast(
                             text = state.toast,
                             modifier = Modifier
                                 .align(Alignment.TopCenter)
-                                .padding(top = 10.dp),
+                                .padding(top = GsTopBarTopInset + 52.dp),
                         )
                     }
                 }
@@ -67,11 +96,28 @@ internal fun GsPage(
     )
 }
 
+/**
+ * The toast.
+ *
+ * The page leans in towards it and it comes up out of that lean, the way a
+ * sheet of glass rises from the surface it was pressed into.
+ */
 @Composable
 internal fun Toast(text: String, modifier: Modifier = Modifier) {
     val colors = GlasmioTheme.colors
+    val appear = remember { Animatable(0f) }
+    LaunchedEffect(text) {
+        appear.snapTo(0f)
+        appear.animateTo(1f, spring(dampingRatio = 0.72f, stiffness = 380f))
+    }
     GlassSurface(
-        modifier = modifier,
+        modifier = modifier.graphicsLayer {
+            alpha = appear.value
+            val scale = 0.82f + 0.18f * appear.value
+            scaleX = scale
+            scaleY = scale
+            transformOrigin = TransformOrigin(0.5f, 0f)
+        },
         shape = ContinuousRoundedRectangle(22.dp),
     ) {
         Text(

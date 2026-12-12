@@ -21,15 +21,17 @@ import io.github.neoruaa.glasmio.ui.GlasmioMenu
  *
  * They keep the sides they had in the toolbar: the appearance switch on the
  * left, the overflow menu on the right. The menu is anchored to its own
- * button, so the sheet grows out of the control that opened it instead of
- * appearing somewhere else.
+ * button and grows out of the control that opened it.
+ *
+ * The menu's own flag lives in [overflow] instead of in the application
+ * state, so opening it repaints the menu alone and leaves the page, its
+ * wallpaper and the navigation shell exactly as they were.
  */
 @Composable
 internal fun GsBottomControls(
     state: GsRootUiState,
     actions: GsRootActions,
-    menuExpanded: Boolean,
-    onMenuExpandedChange: (Boolean) -> Unit,
+    overflow: GsOverflowState,
     onToggleAppearance: () -> Unit,
     onAppearanceOrigin: (Offset) -> Unit,
     modifier: Modifier = Modifier,
@@ -51,15 +53,12 @@ internal fun GsBottomControls(
             )
         }
         GlasmioMenu(
-            expanded = menuExpanded,
-            onExpandedChange = onMenuExpandedChange,
+            expanded = overflow.expanded,
+            onExpandedChange = { overflow.expanded = it },
             itemCount = GsOverflowItemCount,
             expandFromAnchor = Alignment.End,
-            // The liquid morph opens the sheet in a full screen window and waits for
-            // the native surface before anything is drawn.  On a panel this size that
-            // wait reads as a dead second, so the menu opens in its own window right
-            // away, still anchored to this button.
-            morphFromAnchor = false,
+            // The liquid morph: the sheet grows out of the button that opened it.
+            morphFromAnchor = true,
             anchor = { openMenu ->
                 GlasmioIconButton(onClick = openMenu) {
                     Icon(

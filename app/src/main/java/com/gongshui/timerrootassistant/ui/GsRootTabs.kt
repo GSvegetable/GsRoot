@@ -84,6 +84,7 @@ fun SettingsTab(
     state: GsRootUiState,
     actions: GsRootActions,
     padding: PaddingValues,
+    sweep: GsSweepState,
 ) {
     val colors = GlasmioTheme.colors
     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
@@ -126,6 +127,11 @@ fun SettingsTab(
                 GlasmioListRow(title = "版本", detail = state.versionName, showTopSeparator = false)
                 GlasmioListRow(title = "利用载荷", detail = "timer_vivo19")
                 GlasmioListRow(title = "内核 profile", detail = "V19.1 · iPA2453")
+                GlasmioListRow(
+                    title = "查看版本更新",
+                    detail = "比较目录中的最新构建",
+                    onClick = { actions.checkVersionUpdate() },
+                )
             }
             GlasmioGroupedTableFooter("载荷与 profile 的 md5 由 CI 与设备端各校验一次。")
 
@@ -145,10 +151,18 @@ fun SettingsTab(
             GlasmioSectionTitle("设备")
             GlasmioGroupedList(Modifier.fillMaxWidth()) {
                 GlasmioListRow(
+                    title = "状态强制刷新",
+                    detail = "重新采集设备状态",
+                    onClick = {
+                        sweep.trigger()
+                        actions.forceRefreshState()
+                    },
+                    showTopSeparator = false,
+                )
+                GlasmioListRow(
                     title = "检查现有 Root 通道",
                     detail = "只读",
                     onClick = { actions.checkRootChannel() },
-                    showTopSeparator = false,
                 )
                 GlasmioListRow(
                     title = "重启设备",
