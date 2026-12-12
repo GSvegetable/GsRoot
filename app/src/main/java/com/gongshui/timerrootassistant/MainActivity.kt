@@ -573,7 +573,8 @@ class MainActivity : ComponentActivity(), GsRootActions {
     override fun forceRefreshState() {
         runDiagnostics()
         refreshShizukuStatus()
-        showToast("状态已刷新")
+        // The wave is the feedback; the note lands once the wave has passed.
+        toastHandler.postDelayed({ showToast("状态已刷新") }, 760)
     }
 
     override fun shareReport() {
