@@ -181,7 +181,9 @@ private fun GsPageHandover(
                     Box(Modifier.graphicsLayer { alpha = 0f }) { navigation() }
                 },
                 modifier = Modifier.graphicsLayer {
-                    alpha = (1f - handover.value * 1.7f).coerceIn(0f, 1f)
+                    // The two pages dissolve into each other, so the content
+                    // never blinks out in the middle of the switch.
+                    alpha = 1f - handover.value
                     translationX = -GsPageHandoverShift.toPx() * handover.value
                 },
             )
@@ -195,9 +197,8 @@ private fun GsPageHandover(
             onOpenCatalogue = onOpenCatalogue,
             navigation = navigation,
             modifier = Modifier.graphicsLayer {
-                val arrival = ((handover.value - 0.2f) / 0.8f).coerceIn(0f, 1f)
-                alpha = arrival
-                translationX = GsPageHandoverShift.toPx() * (1f - arrival)
+                alpha = handover.value
+                translationX = GsPageHandoverShift.toPx() * (1f - handover.value)
             },
         )
     }
