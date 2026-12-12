@@ -18,6 +18,9 @@ internal fun gsGlassColors(isDark: Boolean): GlassColors {
     val base = defaultGlassColors(isDark)
     return base.copy(
         accent = if (isDark) Color(0xFF7FADE8) else Color(0xFF234A78),
+        // Prominent buttons use this surface rather than the accent tint.
+        // Keep the primary action in the same deep-blue identity as the app.
+        prominentContainer = Color(0xFF234A78),
         container = base.container.copy(alpha = if (isDark) 0.40f else 0.46f),
     )
 }
