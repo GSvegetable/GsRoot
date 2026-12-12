@@ -326,9 +326,22 @@ fun <T> GsTopTabs(
                 },
             )
         }
-        val indicatorWidthPx by remember(animation) {
-            derivedStateOf { animation.widthPx.roundToInt().coerceAtLeast(1) }
+        val searchCenterPx = if (isLtr) {
+            surfaceWidthPx - paddingPx - searchWidthPx / 2f
+        } else {
+            paddingPx + searchWidthPx / 2f
         }
+        val indicatorCenterAnimated by animateFloatAsState(
+            targetValue = if (searchActive) searchCenterPx else animation.centerPx,
+            animationSpec = spring(dampingRatio = 0.78f, stiffness = 420f),
+            label = "Navigation bubble to search",
+        )
+        val indicatorWidthAnimated by animateFloatAsState(
+            targetValue = if (searchActive) with(density) { 38.dp.toPx() } else animation.widthPx,
+            animationSpec = spring(dampingRatio = 0.78f, stiffness = 420f),
+            label = "Navigation bubble width",
+        )
+        val indicatorWidthPx = indicatorWidthAnimated.roundToInt().coerceAtLeast(1)
         var previousSelection by remember(animation) { mutableIntStateOf(selectedIndex) }
         LaunchedEffect(animation, isInteractive, selectedIndex, centers, widthsPx) {
             val selectionChanged = previousSelection != selectedIndex
@@ -453,14 +466,6 @@ fun <T> GsTopTabs(
                         .fillMaxHeight(),
                     contentAlignment = Alignment.Center,
                 ) {
-                    Canvas(
-                        Modifier
-                            .fillMaxHeight()
-                            .width(1.dp)
-                            .align(Alignment.CenterStart),
-                    ) {
-                        drawRect(colors.separator)
-                    }
                     Box(
                         Modifier
                             .size(38.dp)
@@ -495,11 +500,13 @@ fun <T> GsTopTabs(
 
         if (selectedIndex >= 0) Box(
             Modifier.align(AbsoluteAlignment.TopLeft).graphicsLayer {
-                val center = if (isLtr) paddingPx + animation.centerPx else surfaceWidthPx - paddingPx - animation.centerPx
+                val center = if (searchActive) indicatorCenterAnimated else {
+                    if (isLtr) paddingPx + indicatorCenterAnimated else surfaceWidthPx - paddingPx - indicatorCenterAnimated
+                }
                 val panelCenter = surfaceWidthPx / 2f
                 translationX = panelCenter + (center - panelCenter) * panelScale() + panelOffset() - size.width / 2f
                 translationY = GsTopTabDefaults.ContentPadding.toPx()
-                alpha = searchFade
+                alpha = if (searchActive) 1f else searchFade
             }.height(GsTopTabDefaults.IndicatorHeight).clearAndSetSemantics { }
                 .layout { measurable, constraints ->
                     val width = indicatorWidthPx
