@@ -187,10 +187,17 @@ private fun GsSidebarHeader(
                 .padding(horizontal = 16.dp),
             contentAlignment = Alignment.CenterStart,
         ) {
-            AnimatedVisibility(visible = !searchOpen, enter = fadeIn(), exit = fadeOut()) {
-                Text(text = GsPayloadCatalogue.CVE, style = IosTypography.title3.copy(fontWeight = FontWeight.Bold, letterSpacing = (-0.35).sp), color = colors.content, maxLines = 1)
-            }
-            AnimatedVisibility(visible = searchOpen, enter = fadeIn(), exit = fadeOut()) {
+            if (!searchOpen) {
+                Text(
+                    text = GsPayloadCatalogue.CVE,
+                    style = IosTypography.title3.copy(
+                        fontWeight = FontWeight.Bold,
+                        letterSpacing = (-0.35).sp,
+                    ),
+                    color = colors.content,
+                    maxLines = 1,
+                )
+            } else {
                 BasicTextField(
                     value = query,
                     onValueChange = onQueryChange,
@@ -201,7 +208,12 @@ private fun GsSidebarHeader(
                     keyboardActions = KeyboardActions(onSearch = { keyboard?.hide() }),
                     modifier = Modifier.fillMaxWidth().focusRequester(focusRequester),
                     decorationBox = { inner ->
-                        if (query.isEmpty()) Text("搜索版本号或版本说明", style = IosTypography.body, color = colors.tertiaryContent, maxLines = 1)
+                        if (query.isEmpty()) Text(
+                            "搜索版本号或版本说明",
+                            style = IosTypography.body,
+                            color = colors.tertiaryContent,
+                            maxLines = 1,
+                        )
                         inner()
                     },
                 )
