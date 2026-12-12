@@ -123,50 +123,19 @@ internal fun GsSidebar(
 @Composable
 private fun GsSidebarHeader(state: GsRootUiState) {
     val colors = GlasmioTheme.colors
-    val version = state.payloadVersion
     Column(
         Modifier
             .fillMaxWidth()
-            .padding(start = 12.dp, end = 12.dp, top = 16.dp, bottom = 12.dp),
+            .padding(start = 12.dp, end = 12.dp, top = 20.dp, bottom = 16.dp),
     ) {
         Text(
             text = GsPayloadCatalogue.CVE,
-            style = IosTypography.caption1.copy(letterSpacing = 1.4.sp),
-            color = colors.secondaryContent,
-        )
-        Spacer(Modifier.height(3.dp))
-        Text(
-            text = "内核利用链",
-            style = IosTypography.title3,
+            style = IosTypography.title2.copy(
+                fontWeight = FontWeight.Bold,
+                letterSpacing = (-0.35).sp,
+            ),
             color = colors.content,
-        )
-        Spacer(Modifier.height(12.dp))
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(
-                text = version.label,
-                style = IosTypography.headline,
-                color = colors.accent,
-            )
-            Spacer(Modifier.width(8.dp))
-            Text(
-                text = version.status.label,
-                style = IosTypography.footnote,
-                color = colors.secondaryContent,
-            )
-        }
-        Spacer(Modifier.height(2.dp))
-        Text(
-            text = version.note,
-            style = IosTypography.footnote,
-            color = colors.secondaryContent,
-            maxLines = 2,
-        )
-        Spacer(Modifier.height(14.dp))
-        Box(
-            Modifier
-                .fillMaxWidth()
-                .height(0.5.dp)
-                .background(colors.separator),
+            maxLines = 1,
         )
     }
 }
@@ -179,10 +148,9 @@ private data class GsVersionGroup(
 )
 
 /**
- * The catalogue, cut into the runs of builds that share a command line.
- *
- * Each family of builds is halved, so a folded section never hides more than
- * a dozen entries.
+ * The catalogue is grouped by execution profile, then split into readable
+ * ranges. The labels describe the technical path without upstream/downstream
+ * jargon.
  */
 private val GsVersionGroups: List<GsVersionGroup> = buildList {
     GsPayloadCatalogue.versions
