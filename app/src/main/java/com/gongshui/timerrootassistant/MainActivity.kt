@@ -10,6 +10,8 @@ import android.os.Build
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
+import android.os.SystemClock
+import android.view.ViewTreeObserver
 import android.content.IntentFilter
 import android.provider.Settings
 import androidx.activity.ComponentActivity
@@ -17,6 +19,7 @@ import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.core.content.ContextCompat
+import androidx.core.view.ViewCompat
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
@@ -154,6 +157,15 @@ class MainActivity : ComponentActivity(), GsRootActions {
             hide(WindowInsetsCompat.Type.statusBars())
             systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
         }
+        // The hide call above reaches the window manager asynchronously, so
+        // without a gate the first frames are laid out as if the status bar
+        // were still there; when the hide lands the insets are dispatched
+        // again, and some builds correct them once more. The interface then
+        // visibly drops and rises a couple of times over the first seconds.
+        // Holding the splash screen until the bar is really gone and the
+        // insets have stopped moving hands the first drawn frame the settled
+        // values, so the layout never jumps.
+        holdSplashUntilBarsSettle()
 
         setContent {
             val isDark = when (appearanceMode) {
@@ -671,7 +683,41 @@ class MainActivity : ComponentActivity(), GsRootActions {
             "不可用"
         }
 
+    /**
+     * Keeps the splash screen on screen until the hidden status bar is actually
+     * reflected in the window insets and those insets hold the same values for
+     * two layout passes. The safety timeout keeps a build that never settles
+     * from freezing the launch; it only re-exposes the jump, nothing worse.
+     */
+    private fun holdSplashUntilBarsSettle() {
+        val startedAt = SystemClock.elapsedRealtime()
+        var lastSignature = Int.MIN_VALUE
+        val observer = window.decorView.viewTreeObserver
+        val listener = object : ViewTreeObserver.OnPreDrawListener {
+            override fun onPreDraw(): Boolean {
+                val root = ViewCompat.getRootWindowInsets(window.decorView)
+                val statusBarGone = root == null ||
+                    !root.isVisible(WindowInsetsCompat.Type.statusBars())
+                val bars = root?.getInsets(
+                    WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout(),
+                )
+                val signature = ((bars?.top ?: 0) * 31 + (bars?.bottom ?: 0) * 17 +
+                    (bars?.left ?: 0) * 7 + (bars?.right ?: 0))
+                val insetsStable = root != null && signature == lastSignature
+                val timedOut = SystemClock.elapsedRealtime() - startedAt > SPLASH_SETTLE_TIMEOUT_MS
+                lastSignature = signature
+                if (timedOut || (statusBarGone && insetsStable)) {
+                    observer.removeOnPreDrawListener(this)
+                    return true
+                }
+                return false
+            }
+        }
+        observer.addOnPreDrawListener(listener)
+    }
+
     companion object {
         private const val PREFS_NAME = "gsroot_preferences"
+        private const val SPLASH_SETTLE_TIMEOUT_MS = 800L
     }
 }
