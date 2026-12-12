@@ -37,8 +37,10 @@ fun DeviceTab(
     state: GsRootUiState,
     actions: GsRootActions,
     padding: PaddingValues,
+    navigation: @Composable () -> Unit,
 ) {
     val colors = GlasmioTheme.colors
+    val compact = rememberGsLayout() == GsLayout.Compact
     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
         Column(
             modifier = Modifier
@@ -49,6 +51,11 @@ fun DeviceTab(
                 .padding(padding)
                 .padding(bottom = gsPageBottomPadding()),
         ) {
+            if (compact) {
+                // A phone has no toolbar: the capsule belongs to the page.
+                navigation()
+                Spacer(Modifier.height(20.dp))
+            }
             Text(
                 text = "只读信息，来自系统公开属性。",
                 style = IosTypography.subheadline,
@@ -85,8 +92,10 @@ internal fun SettingsTab(
     actions: GsRootActions,
     padding: PaddingValues,
     sweep: GsSweepState,
+    navigation: @Composable () -> Unit,
 ) {
     val colors = GlasmioTheme.colors
+    val compact = rememberGsLayout() == GsLayout.Compact
     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
         Column(
             modifier = Modifier
@@ -97,7 +106,13 @@ internal fun SettingsTab(
                 .padding(padding)
                 .padding(bottom = gsPageBottomPadding()),
         ) {
-            Spacer(Modifier.height(22.dp))
+            if (compact) {
+                // A phone has no toolbar: the capsule belongs to the page.
+                navigation()
+                Spacer(Modifier.height(20.dp))
+            } else {
+                Spacer(Modifier.height(22.dp))
+            }
 
             GlasmioSectionTitle("外观")
             GlasmioGroupedList(Modifier.fillMaxWidth()) {

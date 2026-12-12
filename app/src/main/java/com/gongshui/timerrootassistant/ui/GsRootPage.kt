@@ -44,6 +44,8 @@ internal fun GsPage(
     onBackgroundTap: (() -> Unit)?,
     /** Opens the primary column on the catalogue of builds. */
     onOpenCatalogue: () -> Unit,
+    /** The navigation capsule. A phone draws it inside the page, under the title. */
+    navigation: @Composable () -> Unit,
 ) {
     GlasmioBackdropHost(
         modifier = Modifier.fillMaxSize(),
@@ -92,13 +94,20 @@ internal fun GsPage(
                                 actions = actions,
                                 padding = padding,
                                 onOpenCatalogue = onOpenCatalogue,
+                                navigation = navigation,
                             )
-                            GsTab.Device -> DeviceTab(state = state, actions = actions, padding = padding)
+                            GsTab.Device -> DeviceTab(
+                                state = state,
+                                actions = actions,
+                                padding = padding,
+                                navigation = navigation,
+                            )
                             GsTab.Settings -> SettingsTab(
                                 state = state,
                                 actions = actions,
                                 padding = padding,
                                 sweep = sweep,
+                                navigation = navigation,
                             )
                         }
                     }
@@ -107,7 +116,13 @@ internal fun GsPage(
                             text = state.toast,
                             modifier = Modifier
                                 .align(Alignment.TopCenter)
-                                .padding(top = GsTopBarTopInset + 52.dp),
+                                .padding(
+                                    top = if (rememberGsLayout() == GsLayout.Compact) {
+                                        GsCompactCapsuleOffset + 58.dp
+                                    } else {
+                                        GsTopBarTopInset + 52.dp
+                                    },
+                                ),
                         )
                     }
                 }

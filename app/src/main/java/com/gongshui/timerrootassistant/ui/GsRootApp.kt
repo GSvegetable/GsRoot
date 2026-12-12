@@ -1,6 +1,7 @@
 package com.gongshui.timerrootassistant.ui
 
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.navigationBarsPadding
@@ -19,6 +20,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import io.github.neoruaa.glasmio.core.GlasmioTheme
 import io.github.neoruaa.glasmio.core.IosPageHorizontalPadding
@@ -104,23 +106,13 @@ fun GsRootApp(
                     )
                 },
             ) {
-                GlasmioNavigationScaffold(
-                    motion = headerMotion,
-                    contentBackdrop = navigationBackdrop,
-                    header = { entryKey ->
-                        key(entryKey) {
-                            gsHeaderSpec(
-                                state = state,
-                                actions = actions,
-                                menuAnchor = menuAnchor,
-                                onOpenMenu = { overflow.expanded = true },
-                                compact = compact,
-                                onToggleAppearance = toggleAppearance,
-                                onAppearanceOrigin = { appearanceOrigin = it },
-                            )
-                        }
-                    },
-                    topBar = { availableWidth ->
+                // A tablet keeps the capsule in the framework's toolbar. A phone
+                // has no toolbar at all: the capsule belongs to the page, and the
+                // page puts it under the title.
+                val topBarSlot: (@Composable (Dp) -> Unit)? = if (compact) {
+                    null
+                } else {
+                    { availableWidth ->
                         GsTopTabs(
                             items = entries,
                             selectedKey = state.tab,
@@ -137,7 +129,25 @@ fun GsRootApp(
                                     adaptive.tabBarBounds.value = it.boundsInWindow()
                                 },
                         )
+                    }
+                }
+                GlasmioNavigationScaffold(
+                    motion = headerMotion,
+                    contentBackdrop = navigationBackdrop,
+                    header = { entryKey ->
+                        key(entryKey) {
+                            gsHeaderSpec(
+                                state = state,
+                                actions = actions,
+                                menuAnchor = menuAnchor,
+                                onOpenMenu = { overflow.expanded = true },
+                                compact = compact,
+                                onToggleAppearance = toggleAppearance,
+                                onAppearanceOrigin = { appearanceOrigin = it },
+                            )
+                        }
                     },
+                    topBar = topBarSlot,
                     topBarPreferredWidth = minOf(
                         560.dp,
                         GsTopTabDefaults.preferredWidth(
@@ -150,8 +160,30 @@ fun GsRootApp(
                     GsPage(
                         state = state,
                         actions = actions,
-                        padding = padding,
+                        padding = gsPagePadding(padding),
                         sweep = sweep,
+                        navigation = {
+                            // On a phone the page owns the capsule, so it is drawn
+                            // here rather than in the toolbar.
+                            if (compact) {
+                                BoxWithConstraints {
+                                    GsTopTabs(
+                                        items = entries,
+                                        selectedKey = state.tab,
+                                        onSelected = { actions.selectTab(it) },
+                                        onSidebarToggle = { adaptive.toggleSidebar() },
+                                        sidebarToggleLabel = if (adaptive.sidebarExpanded) "隐藏侧栏" else "显示侧栏",
+                                        onSearchClick = { search.open() },
+                                        searchActive = search.active,
+                                        modifier = Modifier
+                                            .widthIn(max = minOf(560.dp, maxWidth))
+                                            .onGloballyPositioned {
+                                                adaptive.tabBarBounds.value = it.boundsInWindow()
+                                            },
+                                    )
+                                }
+                            }
+                        },
                         // A tap that no control took folds the column back away.
                         onBackgroundTap = if (adaptive.sidebarExpanded) {
                             { adaptive.sidebarExpanded = false }
@@ -220,7 +252,9 @@ fun GsRootApp(
                             search.close()
                         },
                         onDismiss = { search.close() },
-                        topInset = GsTopBarTopInset,
+                        // The phone's capsule sits under the title, so the search
+                        // takes that place instead of the top of the window.
+                        topInset = if (compact) GsCompactCapsuleOffset else GsTopBarTopInset,
                     )
                 }
 

@@ -1,20 +1,10 @@
 package com.gongshui.timerrootassistant.ui
 
-import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.core.spring
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.scaleIn
-import androidx.compose.animation.scaleOut
-import androidx.compose.animation.slideInVertically
-import androidx.compose.animation.slideOutVertically
-import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
@@ -23,7 +13,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
@@ -37,12 +26,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.gongshui.timerrootassistant.root.GsPayloadCatalogue
-import com.gongshui.timerrootassistant.root.GsPayloadVersion
-import com.kyant.capsule.ContinuousRoundedRectangle
 import io.github.neoruaa.glasmio.core.GlassColors
 import io.github.neoruaa.glasmio.core.GlasmioTheme
 import io.github.neoruaa.glasmio.core.IosTypography
@@ -62,8 +47,10 @@ fun RootTab(
     actions: GsRootActions,
     padding: PaddingValues,
     onOpenCatalogue: () -> Unit,
+    navigation: @Composable () -> Unit,
 ) {
     val colors = GlasmioTheme.colors
+    val compact = rememberGsLayout() == GsLayout.Compact
     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
         Column(
             modifier = Modifier
@@ -74,33 +61,36 @@ fun RootTab(
                 .padding(padding)
                 .padding(bottom = gsPageBottomPadding()),
         ) {
-            Row(
+            Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(top = 2.dp, bottom = 2.dp),
-                verticalAlignment = Alignment.Top,
+                    .padding(top = 2.dp),
             ) {
-                Column(Modifier.weight(1f)) {
-                    Text(
-                        text = "GsRoot",
-                        fontFamily = gsDisplayFont(),
-                        fontWeight = androidx.compose.ui.text.font.FontWeight.Black,
-                        fontSize = 32.sp,
-                        letterSpacing = (-1.1).sp,
-                        lineHeight = 36.sp,
-                        color = colors.content,
-                    )
-                    Spacer(Modifier.height(3.dp))
-                    Text(
-                        text = "APP v${state.versionName}  ·  版本目录 ${state.payloadVersion.label}",
-                        style = IosTypography.caption1,
-                        color = colors.secondaryContent,
-                    )
-                }
-                Spacer(Modifier.width(10.dp))
-                VersionBadge(version = state.payloadVersion)
+                Text(
+                    text = "GsRoot",
+                    fontFamily = gsDisplayFont(),
+                    fontWeight = androidx.compose.ui.text.font.FontWeight.Black,
+                    fontSize = 38.sp,
+                    letterSpacing = (-1.4).sp,
+                    lineHeight = 44.sp,
+                    color = colors.content,
+                )
+                Spacer(Modifier.height(2.dp))
+                Text(
+                    text = "v${state.versionName}",
+                    style = IosTypography.caption1.copy(letterSpacing = 0.4.sp),
+                    color = colors.secondaryContent,
+                )
             }
-            Spacer(Modifier.height(18.dp))
+            if (compact) {
+                // A phone has no toolbar: the capsule belongs to the page, and
+                // the page puts it under the title.
+                Spacer(Modifier.height(14.dp))
+                navigation()
+                Spacer(Modifier.height(20.dp))
+            } else {
+                Spacer(Modifier.height(18.dp))
+            }
             GlasmioGroupedList(Modifier.fillMaxWidth()) {
                 GlasmioListRow(
                     title = "选择版本号",
@@ -126,49 +116,6 @@ fun RootTab(
             PrimaryAction(state = state, actions = actions)
             Spacer(Modifier.height(10.dp))
             TertiaryAction(state = state, actions = actions)
-        }
-    }
-}
-
-/**
- * The classification and the build that is armed.
- *
- * The number travels when it changes: the old one leaves upwards and the new
- * one arrives from below, the way a counter rolls over.
- */
-@Composable
-private fun VersionBadge(version: GsPayloadVersion) {
-    val colors = GlasmioTheme.colors
-    Row(
-        modifier = Modifier
-            .clip(ContinuousRoundedRectangle(12.dp))
-            .background(colors.container)
-            .padding(start = 10.dp, end = 10.dp, top = 6.dp, bottom = 6.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Text(
-            text = GsPayloadCatalogue.CVE,
-            style = IosTypography.caption1.copy(letterSpacing = 0.6.sp),
-            color = colors.secondaryContent,
-        )
-        Spacer(Modifier.width(8.dp))
-        AnimatedContent(
-            targetState = version.label.removePrefix("v"),
-            transitionSpec = {
-                val slide = spring<IntOffset>(dampingRatio = 0.78f, stiffness = 420f)
-                val grow = spring<Float>(dampingRatio = 0.78f, stiffness = 420f)
-                (slideInVertically(slide) { height -> height / 2 } + fadeIn() +
-                    scaleIn(initialScale = 0.86f, animationSpec = grow)) togetherWith
-                    (slideOutVertically(slide) { height -> -height / 2 } + fadeOut() +
-                        scaleOut(targetScale = 0.86f, animationSpec = grow))
-            },
-            label = "Version number",
-        ) { number ->
-            Text(
-                text = number,
-                style = IosTypography.headline,
-                color = colors.accent,
-            )
         }
     }
 }
