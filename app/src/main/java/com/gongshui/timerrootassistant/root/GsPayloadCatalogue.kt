@@ -498,14 +498,14 @@ object GsPayloadCatalogue {
 /** The label the interface shows for a build's status. */
 val GsPayloadStatus.label: String
     get() = when (this) {
-        GsPayloadStatus.Verified -> "实测通过"
-        GsPayloadStatus.Tested -> "已上机"
-        GsPayloadStatus.Built -> "未上机"
+        GsPayloadStatus.Verified -> "实机验证"
+        GsPayloadStatus.Tested -> "实机测试"
+        GsPayloadStatus.Built -> "已构建"
     }
 
 /** How the build is invoked on the device. */
 val GsPayloadMode.label: String
     get() = when (this) {
-        GsPayloadMode.Protocol -> "自带 Profile"
-        GsPayloadMode.Upstream -> "上游实现"
+        GsPayloadMode.Protocol -> "专用配置 · 协议执行"
+        GsPayloadMode.Upstream -> "内置配置 · 标准执行"
     }
