@@ -21,7 +21,6 @@ import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInWindow
-import androidx.compose.ui.unit.IntSize
 import kotlin.math.hypot
 
 /** One appearance change: where it started and what it covered. */
@@ -47,7 +46,6 @@ internal fun GsAppearanceCurtain(
     modifier: Modifier = Modifier,
 ) {
     val progress = remember { Animatable(0f) }
-    var size by remember { mutableStateOf(IntSize.Zero) }
     var windowOrigin by remember { mutableStateOf(Offset.Zero) }
     LaunchedEffect(curtain) {
         progress.snapTo(0f)
@@ -58,10 +56,7 @@ internal fun GsAppearanceCurtain(
         modifier
             .fillMaxSize()
             .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
-            .onGloballyPositioned {
-                windowOrigin = it.positionInWindow()
-                size = it.size
-            },
+            .onGloballyPositioned { windowOrigin = it.positionInWindow() },
     ) {
         Canvas(Modifier.fillMaxSize()) {
             drawRect(curtain.tint)
