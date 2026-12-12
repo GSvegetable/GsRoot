@@ -173,6 +173,7 @@ private fun GsSidebarSheet(maxWidth: Dp, maxHeight: Dp) {
             .drawPlainBackdrop(
                 backdrop = LocalGlassBackdrop.current,
                 shape = { ContinuousRoundedRectangle(radius) },
+                effects = {},
                 onDrawSurface = { drawRect(colors.elevatedBackground) },
             ),
     )
@@ -231,8 +232,10 @@ private fun GsSidebarDestinations(
     var rowTops by remember { mutableStateOf(List(tabs.size) { 0f }) }
     var rowHeight by remember { mutableFloatStateOf(0f) }
     var firstRowTop by remember { mutableFloatStateOf(0f) }
-    var placed by remember { mutableStateOf(false) }
-    val indicator = remember { Animatable(0f) }
+    // Where the lens stands: a finger moves it outright, a spring settles it.
+    var indicatorY by remember { mutableFloatStateOf(0f) }
+    var settleTarget by remember { mutableStateOf<Float?>(null) }
+    val settle = remember { Animatable(0f) }
     val lift = remember { Animatable(0f) }
     var dragging by remember { mutableStateOf(false) }
     var preview by remember { mutableStateOf<Int?>(null) }
@@ -254,11 +257,18 @@ private fun GsSidebarDestinations(
     // The lens rests on the chosen destination unless a finger holds it.
     LaunchedEffect(selected, dragging, rowTops) {
         if (!dragging) {
-            indicator.animateTo(
-                rowTops.getOrElse(selected) { 0f },
-                spring(dampingRatio = 0.82f, stiffness = 460f),
-            )
+            settleTarget = rowTops.getOrElse(selected) { 0f }
         }
+    }
+    // The spring that carries the lens home.
+    LaunchedEffect(settleTarget) {
+        val target = settleTarget ?: return@LaunchedEffect
+        settle.snapTo(indicatorY)
+        settle.animateTo(
+            target,
+            spring(dampingRatio = 0.82f, stiffness = 460f),
+        ) { value -> indicatorY = value }
+        settleTarget = null
     }
     LaunchedEffect(dragging) {
         lift.animateTo(
@@ -274,22 +284,25 @@ private fun GsSidebarDestinations(
                 detectVerticalDragGestures(
                     onDragStart = {
                         dragging = true
-                        preview = indexAt(indicator.value + rowHeight / 2f)
+                        preview = indexAt(indicatorY + rowHeight / 2f)
                     },
                     onDragCancel = {
                         dragging = false
                         preview = null
                     },
                     onDragEnd = {
-                        val index = preview ?: indexAt(indicator.value + rowHeight / 2f)
+                        val index = preview ?: indexAt(indicatorY + rowHeight / 2f)
                         dragging = false
                         preview = null
                         onSelected(tabs[index.coerceIn(0, tabs.lastIndex)])
                     },
                     onVerticalDrag = { _, amount ->
-                        val travel = (indicator.value - amount)
+                        // The lens follows the finger outright; the spring is
+                        // cancelled until the finger lets go.
+                        settleTarget = null
+                        val travel = (indicatorY - amount)
                             .coerceIn(0f, rowTops.lastOrNull() ?: 0f)
-                        indicator.snapTo(travel)
+                        indicatorY = travel
                         preview = indexAt(travel + rowHeight / 2f)
                     },
                 )
@@ -308,10 +321,6 @@ private fun GsSidebarDestinations(
                             firstRowTop = top
                             rowHeight = coordinates.size.height.toFloat()
                             rowTops = rowTops.toMutableList().also { it[0] = 0f }
-                            if (!placed) {
-                                placed = true
-                                indicator.snapTo(0f)
-                            }
                         } else {
                             rowTops = rowTops.toMutableList().also {
                                 it[index] = top - firstRowTop
@@ -351,7 +360,7 @@ private fun GsSidebarDestinations(
         if (rowHeight > 0f) {
             Box(
                 Modifier
-                    .offset { IntOffset(0, indicator.value.roundToInt()) }
+                    .offset { IntOffset(0, indicatorY.roundToInt()) }
                     .fillMaxWidth()
                     .height(with(density) { rowHeight.toDp() })
                     .padding(horizontal = 2.dp)
