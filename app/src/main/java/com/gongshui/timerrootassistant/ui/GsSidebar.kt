@@ -47,6 +47,8 @@ import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
+import androidx.compose.foundation.border
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -175,14 +177,16 @@ private fun GsSidebarHeader(
         label = "CVE pill search flip",
     )
     Row(
-        modifier = Modifier.fillMaxWidth().padding(start = 8.dp, end = 8.dp, top = 18.dp, bottom = 16.dp),
+        modifier = Modifier.fillMaxWidth().padding(start = 8.dp, end = 8.dp, top = 18.dp, bottom = 22.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         Box(
             modifier = Modifier.weight(1f).height(44.dp)
+                .shadow(10.dp, RoundedCornerShape(50.dp))
                 .clip(RoundedCornerShape(50.dp))
                 .background(colors.container.copy(alpha = 0.92f))
+                .border(1.dp, colors.content.copy(alpha = 0.10f), RoundedCornerShape(50.dp))
                 .graphicsLayer { rotationZ = spin; cameraDistance = 24 * density }
                 .padding(horizontal = 16.dp),
             contentAlignment = Alignment.CenterStart,
@@ -219,7 +223,7 @@ private fun GsSidebarHeader(
                 )
             }
         }
-        Box(Modifier.size(44.dp).clip(RoundedCornerShape(50.dp)).background(colors.container.copy(alpha = 0.92f)).clickable { onSearchClick() }, contentAlignment = Alignment.Center) {
+        Box(Modifier.size(44.dp).shadow(10.dp, RoundedCornerShape(50.dp)).clip(RoundedCornerShape(50.dp)).background(colors.container.copy(alpha = 0.92f)).border(1.dp, colors.content.copy(alpha = 0.10f), RoundedCornerShape(50.dp)).clickable { onSearchClick() }, contentAlignment = Alignment.Center) {
             Icon(imageVector = if (searchOpen) GsIcons.Close else GsIcons.Search, contentDescription = if (searchOpen) "关闭版本搜索" else "搜索版本", tint = colors.content, modifier = Modifier.size(19.dp))
         }
     }
