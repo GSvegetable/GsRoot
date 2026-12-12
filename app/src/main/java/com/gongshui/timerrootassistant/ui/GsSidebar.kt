@@ -3,7 +3,6 @@ package com.gongshui.timerrootassistant.ui
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
@@ -24,7 +23,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.weight
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -104,12 +102,7 @@ internal fun GsSidebar(
             onQueryChange = { versionQuery = it },
             onSearchClick = {
                 versionSearchOpen = !versionSearchOpen
-                if (versionSearchOpen) {
-                    LaunchedEffect(Unit) { }
-                } else {
-                    versionQuery = ""
-                    keyboard?.hide()
-                }
+                if (versionSearchOpen) versionQuery = ""
             },
             focusRequester = focusRequester,
         )
@@ -180,15 +173,18 @@ private fun GsSidebarHeader(
 ) {
     val colors = GlasmioTheme.colors
     val keyboard = LocalSoftwareKeyboardController.current
+    LaunchedEffect(searchOpen) {
+        if (searchOpen) {
+            focusRequester.requestFocus()
+            keyboard?.show()
+        } else {
+            keyboard?.hide()
+        }
+    }
     val spin by animateFloatAsState(
         targetValue = if (searchOpen) 360f else 0f,
         animationSpec = spring(dampingRatio = 0.72f, stiffness = 260f),
         label = "CVE pill search flip",
-    )
-    val pillWidth by animateDpAsState(
-        targetValue = if (searchOpen) 1000.dp else 280.dp,
-        animationSpec = spring(dampingRatio = 0.86f, stiffness = 340f),
-        label = "CVE pill search width",
     )
     Row(
         modifier = Modifier
@@ -260,13 +256,7 @@ private fun GsSidebarHeader(
                 .size(44.dp)
                 .clip(RoundedCornerShape(50))
                 .background(colors.container.copy(alpha = 0.92f))
-                .clickable {
-                    onSearchClick()
-                    if (!searchOpen) {
-                        focusRequester.requestFocus()
-                        keyboard?.show()
-                    }
-                },
+                .clickable { onSearchClick() },
             contentAlignment = Alignment.Center,
         ) {
             Icon(
