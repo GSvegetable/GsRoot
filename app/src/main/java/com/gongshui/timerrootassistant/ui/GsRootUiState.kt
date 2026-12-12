@@ -67,6 +67,8 @@ data class GsRootUiState(
     val pairingPort: String = "",
     val pairingCode: String = "",
     val connectPort: String = "",
+    /** Where the wireless debugging page was found, once it was opened. */
+    val wirelessEntry: String = "",
     val toast: String? = null,
     val confirm: GsRootConfirm? = null,
 ) {

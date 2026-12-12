@@ -73,7 +73,8 @@ object PairingNotification {
             builder.setContentText("在系统窗口里点「使用配对码配对设备」，把 6 位配对码填在下面的输入框里。")
             builder.addAction(replyAction(context, port))
         } else {
-            builder.setContentText("正在寻找本机的配对端口… 找到后就可以在通知里直接填配对码。")
+            builder.setContentText("正在寻找本机的配对端口… 也可以把「端口 配对码」一起填进下面的输入框。")
+            builder.addAction(replyAction(context, null))
         }
         NotificationManagerCompat.from(context).notify(NOTIFICATION_ID, builder.build())
     }
@@ -86,21 +87,30 @@ object PairingNotification {
     /**
      * The reply action: an input of its own, so the code is typed into the
      * notification and sent from there.
+     *
+     * With a known port only the code is asked for.  Without one the input
+     * takes the port and the code together, because the pairing dialog shows
+     * both and the port is the part a phone cannot read on its own.
      */
-    private fun replyAction(context: Context, port: Int): NotificationCompat.Action {
+    private fun replyAction(context: Context, port: Int?): NotificationCompat.Action {
+        val known = port != null && port in 1..65535
         val remoteInput = RemoteInput.Builder(EXTRA_CODE)
-            .setLabel("配对码")
+            .setLabel(if (known) "配对码" else "端口 配对码")
             .build()
         val reply = Intent(context, PairingInputReceiver::class.java)
             .setAction(ACTION_REPLY)
-            .putExtra(EXTRA_PORT, port)
+        if (known) reply.putExtra(EXTRA_PORT, port)
         val pending = PendingIntent.getBroadcast(
             context,
             1,
             reply,
             PendingIntent.FLAG_MUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
         )
-        return NotificationCompat.Action.Builder(0, "输入配对码", pending)
+        return NotificationCompat.Action.Builder(
+            R.drawable.ic_stat_pairing,
+            if (known) "输入配对码" else "输入端口和配对码",
+            pending,
+        )
             .addRemoteInput(remoteInput)
             .build()
     }

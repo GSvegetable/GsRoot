@@ -13,7 +13,6 @@ import android.os.Looper
 import android.os.SystemClock
 import android.view.ViewTreeObserver
 import android.content.IntentFilter
-import android.provider.Settings
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
@@ -83,6 +82,7 @@ class MainActivity : ComponentActivity(), GsRootActions {
     private var deviceFacts by mutableStateOf<List<Pair<String, String>>>(emptyList())
     private var adbPort by mutableStateOf<Int?>(null)
     private var pairingDiscovery: AdbMdns? = null
+    private var wirelessEntry by mutableStateOf("")
     private var shizukuStatus by mutableStateOf("无线配对：尚未检测")
 
     private val permissionRequestCode = 1001
@@ -188,6 +188,7 @@ class MainActivity : ComponentActivity(), GsRootActions {
                     pairingPort = pairingPort,
                     pairingCode = pairingCode,
                     connectPort = connectPort,
+                    wirelessEntry = wirelessEntry,
                     toast = toast,
                     confirm = confirm,
                 ),
@@ -347,49 +348,24 @@ class MainActivity : ComponentActivity(), GsRootActions {
         // The page publishes its pairing port; pick it up so the code alone
         // is enough.
         startPairingDiscovery()
-        if (openWirelessDebuggingPage()) {
-            advanceTo(1)
-            return
+        // The page is a fragment the settings app keeps for itself, so where
+        // it opens depends on the build.  The launcher asks the system and
+        // reports what answered instead of assuming one answer.
+        val outcome = WirelessDebuggingLauncher.open(this)
+        wirelessEntry = when (outcome.route) {
+            WirelessDebuggingLauncher.Route.PAGE -> "入口：无线调试页面"
+            WirelessDebuggingLauncher.Route.DEVELOPER_OPTIONS -> "入口：开发者选项 › 调试 › 无线调试"
+            WirelessDebuggingLauncher.Route.NONE -> "入口：系统设置未响应"
         }
-        if (runCatching {
-                startActivity(Intent(Settings.ACTION_APPLICATION_DEVELOPMENT_SETTINGS))
-            }.isSuccess
-        ) {
-            showToast("请在开发者选项中找到「无线调试」")
-        } else {
-            showToast("无法直接打开设置，请搜索「无线调试」")
-        }
+        appendReportLine("[无线调试入口] " + outcome.detail)
+        showToast(
+            when (outcome.route) {
+                WirelessDebuggingLauncher.Route.PAGE -> "已打开无线调试"
+                WirelessDebuggingLauncher.Route.DEVELOPER_OPTIONS -> "无线调试在开发者选项的「调试」分组"
+                WirelessDebuggingLauncher.Route.NONE -> "无法打开系统设置"
+            },
+        )
         advanceTo(1)
-    }
-
-    /**
-     * Opens the wireless debugging page itself.
-     *
-     * The page is a privileged screen on some builds and the plain action is
-     * refused there.  The settings app can be asked for the page from the
-     * inside, and that is the second try.
-     */
-    private fun openWirelessDebuggingPage(): Boolean {
-        val action = Intent("android.settings.WIRELESS_DEBUGGING_SETTINGS")
-        if (!landsOnDeveloperOptions(action) &&
-            runCatching { startActivity(action) }.isSuccess
-        ) {
-            return true
-        }
-        val viaFragment = Intent()
-            .setClassName("com.android.settings", "com.android.settings.Settings")
-            .putExtra(":settings:show_fragment", "com.android.settings.WirelessDebugging")
-        if (runCatching { startActivity(viaFragment) }.isSuccess) return true
-        val direct = Intent()
-            .setClassName("com.android.settings", "com.android.settings.WirelessDebugging")
-        return runCatching { startActivity(direct) }.isSuccess
-    }
-
-    /** True when the action would only open the long developer options list. */
-    private fun landsOnDeveloperOptions(intent: Intent): Boolean {
-        val resolved = runCatching { packageManager.resolveActivity(intent, 0) }.getOrNull()
-        val name = resolved?.activityInfo?.name.orEmpty()
-        return name.contains("Development", ignoreCase = true)
     }
 
     /** Looks for the pairing port the device publishes while the page is open. */

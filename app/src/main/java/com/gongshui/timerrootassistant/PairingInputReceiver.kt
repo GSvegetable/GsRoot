@@ -11,25 +11,44 @@ import androidx.core.app.RemoteInput
  * It goes to the activity that owns the pairing session.  The values are
  * kept as well, so a code that was sent while the app was in the background
  * is not lost.
+ *
+ * The input takes the port and the code together when the port was not
+ * known yet: the pairing dialog shows both, and the port is the part that
+ * cannot be read from the device on its own.
  */
 class PairingInputReceiver : BroadcastReceiver() {
 
     override fun onReceive(context: Context, intent: Intent) {
-        val code = RemoteInput.getResultsFromIntent(intent)
+        val typed = RemoteInput.getResultsFromIntent(intent)
             ?.getCharSequence(PairingNotification.EXTRA_CODE)
             ?.toString()
             ?.trim()
             .orEmpty()
+        if (typed.isEmpty()) return
+
         val port = intent.getIntExtra(PairingNotification.EXTRA_PORT, -1)
-        if (code.isEmpty() || port !in 1..65535) return
+        val code: String
+        val portToUse: Int
+        if (port in 1..65535) {
+            portToUse = port
+            code = typed.filter { it.isDigit() }
+        } else {
+            val parts = typed.split(Regex("[^0-9]+")).filter { it.isNotEmpty() }
+            if (parts.size < 2) return
+            portToUse = parts[0].toIntOrNull() ?: return
+            code = parts[1]
+        }
+        if (portToUse !in 1..65535) return
+        if (!code.matches(Regex("[0-9]{6}"))) return
+
         context.getSharedPreferences(PENDING, Context.MODE_PRIVATE).edit()
-            .putInt(PairingNotification.EXTRA_PORT, port)
+            .putInt(PairingNotification.EXTRA_PORT, portToUse)
             .putString(PairingNotification.EXTRA_CODE, code)
             .apply()
         context.sendBroadcast(
             Intent(PairingActivity.ACTION_PAIR)
                 .setPackage(context.packageName)
-                .putExtra(PairingActivity.EXTRA_PORT, port.toString())
+                .putExtra(PairingActivity.EXTRA_PORT, portToUse.toString())
                 .putExtra(PairingActivity.EXTRA_CODE, code),
         )
     }

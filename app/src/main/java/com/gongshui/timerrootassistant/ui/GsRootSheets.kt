@@ -135,6 +135,10 @@ internal fun StepSheet(
             Text(text = content.cta, style = IosTypography.headline, color = colors.accent)
         }
         Spacer(Modifier.height(12.dp))
+        if (step == 0 && state.wirelessEntry.isNotBlank()) {
+            Text(text = state.wirelessEntry, style = IosTypography.caption1, color = colors.secondaryContent)
+            Spacer(Modifier.height(6.dp))
+        }
         Text(text = content.note, style = IosTypography.caption1, color = colors.secondaryContent)
     }
 }

@@ -5,6 +5,7 @@ local.properties
 .idea/
 .DS_Store
 captures/
+ci_art/
 .externalNativeBuild/
 .cxx/
 
