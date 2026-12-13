@@ -6,12 +6,14 @@ import android.content.Context
 import android.content.Intent
 import android.content.res.Configuration
 import android.content.pm.PackageManager
+import android.graphics.Bitmap
 import android.os.Build
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
 import android.view.ViewTreeObserver
+import android.view.PixelCopy
 import android.content.IntentFilter
 import android.provider.Settings
 import androidx.activity.ComponentActivity
@@ -26,6 +28,8 @@ import androidx.core.view.WindowInsetsControllerCompat
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.asImageBitmap
 import com.gongshui.timerrootassistant.adb.AdbInvalidPairingCodeException
 import com.gongshui.timerrootassistant.adb.AdbKey
 import com.gongshui.timerrootassistant.adb.AdbPairingClient
@@ -201,6 +205,7 @@ class MainActivity : ComponentActivity(), GsRootActions {
                     confirm = confirm,
                 ),
                 actions = this,
+                captureThemeSnapshot = { onReady -> captureWindow(onReady) },
             )
         }
 
@@ -224,6 +229,49 @@ class MainActivity : ComponentActivity(), GsRootActions {
     private fun applyImmersiveLayout() {
         WindowInsetsControllerCompat(window, window.decorView).systemBarsBehavior =
             WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+    }
+
+    /**
+     * Photographs the window as it stands, for the appearance curtain.
+     *
+     * The curtain keeps the old interface on top while the new one is cut out
+     * of it, so the window has to be caught before the colours change.
+     * PixelCopy reads the composited surface, which is the only way to keep
+     * the glass.
+     */
+    private fun captureWindow(onReady: (ImageBitmap?) -> Unit) {
+        val view = window.decorView
+        val width = view.width
+        val height = view.height
+        if (width <= 0 || height <= 0) {
+            onReady(null)
+            return
+        }
+        val bitmap = runCatching {
+            Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
+        }.getOrNull()
+        if (bitmap == null) {
+            onReady(null)
+            return
+        }
+        runCatching {
+            PixelCopy.request(
+                window,
+                bitmap,
+                { result ->
+                    if (result == PixelCopy.SUCCESS) {
+                        onReady(bitmap.asImageBitmap())
+                    } else {
+                        bitmap.recycle()
+                        onReady(null)
+                    }
+                },
+                Handler(Looper.getMainLooper()),
+            )
+        }.onFailure {
+            bitmap.recycle()
+            onReady(null)
+        }
     }
 
     override fun onSaveInstanceState(outState: Bundle) {

@@ -17,6 +17,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.unit.dp
@@ -44,6 +45,8 @@ import io.github.neoruaa.glasmio.scaffold.rememberGlasmioAdaptiveNavigationState
 fun GsRootApp(
     state: GsRootUiState,
     actions: GsRootActions,
+    /** Photographs the window before the appearance changes, for the curtain. */
+    captureThemeSnapshot: ((ImageBitmap?) -> Unit) -> Unit = { it(null) },
 ) {
     GsRootTheme(isDark = state.isDark) {
         val adaptive = rememberGlasmioAdaptiveNavigationState()
@@ -71,21 +74,26 @@ fun GsRootApp(
             }
         }
 
-        val toggleAppearance: () -> Unit = {
-            if (curtain == null) {
-                // Leaving the dark appearance draws the old one back into the
-                // control; arriving at it opens the new one out of the control.
-                curtain = GsCurtain(
-                    origin = appearanceOrigin,
-                    tint = background,
-                    direction = if (state.isDark) {
-                        GsCurtainDirection.Shrink
-                    } else {
-                        GsCurtainDirection.Grow
-                    },
-                )
+        val toggleAppearance: () -> Unit = toggle@{
+            if (curtain != null) return@toggle
+            // The window is photographed first: the area the circle has not
+            // reached yet must still show the old interface, not a bare
+            // colour.  Only then do the colours change underneath.
+            captureThemeSnapshot { snapshot ->
+                if (curtain == null) {
+                    curtain = GsCurtain(
+                        origin = appearanceOrigin,
+                        tint = background,
+                        direction = if (state.isDark) {
+                            GsCurtainDirection.Shrink
+                        } else {
+                            GsCurtainDirection.Grow
+                        },
+                        snapshot = snapshot,
+                    )
+                    actions.toggleAppearance()
+                }
             }
-            actions.toggleAppearance()
         }
 
         CompositionLocalProvider(

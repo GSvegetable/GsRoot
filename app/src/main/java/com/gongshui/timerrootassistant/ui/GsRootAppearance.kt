@@ -14,13 +14,21 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.BlendMode
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.CompositingStrategy
+import androidx.compose.ui.graphics.FilterQuality
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.PathFillType
+import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInWindow
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.IntSize
 import kotlin.math.hypot
+import kotlin.math.roundToInt
 
 /** Which way an appearance change travels across the page. */
 internal enum class GsCurtainDirection {
@@ -39,6 +47,8 @@ internal data class GsCurtain(
     val tint: Color,
     /** The direction the change travels. */
     val direction: GsCurtainDirection,
+    /** The interface of the appearance that is being left. */
+    val snapshot: ImageBitmap? = null,
 )
 
 /**
@@ -74,26 +84,57 @@ internal fun GsAppearanceCurtain(
         Canvas(Modifier.fillMaxSize()) {
             val center = curtain.origin?.let { it - windowOrigin } ?: return@Canvas
             val reach = hypot(size.width.toFloat(), size.height.toFloat())
+            val image = curtain.snapshot
+            val destination = IntSize(size.width.toInt(), size.height.toInt())
+            val offset = IntOffset(-windowOrigin.x.roundToInt(), -windowOrigin.y.roundToInt())
             when (curtain.direction) {
                 GsCurtainDirection.Grow -> {
-                    // The old appearance holds the page while a hole opens around the control.
-                    drawRect(curtain.tint)
-                    drawCircle(
-                        color = Color.Transparent,
-                        radius = progress.value * reach,
-                        center = center,
-                        blendMode = BlendMode.Clear,
-                    )
+                    // The old interface holds the page while a hole opens around the
+                    // control.  The hole is cut out of the photograph; painting the
+                    // ring, instead of clearing a circle out of the layer, keeps the
+                    // interface outside the hole intact.
+                    val radius = progress.value * reach
+                    if (image != null) {
+                        val ring = Path().apply {
+                            fillType = PathFillType.EvenOdd
+                            addRect(Rect(0f, 0f, size.width, size.height))
+                            addOval(Rect(center = center, radius = radius))
+                        }
+                        clipPath(ring) {
+                            drawImage(
+                                image = image,
+                                dstOffset = offset,
+                                dstSize = destination,
+                                filterQuality = FilterQuality.Medium,
+                            )
+                        }
+                    } else {
+                        val ring = Path().apply {
+                            fillType = PathFillType.EvenOdd
+                            addRect(Rect(0f, 0f, size.width, size.height))
+                            addOval(Rect(center = center, radius = radius))
+                        }
+                        drawPath(ring, curtain.tint)
+                    }
                 }
 
                 GsCurtainDirection.Shrink -> {
-                    // The old appearance keeps only the disc around the control, and the
-                    // disc closes into it.
-                    drawCircle(
-                        color = curtain.tint,
-                        radius = (1f - progress.value) * reach,
-                        center = center,
-                    )
+                    // The old interface keeps only the disc around the control, and
+                    // the disc closes into it.
+                    val radius = (1f - progress.value) * reach
+                    if (image != null) {
+                        val disc = Path().apply { addOval(Rect(center = center, radius = radius)) }
+                        clipPath(disc) {
+                            drawImage(
+                                image = image,
+                                dstOffset = offset,
+                                dstSize = destination,
+                                filterQuality = FilterQuality.Medium,
+                            )
+                        }
+                    } else {
+                        drawCircle(color = curtain.tint, radius = radius, center = center)
+                    }
                 }
             }
         }
