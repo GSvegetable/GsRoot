@@ -2,7 +2,6 @@ package com.gongshui.timerrootassistant.ui
 
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.spring
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
@@ -26,6 +25,7 @@ import io.github.neoruaa.glasmio.glass.render.Backdrop
 import io.github.neoruaa.glasmio.glass.render.backdrops.LayerBackdrop
 import io.github.neoruaa.glasmio.ui.GlasmioContextMenu
 import io.github.neoruaa.glasmio.ui.GlasmioMenuItem
+import kotlinx.coroutines.launch
 
 /** How many rows the overflow menu holds. */
 internal const val GsOverflowItemCount = 3
@@ -59,6 +59,14 @@ internal class GsOverflowState {
 
     /** Where the control that opens the menu sits, in window coordinates. */
     var anchorBounds by mutableStateOf<Rect?>(null)
+
+    /**
+     * How far the control has collapsed into the menu, from zero to one.
+     *
+     * The controls read this in their draw phase, so the trigger shrinks
+     * without recomposing the row it stands in.
+     */
+    internal val collapse = Animatable(0f)
 }
 
 /**
@@ -84,9 +92,19 @@ internal fun GsOverflowMenuOverlay(
     val progress = remember { Animatable(0f) }
     LaunchedEffect(overflow.expanded) {
         if (overflow.expanded) {
-            progress.animateTo(1f, spring(dampingRatio = 0.86f, stiffness = 420f))
+            // The trigger collapses while the panel is ejected out of it.
+            launch {
+                overflow.collapse.animateTo(
+                    1f,
+                    spring(dampingRatio = 0.9f, stiffness = 900f),
+                )
+            }
+            progress.animateTo(1f, spring(dampingRatio = 0.76f, stiffness = 460f))
         } else {
-            progress.animateTo(0f, tween(170))
+            // The panel is absorbed first; the trigger comes back after it,
+            // with a little more bounce than it left with.
+            progress.animateTo(0f, spring(dampingRatio = 0.86f, stiffness = 360f))
+            overflow.collapse.animateTo(0f, spring(dampingRatio = 0.64f, stiffness = 520f))
         }
     }
     val value = progress.value

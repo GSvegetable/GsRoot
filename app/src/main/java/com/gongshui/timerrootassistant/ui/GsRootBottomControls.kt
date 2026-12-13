@@ -10,6 +10,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.unit.dp
@@ -21,7 +22,8 @@ import io.github.neoruaa.glasmio.ui.GlasmioIconButton
  *
  * They keep the sides they had in the toolbar: the appearance switch on the
  * left, the overflow menu on the right.  The menu opens above its own button
- * and grows out of it.
+ * and grows out of it; the button itself collapses into the menu while the
+ * menu is open, the way the glass menu this app follows behaves.
  *
  * The menu's own flag lives in [overflow] instead of in the application
  * state, so opening it repaints the menu alone and leaves the page, its
@@ -31,6 +33,7 @@ import io.github.neoruaa.glasmio.ui.GlasmioIconButton
 internal fun GsBottomControls(
     state: GsRootUiState,
     overflow: GsOverflowState,
+    themeSwitch: GsThemeSwitch,
     onToggleAppearance: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -40,7 +43,14 @@ internal fun GsBottomControls(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.SpaceBetween,
     ) {
-        GlasmioIconButton(onClick = onToggleAppearance) {
+        GlasmioIconButton(
+            onClick = onToggleAppearance,
+            // The appearance mask grows out of this control, so its centre is
+            // published before the switch runs.
+            modifier = Modifier.onGloballyPositioned {
+                themeSwitch.origin = it.boundsInWindow().center
+            },
+        ) {
             Icon(
                 imageVector = if (state.isDark) GsIcons.Sun else GsIcons.Moon,
                 contentDescription = if (state.isDark) "切换到浅色外观" else "切换到深色外观",
@@ -48,12 +58,30 @@ internal fun GsBottomControls(
                 modifier = Modifier.size(19.dp),
             )
         }
-        GlasmioIconButton(onClick = { overflow.expanded = true }) {
+        GlasmioIconButton(
+            onClick = { overflow.expanded = true },
+            modifier = Modifier.graphicsLayer {
+                // The trigger is absorbed by the menu: it shrinks to a point
+                // while the panel takes its place, and springs back when the
+                // panel has gone.
+                val collapse = overflow.collapse.value
+                val scale = 1f - 0.72f * collapse
+                scaleX = scale
+                scaleY = scale
+                alpha = 1f - collapse
+            },
+        ) {
             // The button is the anchor the menu panel grows out of.
             Box(
                 Modifier
                     .fillMaxSize()
-                    .onGloballyPositioned { overflow.anchorBounds = it.boundsInWindow() },
+                    .onGloballyPositioned {
+                        // The anchor is the control at rest.  Reading it while
+                        // the control collapses would drag the menu after it.
+                        if (overflow.collapse.value == 0f) {
+                            overflow.anchorBounds = it.boundsInWindow()
+                        }
+                    },
                 contentAlignment = Alignment.Center,
             ) {
                 Icon(

@@ -106,10 +106,10 @@ internal fun GsPage(
                                     scaleX = lean
                                     scaleY = lean
                                     transformOrigin = TransformOrigin(0.5f, 0f)
-                                    // The content follows the wallpaper in.
-                                    val arrival = entrance.alpha(0.12f)
-                                    alpha = arrival
-                                    translationY = entrance.rise(0.12f, 14.dp).toPx()
+                                    // The content follows the wallpaper in, in
+                                    // place: the app never moves after it has
+                                    // been laid out.
+                                    alpha = entrance.alpha(0.12f)
                                 },
                         ) {
                             GsPageHandover(
