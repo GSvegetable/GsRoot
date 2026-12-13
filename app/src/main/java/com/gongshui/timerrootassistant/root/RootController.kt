@@ -113,7 +113,7 @@ class RootController(private val context: Context) {
         // terminal therefore has to go through that channel.
         if (payloadVersion.mode == GsPayloadMode.KernelProfile) {
             runRootCommand(line) { output ->
-                appendTerminal("\n\$ \$line\n" + output + "\n")
+                appendTerminal("\n" + "$" + " " + line + "\n" + output + "\n")
             }
             return
         }
