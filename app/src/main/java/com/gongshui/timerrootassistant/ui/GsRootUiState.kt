@@ -1,6 +1,5 @@
 package com.gongshui.timerrootassistant.ui
 
-import com.gongshui.timerrootassistant.device.DeviceSection
 import com.gongshui.timerrootassistant.root.GsPayloadCatalogue
 import com.gongshui.timerrootassistant.root.GsPayloadVersion
 import com.gongshui.timerrootassistant.root.RootController
@@ -26,7 +25,7 @@ enum class GsTab(val label: String, val title: String) {
 }
 
 /** Sheets that sit above the tab content. */
-enum class GsSheet { Step, Terminal, Log, Risk, Developer }
+enum class GsSheet { Step, Terminal, Log, Risk }
 
 enum class Appearance(val label: String) {
     System("跟随系统"),
@@ -64,17 +63,10 @@ data class GsRootUiState(
     val needsReboot: Boolean = false,
     val terminalText: String = "",
     val reportText: String = "",
-    /** Every group the device page shows. */
-    val deviceSections: List<DeviceSection> = emptyList(),
-    /** The name this phone answers to. */
-    val deviceName: String = "",
-    /** Some lines stay unread until the user grants the deeper permissions. */
-    val deviceNeedsPermission: Boolean = false,
+    val deviceFacts: List<Pair<String, String>> = emptyList(),
     val pairingPort: String = "",
     val pairingCode: String = "",
     val connectPort: String = "",
-    /** Where the wireless debugging page was found, once it was opened. */
-    val wirelessEntry: String = "",
     val toast: String? = null,
     val confirm: GsRootConfirm? = null,
 ) {
@@ -135,14 +127,4 @@ interface GsRootActions {
     fun onPairingPortChange(value: String) {}
     fun onPairingCodeChange(value: String) {}
     fun onConnectPortChange(value: String) {}
-    /** Asks for the permissions the deeper device lines need. */
-    fun requestDevicePermissions() {}
-    /** Reads the device's own account of itself again. */
-    fun refreshDeviceInfo() {}
-    /** Opens the page that says who builds this. */
-    fun openDeveloper() {}
-    /** Opens a link outside the app. */
-    fun openLink(url: String) {}
-    /** Puts a line of text on the clipboard. */
-    fun copyToClipboard(text: String) {}
 }

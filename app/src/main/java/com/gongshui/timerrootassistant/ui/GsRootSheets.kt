@@ -12,7 +12,6 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
@@ -136,10 +135,6 @@ internal fun StepSheet(
             Text(text = content.cta, style = IosTypography.headline, color = colors.accent)
         }
         Spacer(Modifier.height(12.dp))
-        if (step == 0 && state.wirelessEntry.isNotBlank()) {
-            Text(text = state.wirelessEntry, style = IosTypography.caption1, color = colors.secondaryContent)
-            Spacer(Modifier.height(6.dp))
-        }
         Text(text = content.note, style = IosTypography.caption1, color = colors.secondaryContent)
     }
 }
@@ -151,57 +146,6 @@ private fun Field(label: String, content: @Composable () -> Unit) {
         Text(text = label, style = IosTypography.caption1, color = colors.secondaryContent)
         Spacer(Modifier.height(6.dp))
         content()
-    }
-}
-
-/**
- * Who builds this, and where to find them.
- *
- * The two lines are the only way to reach the author, so they are the whole
- * content of the sheet: a name, a channel, and a way to copy both.
- */
-@Composable
-internal fun DeveloperSheet(actions: GsRootActions) {
-    val colors = GlasmioTheme.colors
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = 20.dp)
-            .padding(bottom = 28.dp),
-    ) {
-        Text(
-            text = "有问题、建议，或者只是想打个招呼，都可以在这里找到我。",
-            style = IosTypography.subheadline,
-            color = colors.secondaryContent,
-        )
-        Spacer(Modifier.height(18.dp))
-        GlasmioGroupedList(Modifier.fillMaxWidth()) {
-            GlasmioListRow(
-                title = "Twitter",
-                detail = "@gsyxyc",
-                onClick = { actions.openLink("https://twitter.com/gsyxyc") },
-                showTopSeparator = false,
-                showDisclosure = true,
-            )
-            GlasmioListRow(
-                title = "Telegram 频道",
-                detail = "@gs66gs",
-                onClick = { actions.openLink("https://t.me/gs66gs") },
-                showDisclosure = true,
-            )
-            GlasmioListRow(
-                title = "复制联系方式",
-                detail = "@gsyxyc · @gs66gs",
-                onClick = { actions.copyToClipboard("@gsyxyc  @gs66gs") },
-                showDisclosure = true,
-            )
-        }
-        Spacer(Modifier.height(12.dp))
-        Text(
-            text = "点一行即打开对应页面。",
-            style = IosTypography.caption1,
-            color = colors.secondaryContent,
-        )
     }
 }
 
@@ -258,12 +202,6 @@ internal fun TerminalSheet(
 
 @Composable
 private fun TerminalBlock(text: String) {
-    // The terminal follows its own output: a line that arrives below the
-    // fold is a line nobody sees, and the shell looks as if it did nothing.
-    val scroll = rememberScrollState()
-    LaunchedEffect(text) {
-        if (text.isNotBlank()) scroll.scrollTo(scroll.maxValue)
-    }
     Box(
         modifier = Modifier
             .fillMaxWidth()
@@ -271,7 +209,7 @@ private fun TerminalBlock(text: String) {
             .clip(ContinuousRoundedRectangle(18.dp))
             .background(Color(0xFF0A0A0C))
             .padding(horizontal = 16.dp, vertical = 14.dp)
-            .verticalScroll(scroll),
+            .verticalScroll(rememberScrollState()),
     ) {
         Text(
             text = text.ifBlank { "root@iPA2453:/# " },
@@ -321,11 +259,6 @@ internal fun RiskSheet(actions: GsRootActions) {
 @Composable
 internal fun MonoBlock(text: String, maxHeight: Dp) {
     val colors = GlasmioTheme.colors
-    // The block follows the text that is put into it.
-    val scroll = rememberScrollState()
-    LaunchedEffect(text) {
-        if (text.isNotBlank()) scroll.scrollTo(scroll.maxValue)
-    }
     Box(
         modifier = Modifier
             .fillMaxWidth()
@@ -333,7 +266,7 @@ internal fun MonoBlock(text: String, maxHeight: Dp) {
             .clip(ContinuousRoundedRectangle(16.dp))
             .background(colors.container)
             .padding(14.dp)
-            .verticalScroll(scroll),
+            .verticalScroll(rememberScrollState()),
     ) {
         Text(
             text = text,

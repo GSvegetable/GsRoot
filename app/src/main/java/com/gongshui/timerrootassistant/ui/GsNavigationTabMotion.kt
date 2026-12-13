@@ -132,7 +132,7 @@ internal class GsNavigationTabMotion(
     initialCenterPx: Float,
     initialWidthPx: Float,
     private val heightPx: Float,
-    private var dragCoordinateSpace: () -> LayoutCoordinates?,
+    private val dragCoordinateSpace: () -> LayoutCoordinates?,
     private val onDragStarted: GsNavigationTabMotion.(position: Offset) -> Unit,
     private val onDragStopped: GsNavigationTabMotion.(position: Offset, isTap: Boolean) -> Unit,
     private val onDragCancelled: GsNavigationTabMotion.() -> Unit,
@@ -176,18 +176,6 @@ internal class GsNavigationTabMotion(
     var isDragging = false
         private set
     val isMoving: Boolean get() = !center.isSettled || !width.isSettled
-
-    /**
-     * The capsule that is on screen hands its own coordinates over.
-     *
-     * A phone draws the capsule inside the page, so the page is taken away
-     * and built again when the destination changes.  The bubble belongs to
-     * the capsule and not to the page, and the coordinates it measures itself
-     * against have to follow the capsule that is really there.
-     */
-    fun attachCoordinateSpace(space: () -> LayoutCoordinates?) {
-        dragCoordinateSpace = space
-    }
 
     private var inputCoordinates: LayoutCoordinates? = null
     fun gestureModifier(highlight: InteractiveHighlight): Modifier = Modifier

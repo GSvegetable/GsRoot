@@ -10,36 +10,22 @@ import android.content.pm.PackageManager
 import android.os.Build
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
-import androidx.core.app.RemoteInput
 
 /**
  * The pairing offer that does not need this app in front.
  *
  * The system holds its pairing dialog on top of everything, so the code can
- * only be typed from somewhere else.  The notification is that somewhere else:
- * it carries an input of its own, so the code is typed straight into the
- * notification and sent from there, the way Shizuku asks for it.  Tapping the
- * notification still opens the small window, for the case where the port has
- * to be read by hand as well.
+ * only be typed from somewhere else.  A notification is that somewhere else: it
+ * opens a small window over the system page, the way a chat client offers the
+ * code while the system dialog is still up.
  */
 object PairingNotification {
 
-    const val CHANNEL_ID = "gsroot_pairing"
-    const val ACTION_REPLY = "com.gongshui.timerrootassistant.action.PAIRING_REPLY"
-    const val EXTRA_PORT = "pairing_port"
-
-    /** The key the typed code arrives under. */
-    const val EXTRA_CODE = "pairing_code"
-
+    private const val CHANNEL_ID = "gsroot_pairing"
     private const val NOTIFICATION_ID = 19_001
 
-    /**
-     * Posts the notification.
-     *
-     * [port] is the pairing port the device advertises.  Without it the
-     * notification waits for the port and asks for the code afterwards.
-     */
-    fun post(context: Context, port: Int? = null) {
+    /** Posts the notification, unless the user has not allowed notifications. */
+    fun post(context: Context) {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
             context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) !=
             PackageManager.PERMISSION_GRANTED
@@ -61,57 +47,15 @@ object PairingNotification {
             intent,
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
         )
-        val builder = NotificationCompat.Builder(context, CHANNEL_ID)
+        val notification = NotificationCompat.Builder(context, CHANNEL_ID)
             .setSmallIcon(R.drawable.ic_stat_pairing)
             .setContentTitle("无线配对")
+            .setContentText("在系统窗口里点「使用配对码配对设备」，然后点这里填写端口和配对码。")
             .setContentIntent(pending)
             .setAutoCancel(true)
             .setCategory(NotificationCompat.CATEGORY_CALL)
             .setPriority(NotificationCompat.PRIORITY_HIGH)
-            .setOnlyAlertOnce(true)
-        if (port != null && port in 1..65535) {
-            builder.setContentText("在系统窗口里点「使用配对码配对设备」，把 6 位配对码填在下面的输入框里。")
-            builder.addAction(replyAction(context, port))
-        } else {
-            builder.setContentText("正在寻找本机的配对端口… 也可以把「端口 配对码」一起填进下面的输入框。")
-            builder.addAction(replyAction(context, null))
-        }
-        NotificationManagerCompat.from(context).notify(NOTIFICATION_ID, builder.build())
-    }
-
-    /** Removes the notification once the pairing is through. */
-    fun dismiss(context: Context) {
-        NotificationManagerCompat.from(context).cancel(NOTIFICATION_ID)
-    }
-
-    /**
-     * The reply action: an input of its own, so the code is typed into the
-     * notification and sent from there.
-     *
-     * With a known port only the code is asked for.  Without one the input
-     * takes the port and the code together, because the pairing dialog shows
-     * both and the port is the part a phone cannot read on its own.
-     */
-    private fun replyAction(context: Context, port: Int?): NotificationCompat.Action {
-        val known = port != null && port in 1..65535
-        val remoteInput = RemoteInput.Builder(EXTRA_CODE)
-            .setLabel(if (known) "配对码" else "端口 配对码")
             .build()
-        val reply = Intent(context, PairingInputReceiver::class.java)
-            .setAction(ACTION_REPLY)
-        if (known) reply.putExtra(EXTRA_PORT, port)
-        val pending = PendingIntent.getBroadcast(
-            context,
-            1,
-            reply,
-            PendingIntent.FLAG_MUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
-        )
-        return NotificationCompat.Action.Builder(
-            R.drawable.ic_stat_pairing,
-            if (known) "输入配对码" else "输入端口和配对码",
-            pending,
-        )
-            .addRemoteInput(remoteInput)
-            .build()
+        NotificationManagerCompat.from(context).notify(NOTIFICATION_ID, notification)
     }
 }

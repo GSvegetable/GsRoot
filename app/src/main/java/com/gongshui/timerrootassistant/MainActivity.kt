@@ -2,23 +2,18 @@ package com.gongshui.timerrootassistant
 
 import android.Manifest
 import android.content.BroadcastReceiver
-import android.content.ClipData
-import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
 import android.content.res.Configuration
 import android.content.pm.PackageManager
-import android.graphics.Bitmap
-import android.graphics.drawable.ColorDrawable
-import android.view.PixelCopy
 import android.os.Build
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
-import android.net.Uri
 import android.os.SystemClock
 import android.view.ViewTreeObserver
 import android.content.IntentFilter
+import android.provider.Settings
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
@@ -31,16 +26,10 @@ import androidx.core.view.WindowInsetsControllerCompat
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
-import androidx.compose.runtime.SideEffect
-import androidx.compose.ui.graphics.ImageBitmap
-import androidx.compose.ui.graphics.asImageBitmap
 import com.gongshui.timerrootassistant.adb.AdbInvalidPairingCodeException
-import com.gongshui.timerrootassistant.adb.AdbMdns
 import com.gongshui.timerrootassistant.adb.AdbKey
 import com.gongshui.timerrootassistant.adb.AdbPairingClient
 import com.gongshui.timerrootassistant.adb.AdbServerStarter
-import com.gongshui.timerrootassistant.device.DeviceInspector
-import com.gongshui.timerrootassistant.device.DeviceSection
 import com.gongshui.timerrootassistant.adb.PreferenceAdbKeyStore
 import com.gongshui.timerrootassistant.root.GsPayloadCatalogue
 import com.gongshui.timerrootassistant.root.label
@@ -74,17 +63,9 @@ class MainActivity : ComponentActivity(), GsRootActions {
 
     private val rootController by lazy { RootController(this) }
     private val pairingExecutor = Executors.newSingleThreadExecutor()
-    private val inspectExecutor = Executors.newSingleThreadExecutor()
     private val pairingInProgress = AtomicBoolean(false)
     private val toastHandler = Handler(Looper.getMainLooper())
-    /** The snapshot the device page reads: device, kernel, pairing. */
     private val report = StringBuilder()
-    /**
-     * What happened while the window was open: pairings, permissions and the
-     * checks that were asked for.  [report] is rebuilt whenever the device is
-     * read again; this history is not.
-     */
-    private val eventLog = StringBuilder()
 
     private var appearanceMode by mutableStateOf(Appearance.System)
     private var payloadVersionId by mutableStateOf(GsPayloadCatalogue.VERIFIED_ID)
@@ -98,25 +79,11 @@ class MainActivity : ComponentActivity(), GsRootActions {
     private var pairingCode by mutableStateOf("")
     private var connectPort by mutableStateOf("")
     private var reportText by mutableStateOf("尚未检测。")
-    private var deviceSections by mutableStateOf<List<DeviceSection>>(emptyList())
-    private var deviceName by mutableStateOf(Build.MODEL)
-    private var deviceNeedsPermission by mutableStateOf(false)
+    private var deviceFacts by mutableStateOf<List<Pair<String, String>>>(emptyList())
     private var adbPort by mutableStateOf<Int?>(null)
-    private var pairingDiscovery: AdbMdns? = null
-    private var wirelessEntry by mutableStateOf("")
     private var shizukuStatus by mutableStateOf("无线配对：尚未检测")
 
     private val permissionRequestCode = 1001
-
-    /** The appearance the window was last painted in. */
-    private var windowIsDark: Boolean? = null
-
-    /** The deeper device lines need the telephone and the location. */
-    private val devicePermissionLauncher = registerForActivityResult(
-        ActivityResultContracts.RequestMultiplePermissions(),
-    ) {
-        collectDeviceInfo()
-    }
 
     /** The notification the pairing offer needs; the answer only decides the offer. */
     private val notificationPermission = registerForActivityResult(
@@ -134,14 +101,6 @@ class MainActivity : ComponentActivity(), GsRootActions {
             val port = intent?.getStringExtra(PairingActivity.EXTRA_PORT).orEmpty()
             val code = intent?.getStringExtra(PairingActivity.EXTRA_CODE).orEmpty()
             if (port.isEmpty() || code.isEmpty()) return
-            // The code was typed into the notification and it has been used
-            // now.  Leaving it in the store would pair the tablet a second
-            // time on the next resume, and the second pairing always fails:
-            // a pairing code may only be used once.
-            getSharedPreferences(PairingInputReceiver.PENDING, MODE_PRIVATE)
-                .edit()
-                .clear()
-                .apply()
             pairingPort = port
             pairingCode = code
             pair()
@@ -175,10 +134,6 @@ class MainActivity : ComponentActivity(), GsRootActions {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        // The window can be built again (a rotation, a change of the system
-        // appearance).  The snapshot is rebuilt below; what happened before
-        // the rebuild is carried over.
-        savedInstanceState?.getString(STATE_EVENT_LOG)?.let { eventLog.append(it) }
         val stored = getSharedPreferences(PREFS_NAME, MODE_PRIVATE)
             .getString("appearance", Appearance.System.name)
         appearanceMode = runCatching { Appearance.valueOf(stored ?: Appearance.System.name) }
@@ -210,9 +165,6 @@ class MainActivity : ComponentActivity(), GsRootActions {
                 Appearance.Light -> false
                 Appearance.Dark -> true
             }
-            // The platform's own bars and the window behind Compose follow
-            // the appearance the user picked, not the system's.
-            SideEffect { applyWindowAppearance(isDark) }
             GsRootApp(
                 state = GsRootUiState(
                     isDark = isDark,
@@ -230,18 +182,14 @@ class MainActivity : ComponentActivity(), GsRootActions {
                     needsReboot = rootController.needsReboot,
                     terminalText = rootController.terminalText,
                     reportText = reportText,
-                    deviceSections = deviceSections,
-                    deviceNeedsPermission = deviceNeedsPermission,
-                    deviceName = deviceName,
+                    deviceFacts = deviceFacts,
                     pairingPort = pairingPort,
                     pairingCode = pairingCode,
                     connectPort = connectPort,
-                    wirelessEntry = wirelessEntry,
                     toast = toast,
                     confirm = confirm,
                 ),
                 actions = this,
-                captureThemeSnapshot = { onReady -> captureWindow(onReady) },
             )
         }
 
@@ -250,25 +198,11 @@ class MainActivity : ComponentActivity(), GsRootActions {
         Shizuku.addRequestPermissionResultListener(permissionResultListener)
         refreshShizukuStatus()
         runDiagnostics()
-        collectDeviceInfo()
     }
 
     override fun onResume() {
         super.onResume()
         refreshShizukuStatus()
-        takePendingPairing()
-    }
-
-    /** A code that was typed into the notification while the app was away. */
-    private fun takePendingPairing() {
-        val prefs = getSharedPreferences(PairingInputReceiver.PENDING, MODE_PRIVATE)
-        val port = prefs.getInt(PairingNotification.EXTRA_PORT, -1)
-        val code = prefs.getString(PairingNotification.EXTRA_CODE, null).orEmpty()
-        if (port !in 1..65535 || code.isEmpty()) return
-        prefs.edit().clear().apply()
-        pairingPort = port.toString()
-        pairingCode = code
-        pair()
     }
 
     /**
@@ -281,85 +215,12 @@ class MainActivity : ComponentActivity(), GsRootActions {
             WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
     }
 
-    /**
-     * The window follows the appearance the user picked, not the platform's.
-     *
-     * The bars are hidden, but they can be pulled down for a moment: their
-     * icons and their scrim have to be the light ones on the light
-     * appearance.  The window's own background does the same, so the frame
-     * before the first pass of Compose never flashes the other appearance.
-     */
-    private fun applyWindowAppearance(isDark: Boolean) {
-        if (windowIsDark == isDark) return
-        windowIsDark = isDark
-        val background = if (isDark) 0xFF03060A.toInt() else 0xFFEFEDE7.toInt()
-        window.setBackgroundDrawable(ColorDrawable(background))
-        val bars = WindowInsetsControllerCompat(window, window.decorView)
-        bars.isAppearanceLightStatusBars = !isDark
-        bars.isAppearanceLightNavigationBars = !isDark
-    }
-
-    /**
-     * Photographs the window as it stands, for the appearance mask.
-     *
-     * The mask keeps the old appearance on top while the new one is cut out
-     * of it, so the window has to be caught before the colours change.
-     * PixelCopy reads the composited surface, which is the only way to keep
-     * the glass: a software draw of the view would drop the shaders.
-     */
-    private fun captureWindow(onReady: (ImageBitmap?) -> Unit) {
-        val view = window.decorView
-        val width = view.width
-        val height = view.height
-        if (width <= 0 || height <= 0) {
-            onReady(null)
-            return
-        }
-        val bitmap = runCatching {
-            Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
-        }.getOrNull()
-        if (bitmap == null) {
-            onReady(null)
-            return
-        }
-        runCatching {
-            PixelCopy.request(
-                window,
-                bitmap,
-                { result ->
-                    if (result == PixelCopy.SUCCESS) {
-                        onReady(bitmap.asImageBitmap())
-                    } else {
-                        bitmap.recycle()
-                        onReady(null)
-                    }
-                },
-                Handler(Looper.getMainLooper()),
-            )
-        }.onFailure {
-            bitmap.recycle()
-            onReady(null)
-        }
-    }
-
-    override fun onSaveInstanceState(outState: Bundle) {
-        outState.putString(STATE_EVENT_LOG, eventLog.toString())
-        super.onSaveInstanceState(outState)
-    }
-
     override fun onDestroy() {
-        pairingDiscovery?.stop()
-        pairingDiscovery = null
         runCatching { unregisterReceiver(pairingReceiver) }
         Shizuku.removeBinderReceivedListener(binderReceivedListener)
         Shizuku.removeBinderDeadListener(binderDeadListener)
         Shizuku.removeRequestPermissionResultListener(permissionResultListener)
         pairingExecutor.shutdownNow()
-        inspectExecutor.shutdownNow()
-        // The root session belongs to the device, not to this window: it is
-        // closed with the window so that a rebuilt activity does not leave an
-        // orphan behind.
-        rootController.close()
         super.onDestroy()
     }
 
@@ -368,26 +229,8 @@ class MainActivity : ComponentActivity(), GsRootActions {
     }.getOrNull() ?: "0.6.0"
 
     private fun appendReportLine(line: String) {
-        eventLog.append(line).append('\n')
-        // A long session must not carry an unbounded log around; the oldest
-        // lines go first, and never in the middle of one.
-        if (eventLog.length > MaxEventLogChars) {
-            val cut = eventLog.indexOf("\n", eventLog.length - MaxEventLogChars)
-            if (cut >= 0) eventLog.delete(0, cut + 1)
-        }
-        publishReport()
-    }
-
-    /** Rebuilds the text the device page shows from the snapshot and the history. */
-    private fun publishReport() {
-        reportText = buildString {
-            append(report)
-            if (eventLog.isNotEmpty()) {
-                if (isNotEmpty()) append('\n')
-                append("[事件流水]\n")
-                append(eventLog)
-            }
-        }.ifEmpty { "尚未检测。" }
+        report.append(line).append('\n')
+        reportText = report.toString()
     }
 
     private fun showToast(message: String) {
@@ -480,44 +323,25 @@ class MainActivity : ComponentActivity(), GsRootActions {
     override fun openWirelessSettings() {
         // The system holds its pairing dialog on top of everything, so the code
         // can only be typed from somewhere else.  The notification is that
-        // somewhere else: it carries an input of its own, so the code is typed
-        // straight into the notification.
+        // somewhere else: it opens a small window over the system page.
         ensureNotificationPermission()
-        PairingNotification.post(this, pairingPort.takeIf { it.isNotBlank() }?.toIntOrNull())
-        // The page publishes its pairing port; pick it up so the code alone
-        // is enough.
-        startPairingDiscovery()
-        // The page is a fragment the settings app keeps for itself, so where
-        // it opens depends on the build.  The launcher asks the system and
-        // reports what answered instead of assuming one answer.
-        val outcome = WirelessDebuggingLauncher.open(this)
-        wirelessEntry = when (outcome.route) {
-            WirelessDebuggingLauncher.Route.PAGE -> "入口：无线调试页面"
-            WirelessDebuggingLauncher.Route.DEVELOPER_OPTIONS -> "入口：开发者选项 › 调试 › 无线调试"
-            WirelessDebuggingLauncher.Route.NONE -> "入口：系统设置未响应"
+        PairingNotification.post(this)
+        // Land on the wireless debugging page itself.  The developer options
+        // list is long, and on some builds the entry sits far down in it.
+        val direct = Intent("android.settings.WIRELESS_DEBUGGING_SETTINGS")
+        if (runCatching { startActivity(direct) }.isSuccess) {
+            advanceTo(1)
+            return
         }
-        appendReportLine("[无线调试入口] " + outcome.detail)
-        showToast(
-            when (outcome.route) {
-                WirelessDebuggingLauncher.Route.PAGE -> "已打开无线调试"
-                WirelessDebuggingLauncher.Route.DEVELOPER_OPTIONS -> "无线调试在开发者选项的「调试」分组"
-                WirelessDebuggingLauncher.Route.NONE -> "无法打开系统设置"
-            },
-        )
+        if (runCatching {
+                startActivity(Intent(Settings.ACTION_APPLICATION_DEVELOPMENT_SETTINGS))
+            }.isSuccess
+        ) {
+            showToast("请在开发者选项中找到「无线调试」")
+        } else {
+            showToast("无法直接打开设置，请搜索「无线调试」")
+        }
         advanceTo(1)
-    }
-
-    /** Looks for the pairing port the device publishes while the page is open. */
-    private fun startPairingDiscovery() {
-        if (pairingDiscovery != null) return
-        val discovery = AdbMdns(this, AdbMdns.PAIRING_SERVICE) { port ->
-            runOnUiThread {
-                pairingPort = port.toString()
-                PairingNotification.post(this, port)
-            }
-        }
-        pairingDiscovery = discovery
-        discovery.start()
     }
 
     /** Asks for the notification permission the pairing offer needs. */
@@ -647,13 +471,9 @@ class MainActivity : ComponentActivity(), GsRootActions {
             if (Shizuku.checkSelfPermission() == PackageManager.PERMISSION_GRANTED) {
                 advanceTo(SetupStep.Ready)
                 showToast("已获得授权")
+            } else if (Shizuku.shouldShowRequestPermissionRationale()) {
+                showToast("你此前拒绝了授权请求，再次请求会显示确认界面")
             } else {
-                // The flag only says that the service wants to explain itself
-                // once more.  It is not a refusal: not asking again left the
-                // app without a way to get the permission at all.
-                if (Shizuku.shouldShowRequestPermissionRationale()) {
-                    showToast("再次请求授权：系统会先说明用途")
-                }
                 Shizuku.requestPermission(permissionRequestCode)
             }
         } catch (e: Exception) {
@@ -694,17 +514,8 @@ class MainActivity : ComponentActivity(), GsRootActions {
     }
 
     override fun rebootDevice() {
-        // Rebooting ends the root session, and there is no way back from it
-        // without the device coming up again.  It asks first.
-        confirm = GsRootConfirm(
-            title = "重启设备？",
-            message = "内存态的临时 Root 会随之结束。设备回来之后需要重新走一遍准备步骤。",
-            confirmLabel = "重启",
-            onConfirm = {
-                rootController.rebootDevice()
-                showToast("已下发重启指令")
-            },
-        )
+        rootController.rebootDevice()
+        showToast("已下发重启指令")
     }
 
     override fun sendCommand(command: String) {
@@ -781,7 +592,7 @@ class MainActivity : ComponentActivity(), GsRootActions {
     }
 
     override fun shareReport() {
-        val text = reportText.ifBlank { "请先运行检测。" }
+        val text = report.toString().ifBlank { "请先运行检测。" }
         val intent = Intent(Intent.ACTION_SEND).apply {
             type = "text/plain"
             putExtra(Intent.EXTRA_SUBJECT, "GsRoot 诊断报告")
@@ -827,97 +638,44 @@ class MainActivity : ComponentActivity(), GsRootActions {
         connectPort = value.filter { it.isDigit() }.take(5)
     }
 
-    /**
-     * Reads the device's own account of itself.
-     *
-     * The walk touches the file system and a few system services, so it runs
-     * off the main thread and publishes what it found.
-     */
-    private fun collectDeviceInfo() {
-        deviceNeedsPermission = DeviceInspector.missingPermissions(this).isNotEmpty()
-        inspectExecutor.execute {
-            val name = runCatching { DeviceInspector.deviceName(this) }.getOrDefault(Build.MODEL)
-            val sections = runCatching { DeviceInspector.collect(this) }.getOrDefault(emptyList())
-            runOnUiThread {
-                if (isFinishing || isDestroyed) return@runOnUiThread
-                deviceName = name
-                deviceSections = sections
-                runDiagnostics()
-            }
-        }
-    }
-
-    override fun requestDevicePermissions() {
-        devicePermissionLauncher.launch(DeviceInspector.wantedPermissions)
-    }
-
-    override fun refreshDeviceInfo() {
-        collectDeviceInfo()
-        showToast("正在重新采集设备信息")
-    }
-
-    override fun openDeveloper() {
-        sheet = GsSheet.Developer
-    }
-
-    override fun openLink(url: String) {
-        val intent = Intent(Intent.ACTION_VIEW, Uri.parse(url))
-        runCatching { startActivity(intent) }
-            .onFailure { showToast("没有可以打开该链接的应用") }
-    }
-
-    override fun copyToClipboard(text: String) {
-        val clipboard = getSystemService(ClipboardManager::class.java)
-        clipboard.setPrimaryClip(ClipData.newPlainText("GsRoot", text))
-        showToast("已复制 " + text)
-    }
-
     private fun runDiagnostics() {
         report.setLength(0)
-        // The snapshot is rebuilt in place; the history above is left alone.
-        fun line(text: String) {
-            report.append(text).append('\n')
-        }
         val stamp = SimpleDateFormat("yyyy-MM-dd HH:mm:ss Z", Locale.US).format(Date())
-        line("GsRoot " + appVersionName())
-        line("检测时间：" + stamp)
-        line("")
-        line("[设备]")
-        line("制造商：" + Build.MANUFACTURER)
-        line("品牌：" + Build.BRAND)
-        line("型号：" + Build.MODEL)
-        line("设备代号：" + Build.DEVICE)
-        line("Android：" + Build.VERSION.RELEASE + " (API " + Build.VERSION.SDK_INT + ")")
-        line("构建指纹：" + Build.FINGERPRINT)
-        line("安全补丁：" + Build.VERSION.SECURITY_PATCH)
-        line("")
-        line("[内核]")
-        line("内核版本：" + readProperty("os.version"))
-        line("")
-        line("[无线配对]")
-        line(shizukuStatus)
-        line("注意：UID 2000 是 ADB Shell，不是 Root。")
-        line("")
-        line("[适配提示]")
+        appendReportLine("GsRoot " + appVersionName())
+        appendReportLine("检测时间：" + stamp)
+        appendReportLine("")
+        appendReportLine("[设备]")
+        appendReportLine("制造商：" + Build.MANUFACTURER)
+        appendReportLine("品牌：" + Build.BRAND)
+        appendReportLine("型号：" + Build.MODEL)
+        appendReportLine("设备代号：" + Build.DEVICE)
+        appendReportLine("Android：" + Build.VERSION.RELEASE + " (API " + Build.VERSION.SDK_INT + ")")
+        appendReportLine("构建指纹：" + Build.FINGERPRINT)
+        appendReportLine("安全补丁：" + Build.VERSION.SECURITY_PATCH)
+        appendReportLine("")
+        appendReportLine("[内核]")
+        appendReportLine("内核版本：" + readProperty("os.version"))
+        appendReportLine("")
+        appendReportLine("[无线配对]")
+        appendReportLine(shizukuStatus)
+        appendReportLine("注意：UID 2000 是 ADB Shell，不是 Root。")
+        appendReportLine("")
+        appendReportLine("[适配提示]")
         val target = listOf(Build.MODEL, Build.DEVICE, Build.PRODUCT, Build.FINGERPRINT)
             .any { it.contains("iPA2453", true) || it.contains("DPD2345", true) }
-        line(
+        appendReportLine(
             if (target) "设备标识中发现目标型号线索；仍需核对完整构建指纹与内核版本。"
             else "当前公开设备标识未直接匹配目标型号；不能据此判断是否兼容。",
         )
-        line("本检测只读取公开设备属性与无线配对状态，不修改系统。")
+        appendReportLine("本检测只读取公开设备属性与无线配对状态，不修改系统。")
 
-        if (deviceSections.isNotEmpty()) {
-            line("")
-            line("[设备信息]")
-            deviceSections.forEach { section ->
-                line("— " + section.title)
-                section.rows.forEach { row ->
-                    line(row.label + "：" + row.value)
-                }
-            }
-        }
-        publishReport()
+        deviceFacts = listOf(
+            "型号" to (Build.MODEL + " · " + Build.DEVICE),
+            "系统" to (Build.VERSION.RELEASE + " · API " + Build.VERSION.SDK_INT),
+            "内核" to readProperty("os.version"),
+            "安全补丁" to Build.VERSION.SECURITY_PATCH,
+            "适配" to if (target) "已匹配 V19.1" else "未匹配目标型号",
+        )
     }
 
     private fun readProperty(name: String): String =
@@ -929,8 +687,5 @@ class MainActivity : ComponentActivity(), GsRootActions {
 
     companion object {
         private const val PREFS_NAME = "gsroot_preferences"
-        /** How much of the event history a window carries. */
-        private const val MaxEventLogChars = 24_000
-        private const val STATE_EVENT_LOG = "event_log"
     }
 }

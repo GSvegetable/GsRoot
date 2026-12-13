@@ -1,119 +1,133 @@
 package com.gongshui.timerrootassistant.ui
 
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.remember
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.ImageBitmap
-import androidx.compose.ui.graphics.drawscope.CanvasDrawScope
-import androidx.compose.ui.graphics.drawscope.DrawScope
-import androidx.compose.ui.graphics.lerp
-import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.unit.Density
-import androidx.compose.ui.unit.IntSize
-import androidx.compose.ui.unit.LayoutDirection
-
-/** The plain arithmetic between two numbers. */
-private fun mix(from: Float, to: Float, t: Float): Float = from + (to - from) * t
+import androidx.compose.ui.graphics.graphicsLayer
 
 /**
  * The wallpaper the glass reads from.
  *
  * Liquid glass only shows itself when something with structure sits behind
- * it, so the stage is a deep single colour with one soft light above the
- * top edge and a vignette that keeps the edges calm.  There are no blooms:
- * a tool about the device should not look like a festival behind the glass.
- *
- * The field is painted once, into two pictures: one for the light appearance
- * and one for the dark one.  From then on the wallpaper is two image draws and
- * nothing else.  This matters because the wallpaper is also the layer the
- * glass samples, and that layer is recorded again on every frame in which
- * anything on the screen changes: five gradients over a 2800×2120 screen,
- * twice, would cost a frame on its own.  An image draw costs almost nothing,
- * so the page can be handed over without the wallpaper holding it back.
- *
- * [darkMix] carries the field from one appearance to the other, so the
- * wallpaper changes with the glass instead of jumping to it.
+ * it, so the stage is a quiet field of large soft blooms that drift at
+ * different speeds, over a system background, finished with a faint vignette
+ * that keeps the edges calm.
  */
 @Composable
 fun GsRootStage(
-    darkMix: Float,
+    isDark: Boolean,
     modifier: Modifier = Modifier,
 ) {
-    val dark = darkMix.coerceIn(0f, 1f)
-    val density = LocalDensity.current
-    BoxWithConstraints(modifier.fillMaxSize()) {
-        // Half the resolution: the field is nothing but soft gradients, and a
-        // quarter of the pixels is a quarter of the work.
-        val width = (constraints.maxWidth / 2).coerceAtLeast(1)
-        val height = (constraints.maxHeight / 2).coerceAtLeast(1)
-        val day = remember(width, height) { stageImage(width, height, 0f, density) }
-        val night = remember(width, height) { stageImage(width, height, 1f, density) }
+    val transition = rememberInfiniteTransition(label = "stage")
+    val slow by transition.animateFloat(
+        initialValue = 0f,
+        targetValue = 1f,
+        animationSpec = infiniteRepeatable(tween(34000, easing = LinearEasing), RepeatMode.Reverse),
+        label = "slow",
+    )
+    val medium by transition.animateFloat(
+        initialValue = 0f,
+        targetValue = 1f,
+        animationSpec = infiniteRepeatable(tween(26000, easing = LinearEasing), RepeatMode.Reverse),
+        label = "medium",
+    )
+    val gentle by transition.animateFloat(
+        initialValue = 0f,
+        targetValue = 1f,
+        animationSpec = infiniteRepeatable(tween(42000, easing = LinearEasing), RepeatMode.Reverse),
+        label = "gentle",
+    )
+
+    val base = if (isDark) Color(0xFF050506) else Color(0xFFF2F2F7)
+    Box(modifier.fillMaxSize().background(base)) {
+        Bloom(
+            fraction = 0.82f,
+            color = Color(0xFF7FA8FF),
+            alpha = if (isDark) 0.26f else 0.42f,
+            drift = slow,
+            modifier = Modifier.align(Alignment.TopStart),
+        )
+        Bloom(
+            fraction = 0.70f,
+            color = Color(0xFFFFC4A8),
+            alpha = if (isDark) 0.20f else 0.36f,
+            drift = -medium,
+            modifier = Modifier.align(Alignment.BottomEnd),
+        )
+        Bloom(
+            fraction = 0.54f,
+            color = Color(0xFFA8E6C8),
+            alpha = if (isDark) 0.15f else 0.30f,
+            drift = gentle,
+            modifier = Modifier.align(Alignment.CenterEnd),
+        )
+        Bloom(
+            fraction = 0.46f,
+            color = Color(0xFFC7B6FF),
+            alpha = if (isDark) 0.17f else 0.28f,
+            drift = -slow,
+            modifier = Modifier.align(Alignment.BottomStart),
+        )
         Canvas(Modifier.fillMaxSize()) {
-            val full = IntSize(size.width.toInt(), size.height.toInt())
-            if (dark < 1f) drawImage(day, dstSize = full)
-            if (dark > 0f) drawImage(night, dstSize = full, alpha = dark)
+            val radius = size.maxDimension * 0.75f
+            drawCircle(
+                brush = Brush.radialGradient(
+                    colors = listOf(
+                        Color.Transparent,
+                        Color.Black.copy(alpha = if (isDark) 0.38f else 0.07f),
+                    ),
+                    center = center,
+                    radius = radius,
+                ),
+                radius = radius,
+                center = center,
+            )
         }
     }
 }
 
-/** The field of one appearance, painted once. */
-private fun stageImage(width: Int, height: Int, dark: Float, density: Density): ImageBitmap {
-    val bitmap = ImageBitmap(width, height, hasAlpha = false)
-    CanvasDrawScope().draw(
-        density,
-        LayoutDirection.Ltr,
-        androidx.compose.ui.graphics.Canvas(bitmap),
-        Size(width.toFloat(), height.toFloat()),
+@Composable
+private fun Bloom(
+    fraction: Float,
+    color: Color,
+    alpha: Float,
+    drift: Float,
+    modifier: Modifier = Modifier,
+) {
+    Box(
+        modifier = modifier
+            .fillMaxSize(fraction)
+            .graphicsLayer {
+                translationX = drift * 56f
+                translationY = drift * 36f
+                scaleX = 1f + drift * 0.07f
+                scaleY = 1f + drift * 0.07f
+            },
     ) {
-        drawStage(dark)
+        Canvas(Modifier.fillMaxSize()) {
+            val radius = size.minDimension / 2f
+            drawCircle(
+                brush = Brush.radialGradient(
+                    colors = listOf(color.copy(alpha = alpha), Color.Transparent),
+                    center = center,
+                    radius = radius,
+                ),
+                radius = radius,
+                center = center,
+            )
+        }
     }
-    return bitmap
-}
-
-/**
- * The whole field: one deep colour, one light, and a vignette.
- *
- * The light sits above the top edge, so every sheet of glass catches a
- * gradient and has a direction without a picture being painted behind it.
- * The vignette keeps the corners from glowing, which is what makes a dark
- * window look deep instead of merely black.
- */
-private fun DrawScope.drawStage(dark: Float) {
-    val top = lerp(Color(0xFFEFEDE7), Color(0xFF0B1118), dark)
-    val bottom = lerp(Color(0xFFE2DFD7), Color(0xFF03060A), dark)
-    drawRect(Brush.verticalGradient(listOf(top, bottom)))
-    val lightCenter = Offset(size.width * 0.5f, -size.height * 0.08f)
-    val lightRadius = size.maxDimension * 0.85f
-    drawCircle(
-        brush = Brush.radialGradient(
-            colors = listOf(
-                Color.White.copy(alpha = mix(0.06f, 0.045f, dark)),
-                Color.Transparent,
-            ),
-            center = lightCenter,
-            radius = lightRadius,
-        ),
-        radius = lightRadius,
-        center = lightCenter,
-    )
-    val vignette = size.maxDimension * 0.78f
-    drawCircle(
-        brush = Brush.radialGradient(
-            colors = listOf(
-                Color.Transparent,
-                Color.Black.copy(alpha = mix(0.04f, 0.5f, dark)),
-            ),
-            center = center,
-            radius = vignette,
-        ),
-        radius = vignette,
-        center = center,
-    )
 }

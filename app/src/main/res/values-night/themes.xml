@@ -1,16 +1,20 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!--
-        The window opens straight into the dark appearance, so the screen does
-        not flash light before the interface has drawn itself.
-    -->
-    <style name="Theme.GsRoot" parent="@android:style/Theme.Material.Light.NoActionBar">
-        <item name="android:windowBackground">#03060A</item>
-        <item name="android:statusBarColor">#00000000</item>
-        <item name="android:navigationBarColor">#00000000</item>
+    <style name="Theme.GsRoot" parent="@android:style/Theme.Material.NoActionBar">
+        <item name="android:windowBackground">#050506</item>
+        <item name="android:statusBarColor">#050506</item>
+        <item name="android:navigationBarColor">#050506</item>
         <item name="android:windowLightStatusBar">false</item>
         <item name="android:windowLightNavigationBar">false</item>
         <item name="android:windowActionModeOverlay">true</item>
-        <item name="android:colorAccent">#7FADE8</item>
+        <item name="android:colorAccent">#0A84FF</item>
+    </style>
+
+    <style name="Theme.GsRoot.Pairing" parent="@android:style/Theme.Material.Dialog.Alert">
+        <item name="android:windowBackground">@android:color/transparent</item>
+        <item name="android:windowIsFloating">true</item>
+        <item name="android:windowIsTranslucent">true</item>
+        <item name="android:backgroundDimEnabled">false</item>
+        <item name="android:windowNoTitle">true</item>
     </style>
 </resources>

@@ -1,13 +1,14 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <style name="Theme.GsRoot" parent="@android:style/Theme.Material.Light.NoActionBar">
-        <item name="android:windowBackground">#EFEDE7</item>
-        <item name="android:statusBarColor">#00000000</item>
-        <item name="android:navigationBarColor">#00000000</item>
+        <item name="android:windowBackground">#F2F2F7</item>
+        <item name="android:windowFullscreen">true</item>
+        <item name="android:statusBarColor">#F2F2F7</item>
+        <item name="android:navigationBarColor">#F2F2F7</item>
         <item name="android:windowLightStatusBar">true</item>
         <item name="android:windowLightNavigationBar">true</item>
         <item name="android:windowActionModeOverlay">true</item>
-        <item name="android:colorAccent">#234A78</item>
+        <item name="android:colorAccent">#007AFF</item>
     </style>
 
     <style name="Theme.GsRoot.Pairing" parent="@android:style/Theme.Material.Light.Dialog.Alert">

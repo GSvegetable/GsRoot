@@ -13,7 +13,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -68,12 +67,6 @@ internal data class GsSearchEntry(
     /** Extra text that is matched but not shown. */
     val keywords: String = "",
     val onPick: () -> Unit = {},
-    /**
-     * A key of its own.  Two rows of the search may look the same, but they
-     * may not share a key: the list would refuse to lay them out and the
-     * app would go down.
-     */
-    val id: String = kind.name + "|" + title + "|" + detail,
 )
 
 /**
@@ -111,9 +104,8 @@ internal fun gsFuzzyScore(query: String, target: String): Int? {
 
     val whole = haystack.indexOf(needle)
     if (whole >= 0) {
-        // A hit at the front of the word beats one buried in the middle, and a
-        // whole hit always beats a scattered one.
-        return 1000 - whole.coerceAtMost(400) + (40 - haystack.length.coerceAtMost(40))
+        // A hit at the front of the word beats one buried in the middle.
+        return 240 - whole + (40 - haystack.length.coerceAtMost(40))
     }
 
     var score = 100
@@ -139,11 +131,9 @@ internal fun gsFuzzyScore(query: String, target: String): Int? {
 internal fun gsSearchRank(
     query: String,
     entries: List<GsSearchEntry>,
-    limit: Int = 80,
+    limit: Int = 40,
 ): List<GsSearchEntry> {
-    // An empty field still shows everything: the search is a list, not a
-    // guessing game.
-    if (query.isBlank()) return entries.take(limit)
+    if (query.isBlank()) return emptyList()
     return entries
         .mapNotNull { entry ->
             val score = listOfNotNull(
@@ -161,16 +151,17 @@ internal fun gsSearchRank(
 /**
  * Everything the search can reach.
  *
- * The index is rebuilt only when the armed build or the device facts change,
- * so typing stays cheap and switching a page costs nothing.
+ * The index is rebuilt only when the page, the armed build or the device
+ * facts change, so typing stays cheap.
  */
 @Composable
 internal fun rememberGsSearchIndex(
     state: GsRootUiState,
     actions: GsRootActions,
 ): List<GsSearchEntry> = remember(
+    state.tab,
     state.payloadVersion,
-    state.deviceSections,
+    state.deviceFacts,
     state.setupStep,
     state.rootReady,
 ) {
@@ -197,17 +188,11 @@ internal fun rememberGsSearchIndex(
                 ),
             )
         }
-        // The settings of the app, one list.  There were two lists with the
-        // same titles in them: the search showed every setting twice, and the
-        // two rows of "重启设备" did different things - one of them rebooted
-        // the tablet without asking.  A setting that changes the device is
-        // left to the settings page, where it asks first.
         add(
             GsSearchEntry(
                 kind = GsSearchKind.Setting,
                 title = "外观",
                 detail = "跟随系统 · 浅色 · 深色",
-                keywords = "设置 外观 深色 浅色",
                 onPick = { actions.selectTab(GsTab.Settings) },
             ),
         )
@@ -216,7 +201,6 @@ internal fun rememberGsSearchIndex(
                 kind = GsSearchKind.Setting,
                 title = "查看版本更新",
                 detail = "比较目录中的最新构建",
-                keywords = "设置 版本 更新",
                 onPick = { actions.checkVersionUpdate() },
             ),
         )
@@ -225,7 +209,6 @@ internal fun rememberGsSearchIndex(
                 kind = GsSearchKind.Setting,
                 title = "状态强制刷新",
                 detail = "重新采集设备状态",
-                keywords = "设置 刷新 状态",
                 onPick = { actions.forceRefreshState() },
             ),
         )
@@ -234,7 +217,6 @@ internal fun rememberGsSearchIndex(
                 kind = GsSearchKind.Setting,
                 title = "检查现有 Root 通道",
                 detail = "只读检查，不修改系统",
-                keywords = "设置 检查 通道",
                 onPick = { actions.checkRootChannel() },
             ),
         )
@@ -243,27 +225,7 @@ internal fun rememberGsSearchIndex(
                 kind = GsSearchKind.Setting,
                 title = "重启设备",
                 detail = "结束内存态的临时 Root",
-                keywords = "设置 重启",
-                // The settings page asks before it reboots the tablet.
-                onPick = { actions.selectTab(GsTab.Settings) },
-            ),
-        )
-        add(
-            GsSearchEntry(
-                kind = GsSearchKind.Setting,
-                title = "版本",
-                detail = "GsRoot 的版本号",
-                keywords = "关于 版本号",
-                onPick = { actions.selectTab(GsTab.Settings) },
-            ),
-        )
-        add(
-            GsSearchEntry(
-                kind = GsSearchKind.Setting,
-                title = "内核 profile",
-                detail = "V19.1 · iPA2453",
-                keywords = "关于 profile 内核",
-                onPick = { actions.selectTab(GsTab.Settings) },
+                onPick = { actions.rebootDevice() },
             ),
         )
         add(
@@ -298,50 +260,15 @@ internal fun rememberGsSearchIndex(
                 onPick = { actions.startRoot() },
             ),
         )
-        add(
-            GsSearchEntry(
-                kind = GsSearchKind.Action,
-                title = "开发者",
-                detail = "Twitter @gsyxyc · Telegram @gs66gs",
-                keywords = "联系方式 twitter telegram 频道 作者",
-                onPick = { actions.openDeveloper() },
-            ),
-        )
-        SetupStep.entries.forEachIndexed { index, step ->
-            add(
-                GsSearchEntry(
-                    kind = GsSearchKind.Setting,
-                    title = step.title,
-                    detail = step.pending,
-                    keywords = "准备 步骤 ${step.action}",
-                    onPick = { actions.openStep(index) },
-                ),
-            )
-        }
-        state.deviceSections.forEach { section ->
+        state.deviceFacts.forEach { fact ->
             add(
                 GsSearchEntry(
                     kind = GsSearchKind.Device,
-                    title = section.title,
-                    detail = "设备信息 · " + section.rows.size + " 项",
-                    keywords = section.rows.joinToString(" ") { it.label },
+                    title = fact.first,
+                    detail = fact.second,
                     onPick = { actions.selectTab(GsTab.Device) },
-                    id = "DeviceGroup|" + section.title,
                 ),
             )
-            section.rows.forEach { row ->
-                add(
-                    GsSearchEntry(
-                        kind = GsSearchKind.Device,
-                        title = row.label,
-                        detail = row.value,
-                        keywords = section.title,
-                        onPick = { actions.selectTab(GsTab.Device) },
-                        // Two groups may hold a line with the same name.
-                        id = "Device|" + section.title + "|" + row.label,
-                    ),
-                )
-            }
         }
     }
 }
@@ -386,7 +313,6 @@ internal fun GsSearchOverlay(
             Modifier
                 .align(Alignment.TopCenter)
                 .fillMaxWidth()
-                .imePadding()
                 .padding(top = topInset),
         ) {
             GlassSurface(
@@ -453,23 +379,6 @@ internal fun GsSearchOverlay(
                 }
             }
 
-            if (results.isEmpty() && search.query.isNotBlank()) {
-                Spacer(Modifier.height(10.dp))
-                GlassSurface(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 12.dp),
-                    shape = ContinuousRoundedRectangle(22.dp),
-                ) {
-                    Text(
-                        text = "没有匹配「${search.query}」的内容",
-                        style = IosTypography.body,
-                        color = colors.secondaryContent,
-                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 14.dp),
-                    )
-                }
-            }
-
             if (results.isNotEmpty()) {
                 Spacer(Modifier.height(10.dp))
                 GlassSurface(
@@ -483,7 +392,7 @@ internal fun GsSearchOverlay(
                         contentPadding = PaddingValues(vertical = 6.dp),
                         modifier = Modifier.fillMaxWidth(),
                     ) {
-                        items(results, key = { it.id }) { entry ->
+                        items(results, key = { it.kind.name + it.title }) { entry ->
                             GsSearchRow(entry = entry, onPick = onPick)
                         }
                     }

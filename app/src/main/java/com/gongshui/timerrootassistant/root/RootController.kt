@@ -118,32 +118,9 @@ class RootController(private val context: Context) {
             exploitShell = null
             post {
                 sessionLive = false
-                // The session is gone, so the interface must not say that the
-                // tablet is rooted any more: the root of that session died
-                // with it, and the chain may be run again from the start.
-                rootReady = false
-                phase = Phase.IDLE
                 appendTerminal("\n[gsroot] root 会话已结束。内存态的 root 已随之失效；重启可彻底清理。\n")
             }
         }
-    }
-
-    /**
-     * Closes the sessions and the thread that runs them.
-     *
-     * The activity is rebuilt while the chain is running - a rotation, a
-     * change of the appearance, "do not keep activities".  The session on
-     * the device would stay alive with nobody watching it, and every rebuild
-     * would leave a thread and a connection behind.
-     */
-    fun close() {
-        runCatching { exploitSession?.close() }
-        runCatching { deploySession?.close() }
-        exploitSession = null
-        exploitShell = null
-        deploySession = null
-        deployShell = null
-        executor.shutdownNow()
     }
 
     /** Reboots the tablet through the ADB channel. */
@@ -493,17 +470,6 @@ class RootController(private val context: Context) {
     private fun fail(title: String, message: String) {
         appendReport("[结果]")
         appendReport("失败：$message")
-        // The interface is told at once.  The log of the device is fetched
-        // afterwards, on its own, because a half-open channel can hold that
-        // call for a minute, and the button said "执行中" for that whole
-        // minute.
-        post {
-            phase = Phase.FAILED
-            phaseTitle = title
-            phaseDetail = message
-            busy = false
-        }
-        post { appendTerminal("\n[gsroot] $message\n") }
         val log = try {
             deployShell?.run("tail -40 ${RootPayload.REMOTE_LOG} 2>/dev/null")?.output?.trim().orEmpty()
         } catch (_: Throwable) {
@@ -522,6 +488,13 @@ class RootController(private val context: Context) {
         exploitShell = null
         deploySession = null
         deployShell = null
+        post {
+            phase = Phase.FAILED
+            phaseTitle = title
+            phaseDetail = message
+            busy = false
+        }
+        post { appendTerminal("\n[gsroot] $message\n") }
     }
 
     private fun appendTerminal(text: String) {

@@ -42,7 +42,6 @@ import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.Stable
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
@@ -104,32 +103,11 @@ import io.github.neoruaa.glasmio.glass.render.rememberGlassMaterialContext
 import io.github.neoruaa.glasmio.glass.warmupNativeSheetGlass
 import io.github.neoruaa.glasmio.ui.GlasmioSidebarToggleIcon
 import io.github.neoruaa.glasmio.ui.LocalGlasmioTabBarPresentation
-import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.roundToInt
 import kotlin.math.sign
-
-/** The plain arithmetic between two numbers. */
-private fun gsMix(from: Float, to: Float, t: Float): Float = from + (to - from) * t
-
-/**
- * The bubble of the capsule, held above the pages.
- *
- * A phone draws the capsule inside the page, so the page is taken away and
- * built again when the destination changes.  The bubble belongs to the
- * capsule and not to the page: a bubble that starts at the destination
- * instead of travelling to it never lifts, and it never slides either.
- */
-@Stable
-class GsTabMotionHolder(
-    /** The clock the bubble runs on. It outlives the page it was drawn on. */
-    val scope: CoroutineScope,
-) {
-    /** The bubble's own motion. */
-    internal var motion: GsNavigationTabMotion? = null
-}
 
 /** A destination in the top capsule. */
 data class GsTabEntry<T>(
@@ -206,12 +184,6 @@ fun <T> GsTopTabs(
     /** The search is open, so the capsule steps aside for it. */
     searchActive: Boolean = false,
     backdrop: Backdrop = LocalGlassBackdrop.current,
-    /**
-     * The bubble of the capsule, held above the pages.  A phone draws the
-     * capsule inside the page, so the page is taken away and built again
-     * when the destination changes; the bubble has to survive that.
-     */
-    motionHolder: GsTabMotionHolder? = null,
 ) {
     require(items.map { it.key }.distinct().size == items.size) { "Duplicate tab keys" }
     val colors = LocalGlassColors.current
@@ -227,9 +199,6 @@ fun <T> GsTopTabs(
     val materialContext = rememberGlassMaterialContext()
     val innerShadows = rememberNavigationInnerShadows(appearance.usesBackdrop, renderScale = .5f)
     val scope = rememberCoroutineScope()
-    // The bubble's clock belongs to the capsule, and the capsule belongs to
-    // the navigation shell: it outlives the page it was drawn on.
-    val motionScope = motionHolder?.scope ?: scope
     val density = LocalDensity.current
     val isLtr = LocalLayoutDirection.current == LayoutDirection.Ltr
     val tabs = items
@@ -237,16 +206,8 @@ fun <T> GsTopTabs(
     val currentItems by rememberUpdatedState(tabs)
     val currentSelection by rememberUpdatedState(selectedIndex)
     val reselect by rememberUpdatedState(onReselect)
-    val currentSearchClick by rememberUpdatedState<(() -> Unit)?>(onSearchClick)
     val select by rememberUpdatedState<(T) -> Unit> { key -> onSelected(key) }
     var coordinates by remember { mutableStateOf<LayoutCoordinates?>(null) }
-    // A phone's capsule joins the morph late: it takes the framework's
-    // presentation from the toolbar's slot.  Republish the rectangle whenever
-    // that presentation changes, so the morph always has a source to grow
-    // from, even when the capsule itself did not move.
-    SideEffect {
-        coordinates?.let { presentation.onSurfaceBounds(it.boundsInWindow()) }
-    }
     val labelStyle = IosTypography.body.copy(fontWeight = FontWeight.SemiBold)
     val metrics = tabBarMetrics(items)
     val naturalWidths = metrics.map { it.cellWidth }
@@ -323,21 +284,12 @@ fun <T> GsTopTabs(
             if (isLtr) position.x - paddingPx else surfaceWidthPx - paddingPx - position.x
         }
         fun indexAt(x: Float): Int = currentLefts.indexOfLast { it <= x }.coerceAtLeast(0)
-        // The search sits at the trailing edge of the capsule, outside the
-        // cells of the tabs.  The gesture layer covers the whole capsule, so
-        // it has to know where the search is: otherwise a tap on the
-        // magnifying glass is read as a tap on the last tab, and the app
-        // changes its destination instead of opening the search.
-        val searchLeftPx =
-            if (onSearchClick == null) Float.MAX_VALUE else surfaceWidthPx - paddingPx - searchWidthPx
-        fun isSearchSlot(x: Float): Boolean = x >= searchLeftPx
         val dragOffset = remember { Animatable(0f) }
-        val animation = remember(motionHolder, tabs.size, isLtr, density.density) {
+        val animation = remember(scope, tabs.size, isLtr, density.density) {
             var touchAnchor = .5f
             var pressedIndex = -1
-            var pressedSearch = false
-            motionHolder?.motion ?: GsNavigationTabMotion(
-                animationScope = motionScope,
+            GsNavigationTabMotion(
+                animationScope = scope,
                 isTopBar = true,
                 density = density.density,
                 initialCenterPx = centers[selectedIndex.coerceAtLeast(0)],
@@ -346,69 +298,37 @@ fun <T> GsTopTabs(
                 dragCoordinateSpace = { coordinates },
                 onDragStarted = { position ->
                     val x = currentLogicalX(position)
-                    if (isSearchSlot(x)) {
-                        // The search has an action of its own; the lens does
-                        // not follow it.
-                        pressedSearch = true
-                    } else {
-                        pressedSearch = false
-                        val index = indexAt(x)
-                        pressedIndex = index
-                        val width = currentWidths[index]
-                        touchAnchor = ((x - currentLefts[index]) / width).coerceIn(0f, 1f)
-                        moveTo(currentCenters[index], width, tracking = true)
-                    }
+                    val index = indexAt(x)
+                    pressedIndex = index
+                    val width = currentWidths[index]
+                    touchAnchor = ((x - currentLefts[index]) / width).coerceIn(0f, 1f)
+                    moveTo(currentCenters[index], width, tracking = true)
                 },
                 onDragStopped = { position, isTap ->
-                    if (pressedSearch) {
-                        pressedSearch = false
-                        currentSearchClick?.invoke()
-                        motionScope.launch { dragOffset.animateTo(0f, spring(1f, 300f, .5f)) }
-                    } else {
-                        val index = indexAt(currentLogicalX(position))
-                        moveTo(currentCenters[index], currentWidths[index])
-                        if (index != currentSelection) select(currentItems[index].key)
-                        else if (isTap && index == pressedIndex) reselect?.invoke(currentItems[index].key)
-                        motionScope.launch { dragOffset.animateTo(0f, spring(1f, 300f, .5f)) }
-                    }
+                    val index = indexAt(currentLogicalX(position))
+                    moveTo(currentCenters[index], currentWidths[index])
+                    if (index != currentSelection) select(currentItems[index].key)
+                    else if (isTap && index == pressedIndex) reselect?.invoke(currentItems[index].key)
+                    scope.launch { dragOffset.animateTo(0f, spring(1f, 300f, .5f)) }
                 },
                 onDragCancelled = {
-                    pressedSearch = false
                     val index = currentSelection.coerceAtLeast(0)
                     moveTo(currentCenters[index], currentWidths[index])
-                    motionScope.launch { dragOffset.animateTo(0f, spring(1f, 300f, .5f)) }
+                    scope.launch { dragOffset.animateTo(0f, spring(1f, 300f, .5f)) }
                 },
                 onDrag = { position, amount ->
                     val x = currentLogicalX(position)
-                    if (!isSearchSlot(x)) {
-                        val width = currentWidths[indexAt(x)]
-                        val center = (x + (.5f - touchAnchor) * width)
-                            .coerceIn(currentCenters.first(), currentCenters.last())
-                        moveTo(center, width, tracking = true)
-                        motionScope.launch { dragOffset.snapTo(amount.x) }
-                    }
+                    val width = currentWidths[indexAt(x)]
+                    val center = (x + (.5f - touchAnchor) * width)
+                        .coerceIn(currentCenters.first(), currentCenters.last())
+                    moveTo(center, width, tracking = true)
+                    scope.launch { dragOffset.snapTo(amount.x) }
                 },
-            ).also { motionHolder?.motion = it }
+            )
         }
-        // The capsule that is really on screen measures itself against its
-        // own coordinates, not against the ones of a page that is gone.
-        SideEffect { animation.attachCoordinateSpace { coordinates } }
-        // Match the tab indicator's logical coordinate system so the lens
-        // travels smoothly from the selected tab into the trailing search slot.
-        val searchCenterPx = surfaceWidthPx - paddingPx * 2f - searchWidthPx / 2f
-        val searchBubbleWidthPx = with(density) { 38.dp.toPx() }
-        // The bubble's own spring already animates its place and its width.
-        // This only adds the travel into the search slot, which is a switch and
-        // not a moving target: reading the spring's values while composing
-        // would recompose the whole bar on every frame of the bubble's travel,
-        // which is exactly when the bar has to stay cheap.
-        val searchMorph = animateFloatAsState(
-            targetValue = if (searchActive) 1f else 0f,
-            animationSpec = spring(dampingRatio = 0.78f, stiffness = 420f),
-            label = "Navigation bubble to search",
-        )
-        fun indicatorCenter(): Float = gsMix(animation.centerPx, searchCenterPx, searchMorph.value)
-        fun indicatorWidth(): Float = gsMix(animation.widthPx, searchBubbleWidthPx, searchMorph.value)
+        val indicatorWidthPx by remember(animation) {
+            derivedStateOf { animation.widthPx.roundToInt().coerceAtLeast(1) }
+        }
         var previousSelection by remember(animation) { mutableIntStateOf(selectedIndex) }
         LaunchedEffect(animation, isInteractive, selectedIndex, centers, widthsPx) {
             val selectionChanged = previousSelection != selectedIndex
@@ -533,6 +453,14 @@ fun <T> GsTopTabs(
                         .fillMaxHeight(),
                     contentAlignment = Alignment.Center,
                 ) {
+                    Canvas(
+                        Modifier
+                            .fillMaxHeight()
+                            .width(1.dp)
+                            .align(Alignment.CenterStart),
+                    ) {
+                        drawRect(colors.separator)
+                    }
                     Box(
                         Modifier
                             .size(38.dp)
@@ -567,19 +495,14 @@ fun <T> GsTopTabs(
 
         if (selectedIndex >= 0) Box(
             Modifier.align(AbsoluteAlignment.TopLeft).graphicsLayer {
-                val placed = indicatorCenter()
-                val center = if (isLtr) {
-                    paddingPx + placed
-                } else {
-                    surfaceWidthPx - paddingPx - placed
-                }
+                val center = if (isLtr) paddingPx + animation.centerPx else surfaceWidthPx - paddingPx - animation.centerPx
                 val panelCenter = surfaceWidthPx / 2f
                 translationX = panelCenter + (center - panelCenter) * panelScale() + panelOffset() - size.width / 2f
                 translationY = GsTopTabDefaults.ContentPadding.toPx()
-                alpha = if (searchActive) 1f else searchFade
+                alpha = searchFade
             }.height(GsTopTabDefaults.IndicatorHeight).clearAndSetSemantics { }
                 .layout { measurable, constraints ->
-                    val width = indicatorWidth().roundToInt().coerceAtLeast(1)
+                    val width = indicatorWidthPx
                     val child = measurable.measure(constraints.copy(minWidth = width, maxWidth = width))
                     layout(child.width, child.height) { child.place(0, 0) }
                 },
@@ -610,35 +533,14 @@ fun <T> GsTopTabs(
                     },
                 ))
         }
-        if (searchActive && onSearchClick != null) {
-            // Keep the magnifier crisp above the moving glass lens.
-            Box(
-                Modifier
-                    .align(AbsoluteAlignment.TopRight)
-                    .width(with(density) { searchWidthPx.toDp() })
-                    .fillMaxHeight(),
-                contentAlignment = Alignment.Center,
-            ) {
-                Icon(
-                    imageVector = GsIcons.Search,
-                    contentDescription = "搜索",
-                    tint = colors.content,
-                    modifier = Modifier.size(17.dp),
+        Box(
+            Modifier.fillMaxSize()
+                .padding(
+                    start = with(density) { (paddingPx + sidebarWidthPx).toDp() },
+                    end = GsTopTabDefaults.ContentPadding,
                 )
-            }
-        }
-        // While the column is taking the capsule away, the capsule is a
-        // picture and not a control: it may not be pressed or dragged.
-        if (isInteractive) {
-            Box(
-                Modifier.fillMaxSize()
-                    .padding(
-                        start = with(density) { (paddingPx + sidebarWidthPx).toDp() },
-                        end = GsTopTabDefaults.ContentPadding,
-                    )
-                    .then(animation.gestureModifier(highlight)),
-            )
-        }
+                .then(animation.gestureModifier(highlight)),
+        )
         if (selectedIndex >= 0 && appearance.usesRefraction && isRuntimeShaderSupported()) {
             var warmed by remember { mutableStateOf(false) }
             if (!warmed) {
