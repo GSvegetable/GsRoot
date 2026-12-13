@@ -106,7 +106,12 @@ class GlassMenuAndroidView(context: Context) : View(context) {
     override fun onAttachedToWindow() {
         super.onAttachedToWindow()
         val root = rootView as? ViewGroup ?: return
-        overlay = GlassMenuOverlay.obtain(root).also { it.register(this) }
+        // The overlay is a child of the app's content, not of the window
+        // decor: the decor owns its own layout params and the system bars.
+        val host = root.findViewById<ViewGroup>(android.R.id.content) ?: root
+        overlay = runCatching {
+            GlassMenuOverlay.obtain(host).also { it.register(this) }
+        }.getOrNull()
         refreshDrawing()
     }
 
@@ -199,7 +204,7 @@ class GlassMenuAndroidView(context: Context) : View(context) {
 
     private fun drawDots(canvas: Canvas) {
         val dark = isDark()
-        if (!supportsGlass) {
+        if (!supportsGlass || overlay == null) {
             dotPaint.color = if (dark) 0x2EFFFFFF else 0x24000000
             canvas.drawCircle(width / 2f, height / 2f, min(width, height) / 2f, dotPaint)
         }

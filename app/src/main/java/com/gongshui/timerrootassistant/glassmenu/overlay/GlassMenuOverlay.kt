@@ -9,6 +9,7 @@ import android.graphics.RenderNode
 import android.os.Build
 import android.os.Bundle
 import android.provider.Settings
+import android.util.Log
 import android.view.Choreographer
 import android.view.HapticFeedbackConstants
 import android.view.KeyEvent
@@ -46,6 +47,8 @@ internal class GlassMenuOverlay private constructor(
   private var backCallback: Any? = null
   private var animationScale = 1f
   private var startupFrames = 0
+  /** A device whose driver rejects the glass shaders keeps the app alive. */
+  private var glassFailed = false
 
   init {
     setWillNotDraw(false)
@@ -89,7 +92,9 @@ internal class GlassMenuOverlay private constructor(
   }
 
   override fun onPreDraw(): Boolean {
-    if (backdropChanged() or anchorsMoved()) invalidate()
+    runCatching {
+      if (backdropChanged() or anchorsMoved()) invalidate()
+    }
     return true
   }
 
@@ -119,11 +124,17 @@ internal class GlassMenuOverlay private constructor(
   override fun onDraw(canvas: Canvas) {
     limits.set(0, 0, width, height)
     val active = session
-    if (!supportsGlass || !canvas.isHardwareAccelerated) {
-      active?.drawFallback(canvas)
+    if (!supportsGlass || !canvas.isHardwareAccelerated || glassFailed) {
+      runCatching { active?.drawFallback(canvas) }
       return
     }
-    drawGlass(canvas, active)
+    runCatching { drawGlass(canvas, active) }.onFailure { error ->
+      // A broken shader pipeline must cost the glass, not the app.
+      glassFailed = true
+      Log.e("GsGlassMenu", "glass disabled after a draw failure", error)
+      anchors.forEach { anchor -> runCatching { anchor.glass = false } }
+      runCatching { active?.drawFallback(canvas) }
+    }
   }
 
   @RequiresApi(Build.VERSION_CODES.TIRAMISU)
@@ -374,8 +385,10 @@ internal class GlassMenuOverlay private constructor(
     fun obtain(root: ViewGroup): GlassMenuOverlay = overlays.getOrPut(root) {
       GlassMenuOverlay(root.context, root).also { overlay ->
         root.post {
-          if (overlay.parent == null && overlay.anchors.isNotEmpty()) {
-            root.addView(overlay, ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
+          runCatching {
+            if (overlay.parent == null && overlay.anchors.isNotEmpty()) {
+              root.addView(overlay, ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
+            }
           }
         }
       }
