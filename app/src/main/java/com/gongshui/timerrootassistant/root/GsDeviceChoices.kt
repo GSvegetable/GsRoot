@@ -118,7 +118,12 @@ object GsDeviceChoices {
     fun kernelShort(choice: Choice): String {
         val releases = choice.kernels.ifEmpty { listOfNotNull(choice.kernel) }
         if (releases.isEmpty()) return "按内核匹配"
-        val shown = releases.map { it.substringBefore("-android").ifBlank { it } }
-        return if (shown.size <= 2) shown.joinToString(" / ") else shown.size.toString() + " 个内核"
+        val families = releases.map { it.substringBefore("-android").ifBlank { it } }.distinct()
+        return when {
+            families.size == 1 && releases.size == 1 -> families.first()
+            families.size == 1 -> families.first() + " · " + releases.size + " 个构建"
+            families.size == 2 -> families.joinToString(" / ")
+            else -> families.size.toString() + " 个内核"
+        }
     }
 }
