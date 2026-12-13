@@ -53,9 +53,9 @@ data class GsSupportEntry(
  * the broader kernel-profile list: 94 builds, keyed by the exact `uname -r`,
  * which is the only thing a kernel exploit can safely match on.
  *
- * The Xiaomi / REDMI / POCO / OnePlus rows below use LSPrivilege's exact
- * kernel strings (snapshot 2026-12-07) and ship that kernel's profile in the
- * APK.  The three vivo rows the user asked about have no public profile yet,
+ * Every profile of the LSPrivilege release (snapshot 2026-12-07, 84 builds)
+ * ships in the APK, so the GhostLock rows are the devices that release names.
+ * The vivo and Samsung rows the user asked about have no public profile yet,
  * so they stay listed but not runnable.
  */
 object GsSupportCatalogue {
@@ -92,120 +92,30 @@ object GsSupportCatalogue {
     private const val LS_PRIVILEGE = "https://github.com/LSPosed/LSPrivilege"
 
     /**
-     * One device the GhostLock kernel-profile list covers.
+     * The GhostLock rows, one per device an upstream profile names.
      *
-     * The kernel strings are copied verbatim; a single wrong character means
-     * the profile would never be selected, so they are not shortened.
+     * A device can stand on several builds; the newest is the primary kernel
+     * and the rest travel as alternatives, so the picker and the sheet show a
+     * phone once instead of once per build.
      */
-    private data class GhostTarget(
-        val device: String,
-        val kernel: String,
-        val also: List<String> = emptyList(),
-        val aliases: List<String> = emptyList(),
-    )
-
-    private val ghostTargets = listOf(
-        GhostTarget(
-            device = "REDMI K80",
-            kernel = "6.1.138-android14-11-g965475777129-mi",
-        ),
-        GhostTarget(
-            device = "REDMI K80 Pro",
-            kernel = "6.6.77-android15-8-gca30f3b4bef6-abogki440974771-4k",
-            also = listOf("6.6.118-android15-8-gc44b714366cc-abogki519650608-4k"),
-        ),
-        GhostTarget(
-            device = "REDMI K80 Ultra",
-            kernel = "6.6.77-android15-8-gca30f3b4bef6-abogki440974771-4k",
-            also = listOf("6.6.118-android15-8-gc44b714366cc-abogki519650608-4k"),
-        ),
-        GhostTarget(
-            device = "Xiaomi 15",
-            kernel = "6.6.77-android15-8-g63ce7556864c-ab13994517-4k",
-            also = listOf("6.6.118-android15-8-gc44b714366cc-abogki519650608-4k"),
-        ),
-        GhostTarget(
-            device = "Xiaomi 15 Pro",
-            kernel = "6.6.77-android15-8-gca30f3b4bef6-abogki440974771-4k",
-            also = listOf("6.6.118-android15-8-gc44b714366cc-abogki519650608-4k"),
-        ),
-        GhostTarget(
-            device = "Xiaomi 17 Pro Max",
-            kernel = "6.12.23-android16-5-g75e9b1c7ae7c-abogki463945075-4k",
-        ),
-        GhostTarget(
-            device = "Xiaomi 17",
-            kernel = "6.12.23-android16-5-g75e9b1c7ae7c-abogki463945075-4k",
-        ),
-        GhostTarget(
-            device = "REDMI K90 Pro Max",
-            kernel = "6.12.23-android16-5-g16e473de48a3-abogki462654244-4k",
-        ),
-        GhostTarget(
-            device = "REDMI K90",
-            kernel = "6.6.77-android15-8-g4a507830d890-ab13636293-4k",
-            also = listOf("6.6.118-android15-8-ge56cf6b09cca-ab15511674-4k"),
-        ),
-        GhostTarget(
-            device = "POCO X6 Pro",
-            kernel = "6.1.115-android14-11-ga2521ca27699-ab13294383",
-            also = listOf(
-                "6.1.138-android14-11-g6ab8c9a86a33-ab14396278",
-                "6.1.138-android14-11-g44bda9e8f6e9-ab13792638",
-            ),
-        ),
-        GhostTarget(
-            device = "Xiaomi 14",
-            kernel = "6.1.118-android14-11-gca0ef6d17716-ab13624819",
-            also = listOf("6.1.138-android14-11-g0c3d559bcd85-ab14529422"),
-        ),
-        GhostTarget(
-            device = "OnePlus 13",
-            kernel = "6.6.89-android15-8-gf4dc45704e54-abogki446052083-4k",
-            also = listOf("6.6.118-android15-8-g93e223c276e7-abogki500782043-4k"),
-        ),
-        GhostTarget(
-            device = "OnePlus 15",
-            kernel = "6.12.23-android16-5-ga8f88ad96df3-ab13929693-4k",
-            also = listOf("6.12.23-android16-5-gb2a876903b49-ab14541642-4k"),
-        ),
-        GhostTarget(
-            device = "OnePlus 15T",
-            kernel = "6.12.38-android16-5-g844001fb8721-ab14552068-4k",
-        ),
-        GhostTarget(
-            device = "OnePlus Ace 6T",
-            kernel = "6.12.38-android16-5-g844001fb8721-ab14552068-4k",
-        ),
-        GhostTarget(
-            device = "OPPO Find X8 Pro",
-            kernel = "6.6.118-android15-8-gebdfad32d749-ab15099304-4k",
-        ),
-        GhostTarget(
-            device = "OPPO Find X8",
-            kernel = "6.6.118-android15-8-gebdfad32d749-ab15099304-4k",
-        ),
-        GhostTarget(
-            device = "OPPO Find X9 Pro",
-            kernel = "6.12.23-android16-5-g82efd98459a2-ab14457512-4k",
-        ),
-        GhostTarget(
-            device = "OPPO Find X9",
-            kernel = "6.12.23-android16-5-g82efd98459a2-ab14457512-4k",
-        ),
-        GhostTarget(
-            device = "OPPO Pad 4 Pro",
-            kernel = "6.6.89-android15-8-g096cdb6ecefc-ab14358676-4k",
-        ),
-        GhostTarget(
-            device = "vivo X200 Pro",
-            kernel = "6.6.30-android15-8-g24ffe62b0a0e-abogki387229724-4k",
-        ),
-        GhostTarget(
-            device = "iQOO 13",
-            kernel = "6.6.89-android15-8-g6bf8136549d7-abogki463261049-4k",
-        ),
-    )
+    private val ghostEntries: List<GsSupportEntry> =
+        GsGhostLockCatalogue.profiles
+            .flatMap { profile -> profile.devices.map { device -> device to profile.release } }
+            .groupBy({ it.first }, { it.second })
+            .map { (device, kernels) ->
+                GsSupportEntry(
+                    family = "GhostLock · LSPrivilege",
+                    device = device,
+                    kernel = kernels.first(),
+                    alsoKernels = kernels.drop(1),
+                    aliases = GsGhostLockCatalogue.aliases[device].orEmpty(),
+                    level = GsSupportLevel.Community,
+                    bundled = true,
+                    source = LS_PRIVILEGE,
+                    license = "Apache-2.0",
+                    note = "执行链已内置：LSPrivilege + 该内核的 profile，按 uname -r 精确匹配。",
+                )
+            }
 
     /**
      * Devices the user asked about that no public profile covers yet.
@@ -221,6 +131,11 @@ object GsSupportCatalogue {
     )
 
     private val uncoveredTargets = listOf(
+        UncoveredTarget(
+            device = "OnePlus Ace 6T",
+            familyKernel = "6.12.38",
+            note = "上游只收录 OnePlus 15T 的 6.12.38；Ace 6T 即使家族号相同也没有对应 profile，需要设备上的完整 uname -r。",
+        ),
         UncoveredTarget(
             device = "iQOO Neo 11",
             familyKernel = "6.6.89",
@@ -317,22 +232,7 @@ object GsSupportCatalogue {
                 note = "V19.1 实机取得 uid=0；v12–v49 为同一条链的版本目录。",
             ),
         )
-        ghostTargets.forEach { target ->
-            add(
-                GsSupportEntry(
-                    family = "GhostLock · LSPrivilege",
-                    device = target.device,
-                    kernel = target.kernel,
-                    alsoKernels = target.also,
-                    aliases = target.aliases,
-                    level = GsSupportLevel.Community,
-                    bundled = true,
-                    source = LS_PRIVILEGE,
-                    license = "Apache-2.0",
-                    note = "执行链已内置：LSPrivilege + 该内核的 profile，按 uname -r 精确匹配。",
-                ),
-            )
-        }
+        ghostEntries.forEach { add(it) }
         uncoveredTargets.forEach { target ->
             add(
                 GsSupportEntry(

@@ -8,6 +8,10 @@ package com.gongshui.timerrootassistant.root
  * name list even when its kernel is supported.  This list is the manual
  * override: it chooses which chain the app arms, and the chain still checks
  * the kernel before it runs anything.
+ *
+ * The rows come from the bundled kernel profiles, so every device here has an
+ * offset profile inside the APK.  Devices are grouped by brand because the
+ * list is now as long as upstream's.
  */
 object GsDeviceChoices {
 
@@ -16,32 +20,93 @@ object GsDeviceChoices {
         val id: String,
         val name: String,
         val profileId: String,
-        /** The first kernel the profile lists for this device, for display only. */
+        /** The release when the device stands on exactly one, else null. */
         val kernel: String?,
+        /** Every release this device is recorded on, newest first. */
+        val kernels: List<String> = emptyList(),
     )
 
     /** A family of devices, shown under one heading. */
     data class Group(val title: String, val choices: List<Choice>)
 
-    val groups: List<Group> = listOf(
-        Group(
-            title = "Vivo TimerRoot",
-            choices = listOf(
-                Choice("vivo:iqoo-pad2", "iQOO Pad 2", "iqoo-pad2", "6.1.172"),
-            ),
-        ),
-        Group(
-            title = "GhostLock · LSPrivilege",
-            choices = GsGhostLockCatalogue.profiles
-                .flatMap { profile ->
-                    profile.devices.map { device ->
-                        Choice("gl:$device", device, "ghostlock", profile.release)
-                    }
-                }
-                .distinctBy { it.name }
-                .sortedBy { it.name },
-        ),
+    private val brandOrder = listOf(
+        "vivo / iQOO",
+        "Xiaomi / REDMI / POCO",
+        "OPPO",
+        "OnePlus",
+        "Google Pixel",
+        "Honor",
+        "Motorola",
+        "Sony",
+        "MEIZU",
+        "Lenovo",
+        "ASUS",
+        "Nothing",
+        "Infinix / TECNO",
+        "Sharp",
+        "Red Magic",
+        "Boox",
+        "nubia",
+        "运营商机型",
+        "其他",
     )
+
+    private fun brandOf(device: String): String = when {
+        device.startsWith("vivo") || device.startsWith("iQOO") -> "vivo / iQOO"
+        device.startsWith("Xiaomi") || device.startsWith("REDMI") ||
+            device.startsWith("Redmi") || device.startsWith("POCO") -> "Xiaomi / REDMI / POCO"
+        device.startsWith("OPPO") -> "OPPO"
+        device.startsWith("OnePlus") -> "OnePlus"
+        device.startsWith("Google") -> "Google Pixel"
+        device.startsWith("Honor") -> "Honor"
+        device.startsWith("Motorola") -> "Motorola"
+        device.startsWith("Sony") -> "Sony"
+        device.startsWith("MEIZU") -> "MEIZU"
+        device.startsWith("Lenovo") -> "Lenovo"
+        device.startsWith("ASUS") || device.startsWith("Zenfone") -> "ASUS"
+        device.startsWith("Nothing") -> "Nothing"
+        device.startsWith("Infinix") || device.startsWith("TECNO") -> "Infinix / TECNO"
+        device.startsWith("Sharp") -> "Sharp"
+        device.startsWith("Red Magic") || device.startsWith("RedMagic") -> "Red Magic"
+        device.startsWith("Boox") -> "Boox"
+        device.startsWith("NX") -> "nubia"
+        device.startsWith("Telekom") || device.startsWith("T-Mobile") -> "运营商机型"
+        else -> "其他"
+    }
+
+    private val ghostChoices: List<Choice> =
+        GsGhostLockCatalogue.profiles
+            .flatMap { profile -> profile.devices.map { device -> device to profile.release } }
+            .groupBy({ it.first }, { it.second })
+            .map { (device, kernels) ->
+                Choice(
+                    id = "gl:" + device,
+                    name = device,
+                    profileId = "ghostlock",
+                    kernel = kernels.singleOrNull(),
+                    kernels = kernels,
+                )
+            }
+
+    val groups: List<Group> = buildList {
+        add(
+            Group(
+                title = "Vivo TimerRoot",
+                choices = listOf(Choice("vivo:iqoo-pad2", "iQOO Pad 2", "iqoo-pad2", "6.1.172")),
+            ),
+        )
+        val byBrand = ghostChoices.groupBy { brandOf(it.name) }
+        val titles = brandOrder.filter { byBrand.containsKey(it) } +
+            byBrand.keys.filter { it !in brandOrder }
+        titles.forEach { title ->
+            add(
+                Group(
+                    title = "GhostLock · " + title,
+                    choices = byBrand.getValue(title).sortedBy { it.name },
+                ),
+            )
+        }
+    }
 
     fun byId(id: String?): Choice? = id?.let { key ->
         groups.asSequence()
@@ -49,9 +114,11 @@ object GsDeviceChoices {
             .firstOrNull { it.id == key }
     }
 
-    /** A kernel string cut to the release, for a one-line row. */
-    fun kernelShort(kernel: String?): String {
-        if (kernel == null) return "多个内核"
-        return kernel.substringBefore("-android").ifBlank { kernel }
+    /** The kernel line(s) for a one-line row. */
+    fun kernelShort(choice: Choice): String {
+        val releases = choice.kernels.ifEmpty { listOfNotNull(choice.kernel) }
+        if (releases.isEmpty()) return "按内核匹配"
+        val shown = releases.map { it.substringBefore("-android").ifBlank { it } }
+        return if (shown.size <= 2) shown.joinToString(" / ") else shown.size.toString() + " 个内核"
     }
 }

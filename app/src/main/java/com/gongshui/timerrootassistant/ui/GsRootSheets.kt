@@ -282,7 +282,7 @@ internal fun DevicePickerSheet(state: GsRootUiState, actions: GsRootActions) {
                 group.choices.forEachIndexed { index, choice ->
                     GlasmioListRow(
                         title = choice.name,
-                        subtitle = GsDeviceChoices.kernelShort(choice.kernel),
+                        subtitle = GsDeviceChoices.kernelShort(choice),
                         detail = if (state.selectedDeviceId == choice.id) "已选" else "",
                         onClick = { actions.selectDevice(choice.id) },
                         showTopSeparator = index != 0,
