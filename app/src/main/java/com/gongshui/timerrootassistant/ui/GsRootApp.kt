@@ -1,5 +1,6 @@
 package com.gongshui.timerrootassistant.ui
 
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -108,7 +109,6 @@ fun GsRootApp(
                     GsSidebar(
                         state = state,
                         actions = actions,
-                        onCollapse = { adaptive.sidebarExpanded = false },
                     )
                 },
             ) {
@@ -155,12 +155,27 @@ fun GsRootApp(
                         ),
                     ),
                 ) { padding ->
-                    GsPage(
-                        state = state,
-                        actions = actions,
-                        padding = padding,
-                        sweep = sweep,
-                    )
+                    Box(Modifier.fillMaxSize()) {
+                        GsPage(
+                            state = state,
+                            actions = actions,
+                            padding = padding,
+                            sweep = sweep,
+                        )
+                        if (adaptive.sidebarExpanded) {
+                            // The column is drawn above this scrim.  A tap on the
+                            // page beside it is the way out of the column on a
+                            // tablet, where the framework has no scrim of its own.
+                            Box(
+                                Modifier
+                                    .fillMaxSize()
+                                    .clickable(
+                                        interactionSource = null,
+                                        indication = null,
+                                    ) { adaptive.sidebarExpanded = false },
+                            )
+                        }
+                    }
                 }
 
                 val sheet = state.sheet

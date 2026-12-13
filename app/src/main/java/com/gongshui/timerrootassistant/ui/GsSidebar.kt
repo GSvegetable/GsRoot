@@ -23,25 +23,28 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.ui.unit.IntSize
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.gongshui.timerrootassistant.root.GsPayloadCatalogue
+import com.gongshui.timerrootassistant.root.GsPayloadMode
 import com.gongshui.timerrootassistant.root.GsPayloadStatus
 import com.gongshui.timerrootassistant.root.GsPayloadVersion
 import com.gongshui.timerrootassistant.root.label
@@ -50,19 +53,19 @@ import io.github.neoruaa.glasmio.core.IosTypography
 import io.github.neoruaa.glasmio.ui.GlasmioSidebarRow
 
 /**
- * The primary column: what is being exploited on top, the destinations in the
- * middle, the build catalogue below.
+ * The primary column: the armed build on top, the destinations in the middle,
+ * the build catalogue below.
  *
- * Every entry in the catalogue is a CVE-2026-98260 build of the same chain,
- * with the note the TimerRoot-vivo line wrote about it and how far it got on
- * the device.  The builds are filed in the runs they belong to, and a run
- * folds away the way a section folds away in the system settings.
+ * The catalogue is no longer a flat run of rows.  It is the history of the
+ * line, filed by the way the build is invoked, and each row keeps the build's
+ * own note so two builds that differ only by a number do not look the same.
+ * Choosing a destination or a build leaves the column open: the column is a
+ * place to read and compare, not a one-shot dialog.
  */
 @Composable
 internal fun GsSidebar(
     state: GsRootUiState,
     actions: GsRootActions,
-    onCollapse: () -> Unit,
 ) {
     val colors = GlasmioTheme.colors
     Column(
@@ -78,10 +81,7 @@ internal fun GsSidebar(
                 GlasmioSidebarRow(
                     title = tab.label,
                     selected = state.tab == tab,
-                    onClick = {
-                        actions.selectTab(tab)
-                        onCollapse()
-                    },
+                    onClick = { actions.selectTab(tab) },
                     leading = {
                         Icon(
                             imageVector = tab.icon(),
@@ -93,40 +93,33 @@ internal fun GsSidebar(
                 )
             }
             item(key = "catalogue-header") {
-                Text(
-                    text = "版本目录",
-                    style = IosTypography.caption1.copy(letterSpacing = 1.4.sp),
-                    color = colors.secondaryContent,
-                    modifier = Modifier.padding(start = 12.dp, top = 20.dp, bottom = 4.dp),
-                )
+                GsCatalogueHeader()
             }
             items(GsVersionGroups, key = { it.title }) { group ->
                 GsVersionSection(
                     group = group,
                     selectedId = state.payloadVersion.id,
-                    onSelect = { version ->
-                        actions.selectPayloadVersion(version)
-                        onCollapse()
-                    },
+                    onSelect = { version -> actions.selectPayloadVersion(version) },
                 )
+            }
+            item(key = "catalogue-tail") {
+                Spacer(Modifier.height(28.dp))
             }
         }
     }
 }
 
 /**
- * The head of the column.
- *
- * It says what is being exploited and which build is armed, and nothing else:
- * no product name, no room name.
+ * The head of the column: what is being exploited, and which build is armed.
  */
 @Composable
 private fun GsSidebarHeader(state: GsRootUiState) {
     val colors = GlasmioTheme.colors
+    val version = state.payloadVersion
     Column(
         Modifier
             .fillMaxWidth()
-            .padding(start = 12.dp, end = 12.dp, top = 20.dp, bottom = 16.dp),
+            .padding(start = 12.dp, end = 12.dp, top = 20.dp, bottom = 14.dp),
     ) {
         Text(
             text = GsPayloadCatalogue.CVE,
@@ -136,6 +129,71 @@ private fun GsSidebarHeader(state: GsRootUiState) {
             ),
             color = colors.content,
             maxLines = 1,
+        )
+        Spacer(Modifier.height(12.dp))
+        Column(
+            Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(16.dp))
+                .background(colors.content.copy(alpha = 0.055f))
+                .padding(horizontal = 12.dp, vertical = 10.dp),
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    text = version.label,
+                    style = IosTypography.headline.copy(fontWeight = FontWeight.Bold),
+                    color = colors.content,
+                    maxLines = 1,
+                )
+                Spacer(Modifier.width(8.dp))
+                Text(
+                    text = version.status.label,
+                    style = IosTypography.caption2,
+                    color = if (version.status == GsPayloadStatus.Verified) {
+                        colors.accent
+                    } else {
+                        colors.secondaryContent
+                    },
+                )
+            }
+            Spacer(Modifier.height(2.dp))
+            Text(
+                text = version.mode.label,
+                style = IosTypography.caption1,
+                color = colors.secondaryContent,
+                maxLines = 1,
+            )
+            Text(
+                text = version.note,
+                style = IosTypography.caption1,
+                color = colors.secondaryContent,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+    }
+}
+
+/** The heading of the catalogue and the size of the history behind it. */
+@Composable
+private fun GsCatalogueHeader() {
+    val colors = GlasmioTheme.colors
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .padding(start = 12.dp, end = 12.dp, top = 20.dp, bottom = 6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(
+            text = "版本目录",
+            style = IosTypography.caption1.copy(letterSpacing = 1.4.sp),
+            color = colors.secondaryContent,
+            modifier = Modifier.weight(1f),
+        )
+        Text(
+            text = "${GsPayloadCatalogue.versions.size} 个构建",
+            style = IosTypography.caption2,
+            color = colors.secondaryContent,
         )
     }
 }
@@ -148,35 +206,23 @@ private data class GsVersionGroup(
 )
 
 /**
- * The catalogue is grouped by execution profile, then split into readable
- * ranges. The labels describe the technical path without upstream/downstream
- * jargon.
+ * The catalogue, filed by the way the build is invoked.  A build is not a
+ * number in a range: the two runs are two command lines, and the ranges are
+ * only what those lines happen to cover.
  */
-private val GsVersionGroups: List<GsVersionGroup> = buildList {
-    GsPayloadCatalogue.versions
-        .groupBy { it.mode }
-        .forEach { (mode, versions) ->
-            val half = (versions.size + 1) / 2
-            val head = versions.take(half)
-            val tail = versions.drop(half)
-            add(
-                GsVersionGroup(
-                    title = "${head.first().label} – ${head.last().label}",
-                    subtitle = mode.label,
-                    versions = head,
-                ),
-            )
-            if (tail.isNotEmpty()) {
-                add(
-                    GsVersionGroup(
-                        title = "${tail.first().label} – ${tail.last().label}",
-                        subtitle = mode.label,
-                        versions = tail,
-                    ),
-                )
-            }
-        }
-}
+private val GsVersionGroups: List<GsVersionGroup> =
+    GsPayloadMode.entries.mapNotNull { mode ->
+        val versions = GsPayloadCatalogue.versions.filter { it.mode == mode }
+        if (versions.isEmpty()) return@mapNotNull null
+        GsVersionGroup(
+            title = when (mode) {
+                GsPayloadMode.Protocol -> "自有链"
+                GsPayloadMode.Upstream -> "上游实现"
+            },
+            subtitle = "${versions.first().label} – ${versions.last().label} · ${versions.size} 个构建",
+            versions = versions,
+        )
+    }
 
 /**
  * A folded run of builds.
@@ -208,7 +254,7 @@ private fun GsVersionSection(
             modifier = Modifier
                 .fillMaxWidth()
                 .clip(RoundedCornerShape(12.dp))
-                .background(if (open) colors.content.copy(alpha = 0.06f) else androidx.compose.ui.graphics.Color.Transparent)
+                .background(if (open) colors.content.copy(alpha = 0.06f) else Color.Transparent)
                 .clickable { open = !open }
                 .padding(start = 12.dp, end = 12.dp, top = 11.dp, bottom = 11.dp),
             verticalAlignment = Alignment.CenterVertically,
@@ -245,38 +291,85 @@ private fun GsVersionSection(
         ) {
             Column(Modifier.padding(bottom = 6.dp)) {
                 group.versions.forEach { version ->
-                    val selected = version.id == selectedId
-                    GlasmioSidebarRow(
-                        title = "${version.label}  ·  ${version.note}",
-                        selected = selected,
+                    GsVersionRow(
+                        version = version,
+                        selected = version.id == selectedId,
                         onClick = { onSelect(version) },
-                        contentIndent = 14.dp,
-                        leading = {
-                            Box(Modifier.size(18.dp), contentAlignment = Alignment.Center) {
-                                if (selected) {
-                                    Icon(
-                                        imageVector = GsIcons.Check,
-                                        contentDescription = null,
-                                        tint = colors.accent,
-                                        modifier = Modifier.size(14.dp),
-                                    )
-                                }
-                            }
-                        },
-                        trailing = {
-                            Text(
-                                text = version.status.label,
-                                style = IosTypography.caption1,
-                                color = if (version.status == GsPayloadStatus.Verified) {
-                                    colors.accent
-                                } else {
-                                    colors.secondaryContent
-                                },
-                            )
-                        },
                     )
                 }
             }
+        }
+    }
+}
+
+/**
+ * One build: its name, how far it got, and the one line it changed.
+ *
+ * The status is a dot until the build is armed; then the dot becomes the
+ * check that says which build the next run will deploy.
+ */
+@Composable
+private fun GsVersionRow(
+    version: GsPayloadVersion,
+    selected: Boolean,
+    onClick: () -> Unit,
+) {
+    val colors = GlasmioTheme.colors
+    val statusColor = when (version.status) {
+        GsPayloadStatus.Verified -> colors.accent
+        GsPayloadStatus.Tested -> colors.content.copy(alpha = 0.75f)
+        GsPayloadStatus.Built -> colors.secondaryContent
+    }
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(vertical = 2.dp)
+            .clip(RoundedCornerShape(14.dp))
+            .background(if (selected) colors.content.copy(alpha = 0.10f) else Color.Transparent)
+            .clickable(onClick = onClick)
+            .padding(start = 12.dp, end = 12.dp, top = 8.dp, bottom = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Box(Modifier.size(18.dp), contentAlignment = Alignment.Center) {
+            if (selected) {
+                Icon(
+                    imageVector = GsIcons.Check,
+                    contentDescription = null,
+                    tint = colors.accent,
+                    modifier = Modifier.size(14.dp),
+                )
+            } else {
+                Box(
+                    Modifier
+                        .size(6.dp)
+                        .clip(CircleShape)
+                        .background(statusColor),
+                )
+            }
+        }
+        Spacer(Modifier.width(10.dp))
+        Column(Modifier.weight(1f)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    text = version.label,
+                    style = IosTypography.body.copy(fontWeight = FontWeight.SemiBold),
+                    color = colors.content,
+                )
+                Spacer(Modifier.width(8.dp))
+                Text(
+                    text = version.status.label,
+                    style = IosTypography.caption2,
+                    color = statusColor,
+                )
+            }
+            Spacer(Modifier.height(1.dp))
+            Text(
+                text = version.note,
+                style = IosTypography.caption1,
+                color = colors.secondaryContent,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
         }
     }
 }
