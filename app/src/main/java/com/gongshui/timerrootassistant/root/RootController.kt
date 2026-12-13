@@ -118,6 +118,11 @@ class RootController(private val context: Context) {
             exploitShell = null
             post {
                 sessionLive = false
+                // The session is gone, so the interface must not say that the
+                // tablet is rooted any more: the root of that session died
+                // with it, and the chain may be run again from the start.
+                rootReady = false
+                phase = Phase.IDLE
                 appendTerminal("\n[gsroot] root 会话已结束。内存态的 root 已随之失效；重启可彻底清理。\n")
             }
         }
@@ -463,6 +468,24 @@ class RootController(private val context: Context) {
             phaseTitle = title
             phaseDetail = detail
         }
+    }
+
+    /**
+     * Closes the sessions and the thread that runs them.
+     *
+     * The activity is rebuilt while the chain is running - a rotation, a
+     * change of the appearance, "do not keep activities".  The session on the
+     * device would stay alive with nobody watching it, and every rebuild
+     * would leave a thread and a connection behind.
+     */
+    fun close() {
+        runCatching { exploitSession?.close() }
+        runCatching { deploySession?.close() }
+        exploitSession = null
+        exploitShell = null
+        deploySession = null
+        deployShell = null
+        executor.shutdownNow()
     }
 
     private fun fail(message: String) = fail("未完成", message)

@@ -16,6 +16,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -202,6 +203,12 @@ internal fun TerminalSheet(
 
 @Composable
 private fun TerminalBlock(text: String) {
+    // The terminal follows its own output: a line that arrives below the
+    // fold is a line nobody sees, and the shell looks as if it did nothing.
+    val scroll = rememberScrollState()
+    LaunchedEffect(text) {
+        if (text.isNotBlank()) scroll.scrollTo(scroll.maxValue)
+    }
     Box(
         modifier = Modifier
             .fillMaxWidth()
@@ -209,7 +216,7 @@ private fun TerminalBlock(text: String) {
             .clip(ContinuousRoundedRectangle(18.dp))
             .background(Color(0xFF0A0A0C))
             .padding(horizontal = 16.dp, vertical = 14.dp)
-            .verticalScroll(rememberScrollState()),
+            .verticalScroll(scroll),
     ) {
         Text(
             text = text.ifBlank { "root@iPA2453:/# " },

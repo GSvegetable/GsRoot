@@ -51,33 +51,33 @@ fun GsRootStage(
         label = "gentle",
     )
 
-    val base = if (isDark) Color(0xFF050506) else Color(0xFFF2F2F7)
+    val base = if (isDark) Color(0xFF04070D) else Color(0xFFF2F4F7)
     Box(modifier.fillMaxSize().background(base)) {
         Bloom(
             fraction = 0.82f,
-            color = Color(0xFF7FA8FF),
-            alpha = if (isDark) 0.26f else 0.42f,
+            color = Color(0xFF2F5E8F),
+            alpha = if (isDark) 0.30f else 0.36f,
             drift = slow,
             modifier = Modifier.align(Alignment.TopStart),
         )
         Bloom(
             fraction = 0.70f,
-            color = Color(0xFFFFC4A8),
-            alpha = if (isDark) 0.20f else 0.36f,
+            color = Color(0xFF1C3760),
+            alpha = if (isDark) 0.34f else 0.28f,
             drift = -medium,
             modifier = Modifier.align(Alignment.BottomEnd),
         )
         Bloom(
             fraction = 0.54f,
-            color = Color(0xFFA8E6C8),
-            alpha = if (isDark) 0.15f else 0.30f,
+            color = Color(0xFF3E7C9E),
+            alpha = if (isDark) 0.18f else 0.26f,
             drift = gentle,
             modifier = Modifier.align(Alignment.CenterEnd),
         )
         Bloom(
             fraction = 0.46f,
-            color = Color(0xFFC7B6FF),
-            alpha = if (isDark) 0.17f else 0.28f,
+            color = Color(0xFF223F73),
+            alpha = if (isDark) 0.24f else 0.22f,
             drift = -slow,
             modifier = Modifier.align(Alignment.BottomStart),
         )

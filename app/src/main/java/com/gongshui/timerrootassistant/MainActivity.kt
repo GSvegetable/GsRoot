@@ -65,7 +65,14 @@ class MainActivity : ComponentActivity(), GsRootActions {
     private val pairingExecutor = Executors.newSingleThreadExecutor()
     private val pairingInProgress = AtomicBoolean(false)
     private val toastHandler = Handler(Looper.getMainLooper())
+    /** The snapshot the device page reads: device, kernel, pairing. */
     private val report = StringBuilder()
+    /**
+     * What happened while the window was open: pairings, permissions and the
+     * checks that were asked for.  [report] is rebuilt whenever the device is
+     * read again; this history is not.
+     */
+    private val eventLog = StringBuilder()
 
     private var appearanceMode by mutableStateOf(Appearance.System)
     private var payloadVersionId by mutableStateOf(GsPayloadCatalogue.VERIFIED_ID)
@@ -134,6 +141,10 @@ class MainActivity : ComponentActivity(), GsRootActions {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        // The window can be built again (a rotation, a change of the system
+        // appearance).  The snapshot is rebuilt below; what happened before
+        // the rebuild is carried over.
+        savedInstanceState?.getString(STATE_EVENT_LOG)?.let { eventLog.append(it) }
         val stored = getSharedPreferences(PREFS_NAME, MODE_PRIVATE)
             .getString("appearance", Appearance.System.name)
         appearanceMode = runCatching { Appearance.valueOf(stored ?: Appearance.System.name) }
@@ -215,12 +226,21 @@ class MainActivity : ComponentActivity(), GsRootActions {
             WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
     }
 
+    override fun onSaveInstanceState(outState: Bundle) {
+        outState.putString(STATE_EVENT_LOG, eventLog.toString())
+        super.onSaveInstanceState(outState)
+    }
+
     override fun onDestroy() {
         runCatching { unregisterReceiver(pairingReceiver) }
         Shizuku.removeBinderReceivedListener(binderReceivedListener)
         Shizuku.removeBinderDeadListener(binderDeadListener)
         Shizuku.removeRequestPermissionResultListener(permissionResultListener)
         pairingExecutor.shutdownNow()
+        // The root session belongs to the device, not to this window: it is
+        // closed with the window so that a rebuilt activity does not leave an
+        // orphan behind.
+        rootController.close()
         super.onDestroy()
     }
 
@@ -229,8 +249,26 @@ class MainActivity : ComponentActivity(), GsRootActions {
     }.getOrNull() ?: "0.6.0"
 
     private fun appendReportLine(line: String) {
-        report.append(line).append('\n')
-        reportText = report.toString()
+        eventLog.append(line).append('\n')
+        // A long session must not carry an unbounded log around; the oldest
+        // lines go first, and never in the middle of one.
+        if (eventLog.length > MaxEventLogChars) {
+            val cut = eventLog.indexOf("\n", eventLog.length - MaxEventLogChars)
+            if (cut >= 0) eventLog.delete(0, cut + 1)
+        }
+        publishReport()
+    }
+
+    /** Rebuilds the text the device page shows from the snapshot and the history. */
+    private fun publishReport() {
+        reportText = buildString {
+            append(report)
+            if (eventLog.isNotEmpty()) {
+                if (isNotEmpty()) append('\n')
+                append("[事件流水]\n")
+                append(eventLog)
+            }
+        }.ifEmpty { "尚未检测。" }
     }
 
     private fun showToast(message: String) {
@@ -471,9 +509,13 @@ class MainActivity : ComponentActivity(), GsRootActions {
             if (Shizuku.checkSelfPermission() == PackageManager.PERMISSION_GRANTED) {
                 advanceTo(SetupStep.Ready)
                 showToast("已获得授权")
-            } else if (Shizuku.shouldShowRequestPermissionRationale()) {
-                showToast("你此前拒绝了授权请求，再次请求会显示确认界面")
             } else {
+                // The flag only says that the service wants to explain itself
+                // once more.  It is not a refusal: not asking again left the
+                // app without a way to get the permission at all.
+                if (Shizuku.shouldShowRequestPermissionRationale()) {
+                    showToast("再次请求授权：系统会先说明用途")
+                }
                 Shizuku.requestPermission(permissionRequestCode)
             }
         } catch (e: Exception) {
@@ -514,8 +556,17 @@ class MainActivity : ComponentActivity(), GsRootActions {
     }
 
     override fun rebootDevice() {
-        rootController.rebootDevice()
-        showToast("已下发重启指令")
+        // Rebooting ends the root session, and there is no way back from it
+        // without the device coming up again.  It asks first.
+        confirm = GsRootConfirm(
+            title = "重启设备？",
+            message = "内存态的临时 Root 会随之结束。设备回来之后需要重新走一遍准备步骤。",
+            confirmLabel = "重启",
+            onConfirm = {
+                rootController.rebootDevice()
+                showToast("已下发重启指令")
+            },
+        )
     }
 
     override fun sendCommand(command: String) {
@@ -592,7 +643,7 @@ class MainActivity : ComponentActivity(), GsRootActions {
     }
 
     override fun shareReport() {
-        val text = report.toString().ifBlank { "请先运行检测。" }
+        val text = reportText.ifBlank { "请先运行检测。" }
         val intent = Intent(Intent.ACTION_SEND).apply {
             type = "text/plain"
             putExtra(Intent.EXTRA_SUBJECT, "GsRoot 诊断报告")
@@ -640,34 +691,38 @@ class MainActivity : ComponentActivity(), GsRootActions {
 
     private fun runDiagnostics() {
         report.setLength(0)
+        // The snapshot is rebuilt in place; the history above is left alone.
+        fun line(text: String) {
+            report.append(text).append('\n')
+        }
         val stamp = SimpleDateFormat("yyyy-MM-dd HH:mm:ss Z", Locale.US).format(Date())
-        appendReportLine("GsRoot " + appVersionName())
-        appendReportLine("检测时间：" + stamp)
-        appendReportLine("")
-        appendReportLine("[设备]")
-        appendReportLine("制造商：" + Build.MANUFACTURER)
-        appendReportLine("品牌：" + Build.BRAND)
-        appendReportLine("型号：" + Build.MODEL)
-        appendReportLine("设备代号：" + Build.DEVICE)
-        appendReportLine("Android：" + Build.VERSION.RELEASE + " (API " + Build.VERSION.SDK_INT + ")")
-        appendReportLine("构建指纹：" + Build.FINGERPRINT)
-        appendReportLine("安全补丁：" + Build.VERSION.SECURITY_PATCH)
-        appendReportLine("")
-        appendReportLine("[内核]")
-        appendReportLine("内核版本：" + readProperty("os.version"))
-        appendReportLine("")
-        appendReportLine("[无线配对]")
-        appendReportLine(shizukuStatus)
-        appendReportLine("注意：UID 2000 是 ADB Shell，不是 Root。")
-        appendReportLine("")
-        appendReportLine("[适配提示]")
+        line("GsRoot " + appVersionName())
+        line("检测时间：" + stamp)
+        line("")
+        line("[设备]")
+        line("制造商：" + Build.MANUFACTURER)
+        line("品牌：" + Build.BRAND)
+        line("型号：" + Build.MODEL)
+        line("设备代号：" + Build.DEVICE)
+        line("Android：" + Build.VERSION.RELEASE + " (API " + Build.VERSION.SDK_INT + ")")
+        line("构建指纹：" + Build.FINGERPRINT)
+        line("安全补丁：" + Build.VERSION.SECURITY_PATCH)
+        line("")
+        line("[内核]")
+        line("内核版本：" + readProperty("os.version"))
+        line("")
+        line("[无线配对]")
+        line(shizukuStatus)
+        line("注意：UID 2000 是 ADB Shell，不是 Root。")
+        line("")
+        line("[适配提示]")
         val target = listOf(Build.MODEL, Build.DEVICE, Build.PRODUCT, Build.FINGERPRINT)
             .any { it.contains("iPA2453", true) || it.contains("DPD2345", true) }
-        appendReportLine(
+        line(
             if (target) "设备标识中发现目标型号线索；仍需核对完整构建指纹与内核版本。"
             else "当前公开设备标识未直接匹配目标型号；不能据此判断是否兼容。",
         )
-        appendReportLine("本检测只读取公开设备属性与无线配对状态，不修改系统。")
+        line("本检测只读取公开设备属性与无线配对状态，不修改系统。")
 
         deviceFacts = listOf(
             "型号" to (Build.MODEL + " · " + Build.DEVICE),
@@ -676,6 +731,7 @@ class MainActivity : ComponentActivity(), GsRootActions {
             "安全补丁" to Build.VERSION.SECURITY_PATCH,
             "适配" to if (target) "已匹配 V19.1" else "未匹配目标型号",
         )
+        publishReport()
     }
 
     private fun readProperty(name: String): String =
@@ -687,5 +743,8 @@ class MainActivity : ComponentActivity(), GsRootActions {
 
     companion object {
         private const val PREFS_NAME = "gsroot_preferences"
+        /** How much of the event history a window carries. */
+        private const val MaxEventLogChars = 24_000
+        private const val STATE_EVENT_LOG = "event_log"
     }
 }
