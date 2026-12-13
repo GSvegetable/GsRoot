@@ -37,6 +37,38 @@ object GsGhostLockCatalogue {
      */
     val profiles: List<KernelProfile> = listOf(
         profile(
+            "6.12.38-android16-5-g844001fb8721-ab14552068-4k",
+            "OnePlus 15T", "OnePlus Ace 6T",
+        ),
+        profile(
+            "6.12.23-android16-5-g82efd98459a2-ab14457512-4k",
+            "OPPO Find X9", "OPPO Find X9 Pro",
+        ),
+        profile(
+            "6.12.23-android16-5-gb2a876903b49-ab14541642-4k",
+            "OnePlus 15",
+        ),
+        profile(
+            "6.12.23-android16-5-ga8f88ad96df3-ab13929693-4k",
+            "OnePlus 15",
+        ),
+        profile(
+            "6.6.118-android15-8-gebdfad32d749-ab15099304-4k",
+            "OPPO Find X8", "OPPO Find X8 Pro",
+        ),
+        profile(
+            "6.6.89-android15-8-g096cdb6ecefc-ab14358676-4k",
+            "OPPO Pad 4 Pro",
+        ),
+        profile(
+            "6.6.89-android15-8-g6bf8136549d7-abogki463261049-4k",
+            "iQOO 13",
+        ),
+        profile(
+            "6.6.30-android15-8-g24ffe62b0a0e-abogki387229724-4k",
+            "vivo X200 Pro",
+        ),
+        profile(
             "6.12.23-android16-5-g75e9b1c7ae7c-abogki463945075-4k",
             "Xiaomi 17", "Xiaomi 17 Pro", "Xiaomi 17 Pro Max", "Xiaomi 17 Ultra",
         ),

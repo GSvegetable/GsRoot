@@ -164,6 +164,47 @@ object GsSupportCatalogue {
             kernel = "6.6.89-android15-8-gf4dc45704e54-abogki446052083-4k",
             also = listOf("6.6.118-android15-8-g93e223c276e7-abogki500782043-4k"),
         ),
+        GhostTarget(
+            device = "OnePlus 15",
+            kernel = "6.12.23-android16-5-ga8f88ad96df3-ab13929693-4k",
+            also = listOf("6.12.23-android16-5-gb2a876903b49-ab14541642-4k"),
+        ),
+        GhostTarget(
+            device = "OnePlus 15T",
+            kernel = "6.12.38-android16-5-g844001fb8721-ab14552068-4k",
+        ),
+        GhostTarget(
+            device = "OnePlus Ace 6T",
+            kernel = "6.12.38-android16-5-g844001fb8721-ab14552068-4k",
+        ),
+        GhostTarget(
+            device = "OPPO Find X8 Pro",
+            kernel = "6.6.118-android15-8-gebdfad32d749-ab15099304-4k",
+        ),
+        GhostTarget(
+            device = "OPPO Find X8",
+            kernel = "6.6.118-android15-8-gebdfad32d749-ab15099304-4k",
+        ),
+        GhostTarget(
+            device = "OPPO Find X9 Pro",
+            kernel = "6.12.23-android16-5-g82efd98459a2-ab14457512-4k",
+        ),
+        GhostTarget(
+            device = "OPPO Find X9",
+            kernel = "6.12.23-android16-5-g82efd98459a2-ab14457512-4k",
+        ),
+        GhostTarget(
+            device = "OPPO Pad 4 Pro",
+            kernel = "6.6.89-android15-8-g096cdb6ecefc-ab14358676-4k",
+        ),
+        GhostTarget(
+            device = "vivo X200 Pro",
+            kernel = "6.6.30-android15-8-g24ffe62b0a0e-abogki387229724-4k",
+        ),
+        GhostTarget(
+            device = "iQOO 13",
+            kernel = "6.6.89-android15-8-g6bf8136549d7-abogki463261049-4k",
+        ),
     )
 
     /**
@@ -194,6 +235,71 @@ object GsSupportCatalogue {
             device = "vivo X200 Ultra",
             familyKernel = "6.6.127",
             note = "公开 profile 表只收录了 X200 Pro（6.6.30）；X200 Ultra 的 6.6.127 尚未有 profile。",
+        ),
+        UncoveredTarget(
+            device = "iQOO 13（6.6.127）",
+            familyKernel = "6.6.127",
+            note = "已收录 6.6.89 的 iQOO 13；国行 6.6.127 固件未收录，需要完整 uname -r。",
+        ),
+        UncoveredTarget(
+            device = "iQOO Z9 5G",
+            familyKernel = "5.15.178",
+            note = "公开 profile 表未收录；需要设备上的完整 uname -r。",
+        ),
+        UncoveredTarget(
+            device = "iQOO Neo9S Pro+",
+            familyKernel = "6.1.172",
+            note = "公开 profile 表未收录；需要设备上的完整 uname -r。",
+        ),
+        UncoveredTarget(
+            device = "iQOO Neo10 Pro+",
+            familyKernel = "6.1",
+            note = "公开 profile 表未收录；6.1.x 只是内核家族，需要完整 uname -r。",
+        ),
+        UncoveredTarget(
+            device = "vivo X200",
+            familyKernel = "6.6.89",
+            note = "表内只收录 X200 Pro（6.6.30）；X200 的 6.6.89 未收录。",
+        ),
+        UncoveredTarget(
+            device = "vivo X200 Pro（6.6.89）",
+            familyKernel = "6.6.89",
+            note = "已收录 6.6.30 的 X200 Pro；6.6.89 固件未收录。",
+        ),
+        UncoveredTarget(
+            device = "vivo X Fold3 Pro",
+            familyKernel = "6.1.124",
+            note = "公开 profile 表未收录；需要设备上的完整 uname -r。",
+        ),
+        UncoveredTarget(
+            device = "Samsung Galaxy S24 Ultra",
+            familyKernel = "6.1.145",
+            note = "公开 profile 表未收录三星机型。",
+        ),
+        UncoveredTarget(
+            device = "Samsung Galaxy S24+",
+            familyKernel = "6.1.157",
+            note = "公开 profile 表未收录三星机型。",
+        ),
+        UncoveredTarget(
+            device = "Samsung Galaxy S25 Ultra",
+            familyKernel = "6.6.98",
+            note = "公开 profile 表未收录三星机型。",
+        ),
+        UncoveredTarget(
+            device = "Samsung Galaxy S25 / S25+ / S25 Edge",
+            familyKernel = "6.6.98",
+            note = "公开 profile 表未收录三星机型。",
+        ),
+        UncoveredTarget(
+            device = "Samsung Galaxy A56 5G",
+            familyKernel = "6.6.102",
+            note = "公开 profile 表未收录三星机型。",
+        ),
+        UncoveredTarget(
+            device = "Samsung Galaxy A36 5G",
+            familyKernel = "6.6.46",
+            note = "公开 profile 表未收录三星机型。",
         ),
     )
 
@@ -302,7 +408,9 @@ object GsSupportCatalogue {
      * a build, and an offset table built for one build is wrong for another.
      */
     private fun kernelMatches(entryKernel: String, kernel: String): Boolean =
-        kernel == entryKernel || kernel.startsWith("$entryKernel-")
+        kernel == entryKernel ||
+            kernel.startsWith("$entryKernel-") ||
+            kernel.startsWith("$entryKernel.")
 
     /**
      * The entry for a device, if one is known.  The build and kernel have to

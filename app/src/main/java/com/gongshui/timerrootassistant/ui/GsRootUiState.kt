@@ -25,7 +25,7 @@ enum class GsTab(val label: String, val title: String) {
 }
 
 /** Sheets that sit above the tab content. */
-enum class GsSheet { Step, Terminal, Log, Risk, Supported }
+enum class GsSheet { Step, Terminal, Log, Risk, Supported, DevicePick }
 
 enum class Appearance(val label: String) {
     System("跟随系统"),
@@ -76,6 +76,10 @@ data class GsRootUiState(
     val supportSummary: String = "",
     /** The evidence level of this device, or 未收录. */
     val currentSupport: String = "未收录",
+    /** The device picked by hand, or null when matching automatically. */
+    val selectedDeviceId: String? = null,
+    /** True when the profile comes from the phone rather than the picker. */
+    val deviceAuto: Boolean = true,
     val pairingPort: String = "",
     val pairingCode: String = "",
     val connectPort: String = "",
@@ -122,6 +126,8 @@ interface GsRootActions {
     fun openLog() {}
     fun openRisk() {}
     fun openSupported() {}
+    fun openDevicePicker() {}
+    fun selectDevice(id: String?) {}
     fun openLink(url: String) {}
     fun openWirelessSettings() {}
     fun pair() {}

@@ -37,6 +37,7 @@ import com.gongshui.timerrootassistant.adb.AdbPairingClient
 import com.gongshui.timerrootassistant.adb.AdbServerStarter
 import com.gongshui.timerrootassistant.adb.PreferenceAdbKeyStore
 import com.gongshui.timerrootassistant.root.GsDeviceCatalogue
+import com.gongshui.timerrootassistant.root.GsDeviceChoices
 import com.gongshui.timerrootassistant.root.GsGhostLockCatalogue
 import com.gongshui.timerrootassistant.root.GsDeviceProfile
 import com.gongshui.timerrootassistant.root.GsSupportCatalogue
@@ -102,6 +103,8 @@ class MainActivity : ComponentActivity(), GsRootActions {
     private var deviceFacts by mutableStateOf<List<Pair<String, String>>>(emptyList())
     /** The profile the current device matched, if any. */
     private var deviceProfile by mutableStateOf<GsDeviceProfile?>(null)
+    /** The device picked by hand, or null for automatic matching. */
+    private var selectedDeviceId by mutableStateOf<String?>(null)
     /** The support catalogue entry for this device, if it is known. */
     private var supportEntry by mutableStateOf<GsSupportEntry?>(null)
     private var adbPort by mutableStateOf<Int?>(null)
@@ -178,13 +181,19 @@ class MainActivity : ComponentActivity(), GsRootActions {
         // executor checks the same profile again over ADB before it deploys
         // anything, but the interface already knows whether this is a
         // supported device.
-        deviceProfile = GsDeviceCatalogue.match(
-            model = Build.MODEL,
-            device = Build.DEVICE,
-            product = Build.PRODUCT,
-            fingerprint = Build.FINGERPRINT,
-            kernel = System.getProperty("os.version").orEmpty(),
-        )
+        // A hand-picked device overrides the automatic match; the chain still
+        // checks the kernel before it runs anything.
+        selectedDeviceId = getSharedPreferences(PREFS_NAME, MODE_PRIVATE)
+            .getString("selected_device", "")?.takeIf { it.isNotBlank() }
+        deviceProfile = GsDeviceChoices.byId(selectedDeviceId)
+            ?.let { GsDeviceCatalogue.byId(it.profileId) }
+            ?: GsDeviceCatalogue.match(
+                model = Build.MODEL,
+                device = Build.DEVICE,
+                product = Build.PRODUCT,
+                fingerprint = Build.FINGERPRINT,
+                kernel = System.getProperty("os.version").orEmpty(),
+            )
         rootController.setDeviceProfile(deviceProfile)
         supportEntry = GsSupportCatalogue.match(
             model = Build.MODEL,
@@ -242,6 +251,8 @@ class MainActivity : ComponentActivity(), GsRootActions {
                         ?: GsGhostLockCatalogue.byKernel(System.getProperty("os.version").orEmpty())
                             ?.let { "社区验证 · GhostLock · " + it.devices.joinToString(" / ") }
                         ?: "未收录",
+                    selectedDeviceId = selectedDeviceId,
+                    deviceAuto = selectedDeviceId == null,
                     pairingPort = pairingPort,
                     pairingCode = pairingCode,
                     connectPort = connectPort,
@@ -438,6 +449,40 @@ class MainActivity : ComponentActivity(), GsRootActions {
 
     override fun openSupported() {
         sheet = GsSheet.Supported
+    }
+
+    override fun openDevicePicker() {
+        sheet = GsSheet.DevicePick
+    }
+
+    override fun selectDevice(id: String?) {
+        selectedDeviceId = id
+        getSharedPreferences(PREFS_NAME, MODE_PRIVATE)
+            .edit().putString("selected_device", id ?: "").apply()
+        applySelectedDevice()
+        sheet = null
+    }
+
+    /**
+     * Re-arms the flow with the hand-picked device, or with the automatic
+     * match when the picker was cleared.
+     */
+    private fun applySelectedDevice() {
+        val profile = GsDeviceChoices.byId(selectedDeviceId)
+            ?.let { GsDeviceCatalogue.byId(it.profileId) }
+            ?: GsDeviceCatalogue.match(
+                model = Build.MODEL,
+                device = Build.DEVICE,
+                product = Build.PRODUCT,
+                fingerprint = Build.FINGERPRINT,
+                kernel = System.getProperty("os.version").orEmpty(),
+            )
+        deviceProfile = profile
+        rootController.setDeviceProfile(profile)
+        val resolved = profile?.verified ?: GsPayloadCatalogue.byId(payloadVersionId)
+        payloadVersionId = resolved.id
+        rootController.setPayloadVersion(resolved)
+        publishReport()
     }
 
     override fun openLink(url: String) {

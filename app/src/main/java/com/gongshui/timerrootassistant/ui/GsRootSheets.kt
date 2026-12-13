@@ -29,6 +29,7 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.gongshui.timerrootassistant.root.GsDeviceChoices
 import com.gongshui.timerrootassistant.root.GsSupportCatalogue
 import com.gongshui.timerrootassistant.root.GsSupportLevel
 import com.kyant.capsule.ContinuousRoundedRectangle
@@ -243,6 +244,58 @@ internal fun LogSheet(state: GsRootUiState) {
             .padding(bottom = 28.dp),
     ) {
         MonoBlock(text = state.terminalText.ifBlank { "等待输出…" }, maxHeight = 420.dp)
+    }
+}
+
+/** The manual device picker. */
+@Composable
+internal fun DevicePickerSheet(state: GsRootUiState, actions: GsRootActions) {
+    val colors = GlasmioTheme.colors
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .heightIn(max = 520.dp)
+            .verticalScroll(rememberScrollState())
+            .padding(horizontal = 20.dp)
+            .padding(bottom = 28.dp),
+    ) {
+        Text(
+            text = "自动匹配读的是机型和内核。厂商把型号码写进 ro.product.model 时，在这里手动指定。",
+            style = IosTypography.subheadline,
+            color = colors.secondaryContent,
+        )
+        Spacer(Modifier.height(18.dp))
+        GlasmioSectionTitle("自动")
+        GlasmioGroupedList(Modifier.fillMaxWidth()) {
+            GlasmioListRow(
+                title = "自动匹配",
+                subtitle = "按本机机型与内核识别",
+                detail = if (state.deviceAuto) "已选" else "",
+                onClick = { actions.selectDevice(null) },
+                showTopSeparator = false,
+            )
+        }
+        GsDeviceChoices.groups.forEach { group ->
+            Spacer(Modifier.height(20.dp))
+            GlasmioSectionTitle(group.title)
+            GlasmioGroupedList(Modifier.fillMaxWidth()) {
+                group.choices.forEachIndexed { index, choice ->
+                    GlasmioListRow(
+                        title = choice.name,
+                        subtitle = GsDeviceChoices.kernelShort(choice.kernel),
+                        detail = if (state.selectedDeviceId == choice.id) "已选" else "",
+                        onClick = { actions.selectDevice(choice.id) },
+                        showTopSeparator = index != 0,
+                    )
+                }
+            }
+        }
+        Spacer(Modifier.height(16.dp))
+        Text(
+            text = "选择只决定用哪条链；执行前仍会读取设备内核，不匹配会直接拒绝。",
+            style = IosTypography.caption1,
+            color = colors.secondaryContent,
+        )
     }
 }
 
