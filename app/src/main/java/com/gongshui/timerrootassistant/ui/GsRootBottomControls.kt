@@ -64,7 +64,7 @@ internal fun GsBottomControls(
                 // The control is the seed of the panel: it goes away as the
                 // panel takes its shape, and comes back when the panel has
                 // collapsed into it again.
-                val presence = ((0.42f - overflow.collapse.value) / 0.42f).coerceIn(0f, 1f)
+                val presence = ((0.12f - overflow.collapse.value) / 0.12f).coerceIn(0f, 1f)
                 val scale = 0.72f + 0.28f * presence
                 scaleX = scale
                 scaleY = scale
