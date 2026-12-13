@@ -2,7 +2,11 @@ package com.gongshui.timerrootassistant.ui
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.animateDecay
+import androidx.compose.animation.core.exponentialDecay
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -11,6 +15,8 @@ import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
@@ -22,13 +28,11 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
@@ -46,9 +50,15 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.input.pointer.util.VelocityTracker
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
@@ -57,38 +67,66 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.zIndex
 import com.gongshui.timerrootassistant.root.GsDeviceChoices
 import com.kyant.capsule.ContinuousRoundedRectangle
 import io.github.neoruaa.glasmio.core.GlasmioTheme
 import io.github.neoruaa.glasmio.core.IosTypography
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlin.math.PI
+import kotlin.math.abs
+import kotlin.math.cos
+import kotlin.math.max
+import kotlin.math.roundToInt
+import kotlin.math.sin
 
-/** One card in the rail: the device plus the family it is filed under. */
+/** One card on a rail: the device and the family it is filed under. */
 private data class RailCard(
     val choice: GsDeviceChoices.Choice,
     val brand: String,
+    val rail: Int,
+    val row: Int,
 )
 
-private val CardRadius = ContinuousRoundedRectangle(16.dp)
-private val RailOverlap = 18.dp
-private val CardHeight = 112.dp
-private val RowStep = 148.dp
-private val RailStagger = 26.dp
+/** Pixel metrics of a rail, derived once per panel size. */
+private data class RailMetrics(
+    val cardW: Float,
+    val cardH: Float,
+    val step: Float,
+    val radius: Float,
+    val focusY: Float,
+    val maxDist: Float,
+    val leftX: Float,
+    val rightX: Float,
+)
 
-/** 冷石灰与暖石白：两条轨道各自的底色，和参考作品同一对明暗。 */
-private val Paper = Color(0xFFF2EEE7)
-private val PaperInk = Color(0xFF1A1C1E)
+private data class CardGeom(
+    val dx: Float,
+    val y: Float,
+    val scale: Float,
+    val alpha: Float,
+)
+
+private val CardRadius = ContinuousRoundedRectangle(14.dp)
+private val Paper = Color(0xFFF3F0EC)
+private val PaperEdge = Color(0xFFE4DED3)
+private val PaperInk = Color(0xFF191B1D)
 private val Slate = Color(0xFF232E36)
+private val SlateEdge = Color(0xFF161C21)
 private val SlateInk = Color(0xFFE9EEF2)
 private val Steel = Color(0xFF6E93BC)
+
+/** The reference's arc: cards ride a circle whose radius comes from the curve. */
+private const val Curve = 0.20f
 
 /**
  * The device space, opened from the device row.
  *
- * It comes in from the edge opposite the sidebar: two rails of cards, filed by
- * brand, one rail of paper over one of slate, offset by half a step so the two
- * columns read as a single tilted plane rather than a list.
+ * It is the two-rail space of 3_sy, used for picking: two overlapping columns
+ * of cards, each one scrolled on its own, cards stacked 72dp apart on a 112dp
+ * card so every card shows only its lower band, and the whole rail bending on
+ * an arc around the focus line.
  */
 @Composable
 internal fun DeviceRailPanel(
@@ -98,7 +136,6 @@ internal fun DeviceRailPanel(
     val scope = rememberCoroutineScope()
     var shown by remember { mutableStateOf(false) }
     var closing by remember { mutableStateOf(false) }
-    var query by rememberSaveable { mutableStateOf("") }
 
     LaunchedEffect(Unit) { shown = true }
 
@@ -154,8 +191,6 @@ internal fun DeviceRailPanel(
         ) {
             DeviceRailSurface(
                 state = state,
-                query = query,
-                onQuery = { query = it },
                 onDismiss = dismiss,
                 onChoose = choose,
             )
@@ -166,35 +201,40 @@ internal fun DeviceRailPanel(
 @Composable
 private fun DeviceRailSurface(
     state: GsRootUiState,
-    query: String,
-    onQuery: (String) -> Unit,
     onDismiss: () -> Unit,
     onChoose: (String?) -> Unit,
 ) {
     val colors = GlasmioTheme.colors
-    val cards = remember(query) {
-        val needle = query.trim()
-        GsDeviceChoices.groups
-            .flatMap { group ->
-                val brand = when {
-                    group.title.startsWith("内核链 · ") -> group.title.removePrefix("内核链 · ")
-                    group.title.contains("Vivo") -> "vivo"
-                    else -> group.title
-                }
-                group.choices.map { RailCard(it, brand) }
+    val density = LocalDensity.current
+    val cards = remember {
+        GsDeviceChoices.groups.flatMap { group ->
+            val brand = when {
+                group.title.startsWith("内核链 · ") -> group.title.removePrefix("内核链 · ")
+                group.title.contains("Vivo") -> "vivo"
+                else -> group.title
             }
-            .filter {
-                needle.isEmpty() ||
-                    it.choice.name.contains(needle, ignoreCase = true) ||
-                    it.brand.contains(needle, ignoreCase = true) ||
-                    GsDeviceChoices.kernelShort(it.choice).contains(needle, ignoreCase = true)
-            }
+            group.choices.map { it to brand }
+        }
     }
+    val leftCards = remember(cards) {
+        cards.filterIndexed { index, _ -> index % 2 == 0 }
+            .mapIndexed { row, pair -> RailCard(pair.first, pair.second, 0, row) }
+    }
+    val rightCards = remember(cards) {
+        cards.filterIndexed { index, _ -> index % 2 == 1 }
+            .mapIndexed { row, pair -> RailCard(pair.first, pair.second, 1, row) }
+    }
+    val leftOffset = remember { Animatable(0f) }
+    val rightOffset = remember { Animatable(0f) }
+    val scope = rememberCoroutineScope()
+    var query by rememberSaveable { mutableStateOf("") }
+    var started by remember { mutableStateOf(false) }
+    val keyboard = LocalSoftwareKeyboardController.current
 
     Box(
         Modifier
             .widthIn(max = 430.dp)
-            .fillMaxWidth(0.94f)
+            .fillMaxWidth(0.96f)
             .fillMaxHeight()
             .background(colors.groupedBackground),
     ) {
@@ -205,63 +245,333 @@ private fun DeviceRailSurface(
                 .background(colors.separator.copy(alpha = 0.55f)),
         )
 
-        BoxWithConstraints(
+        Column(
             Modifier
                 .fillMaxSize()
                 .statusBarsPadding()
                 .navigationBarsPadding()
-                .imePadding()
-                .padding(horizontal = 18.dp),
+                .imePadding(),
         ) {
-            val cardWidth = (maxWidth + RailOverlap) / 2f
-            Column(Modifier.fillMaxSize()) {
-                RailHeader(
-                    count = cards.size,
-                    onDismiss = onDismiss,
-                )
-                Spacer(Modifier.height(14.dp))
-                RailSearch(query = query, onQuery = onQuery)
-                Spacer(Modifier.height(12.dp))
-                AutoCard(
-                    selected = state.deviceAuto,
-                    onClick = { onChoose(null) },
-                )
-                Spacer(Modifier.height(14.dp))
+            RailHeader(count = cards.size, onDismiss = onDismiss)
+            Spacer(Modifier.height(10.dp))
+            AutoPill(
+                selected = state.deviceAuto,
+                onClick = { onChoose(null) },
+            )
+            Spacer(Modifier.height(6.dp))
 
-                if (cards.isEmpty()) {
-                    Box(Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.Center) {
-                        Text(
-                            text = "没有匹配的机型",
-                            style = IosTypography.subheadline,
-                            color = colors.secondaryContent,
-                        )
-                    }
-                } else {
-                    LazyColumn(Modifier.fillMaxWidth().weight(1f)) {
-                        val rows = cards.chunked(2)
-                        items(rows.size) { index ->
-                            val row = rows[index]
-                            RailRow(
-                                left = row[0],
-                                right = row.getOrNull(1),
-                                cardWidth = cardWidth,
-                                selectedId = state.selectedDeviceId,
-                                onChoose = onChoose,
-                            )
-                        }
-                        item { Spacer(Modifier.height(24.dp)) }
+            BoxWithConstraints(Modifier.fillMaxWidth().weight(1f)) {
+                val areaW = with(density) { maxWidth.toPx() }
+                val areaH = with(density) { maxHeight.toPx() }
+                val cardW = with(density) { 176.dp.toPx() }
+                val cardH = with(density) { 112.dp.toPx() }
+                val step = with(density) { 72.dp.toPx() }
+                val gap = with(density) { (-24).dp.toPx() }
+                val railHeight = max(1f, leftCards.size * step)
+                val focusY = areaH * 0.42f
+                val metrics = RailMetrics(
+                    cardW = cardW,
+                    cardH = cardH,
+                    step = step,
+                    radius = max(with(density) { 140.dp.toPx() } / Curve, 1f),
+                    focusY = focusY,
+                    maxDist = max(areaH / 2f, 1f),
+                    leftX = (areaW - (cardW * 2f + gap)) / 2f,
+                    rightX = (areaW - (cardW * 2f + gap)) / 2f + cardW + gap,
+                )
+                val splitX = (metrics.leftX + metrics.rightX) / 2f + cardW / 2f
+
+                LaunchedEffect(metrics.focusY, railHeight) {
+                    if (!started) {
+                        val start = cardH / 2f - metrics.focusY
+                        leftOffset.snapTo(start)
+                        rightOffset.snapTo(start)
+                        started = true
                     }
                 }
+
+                fun hitTest(x: Float, y: Float): RailCard? {
+                    val right = findCard(rightCards, rightOffset.value, metrics, metrics.rightX, 0.96f, x, y)
+                    if (right != null) return right
+                    return findCard(leftCards, leftOffset.value, metrics, metrics.leftX, 1.06f, x, y)
+                }
+
+                fun jumpTo(raw: String) {
+                    val needle = raw.trim()
+                    if (needle.isEmpty()) return
+                    val hit = cards.firstOrNull { pair ->
+                        pair.first.name.contains(needle, ignoreCase = true) ||
+                            pair.second.contains(needle, ignoreCase = true) ||
+                            GsDeviceChoices.kernelShort(pair.first).contains(needle, ignoreCase = true)
+                    } ?: return
+                    val index = cards.indexOf(hit)
+                    val onLeft = index % 2 == 0
+                    val row = index / 2
+                    val anim = if (onLeft) leftOffset else rightOffset
+                    val height = max(1f, (if (onLeft) leftCards.size else rightCards.size) * step)
+                    val desired = row * step + cardH / 2f - metrics.focusY
+                    val target = desired + ((anim.value - desired) / height).roundToInt() * height
+                    scope.launch {
+                        anim.animateTo(
+                            target,
+                            tween(720, easing = CubicBezierEasing(0.2f, 0.72f, 0.25f, 1f)),
+                        )
+                    }
+                }
+
+                Box(
+                    Modifier
+                        .fillMaxSize()
+                        .clipToBounds()
+                        .pointerInput(metrics, leftCards, rightCards) {
+                            awaitEachGesture {
+                                val down = awaitFirstDown(requireUnconsumed = false)
+                                val side = if (down.position.x < splitX) 0 else 1
+                                val tracker = VelocityTracker()
+                                tracker.addPosition(down.uptimeMillis, down.position)
+                                var dragging = false
+                                var lastY = down.position.y
+                                var totalDy = 0f
+                                while (true) {
+                                    val event = awaitPointerEvent()
+                                    val change = event.changes.firstOrNull { it.id == down.id } ?: break
+                                    if (!change.pressed) break
+                                    val dy = change.position.y - lastY
+                                    lastY = change.position.y
+                                    totalDy += dy
+                                    tracker.addPosition(change.uptimeMillis, change.position)
+                                    if (!dragging && abs(totalDy) > viewConfiguration.touchSlop) {
+                                        dragging = true
+                                    }
+                                    if (dragging) {
+                                        if (side == 0) {
+                                            leftOffset.snapTo(leftOffset.value - dy)
+                                        } else {
+                                            rightOffset.snapTo(rightOffset.value - dy)
+                                        }
+                                        change.consume()
+                                    }
+                                }
+                                if (dragging) {
+                                    val velocity = tracker.calculateVelocity().y
+                                    val anim = if (side == 0) leftOffset else rightOffset
+                                    launch {
+                                        anim.animateDecay(
+                                            -velocity,
+                                            exponentialDecay(frictionMultiplier = 2.2f),
+                                        )
+                                    }
+                                } else {
+                                    hitTest(down.position.x, down.position.y)?.let { card ->
+                                        onChoose(card.choice.id)
+                                    }
+                                }
+                            }
+                        },
+                ) {
+                    RailLayer(
+                        cards = leftCards,
+                        offset = leftOffset,
+                        metrics = metrics,
+                        railX = metrics.leftX,
+                        railScale = 1.06f,
+                        selectedId = state.selectedDeviceId,
+                    )
+                    RailLayer(
+                        cards = rightCards,
+                        offset = rightOffset,
+                        metrics = metrics,
+                        railX = metrics.rightX,
+                        railScale = 0.96f,
+                        selectedId = state.selectedDeviceId,
+                    )
+                }
+
+                SearchDock(
+                    query = query,
+                    onQuery = { query = it },
+                    onSubmit = {
+                        keyboard?.hide()
+                        jumpTo(query)
+                    },
+                    modifier = Modifier
+                        .align(Alignment.BottomCenter)
+                        .padding(horizontal = 16.dp, vertical = 14.dp),
+                )
             }
         }
     }
 }
 
 @Composable
+private fun RailLayer(
+    cards: List<RailCard>,
+    offset: Animatable<Float, androidx.compose.animation.core.AnimationVector1D>,
+    metrics: RailMetrics,
+    railX: Float,
+    railScale: Float,
+    selectedId: String?,
+) {
+    val density = LocalDensity.current
+    val cardWidth = with(density) { metrics.cardW.toDp() }
+    val cardHeight = with(density) { metrics.cardH.toDp() }
+    val height = max(1f, cards.size * metrics.step)
+
+    Box(Modifier.fillMaxSize()) {
+        cards.forEach { card ->
+            Box(
+                Modifier
+                    .size(cardWidth, cardHeight)
+                    .zIndex((cards.size - card.row).toFloat())
+                    .graphicsLayer {
+                        val wrapped = ((offset.value % height) + height) % height
+                        val baseY = card.row * metrics.step - wrapped
+                        val copy = ((metrics.focusY - (baseY + metrics.cardH / 2f)) / height)
+                            .roundToInt()
+                        val base = baseY + copy * height
+                        val center = base + metrics.cardH / 2f
+                        val s = center - metrics.focusY
+                        val norm = (abs(s) / metrics.maxDist).coerceIn(0f, 1f)
+                        val smooth = cos(norm * PI.toFloat() / 2f)
+                        val theta = s / metrics.radius
+                        val thetaC = theta.coerceIn(-PI.toFloat(), PI.toFloat())
+                        val dx = -metrics.radius * (1f - cos(thetaC))
+                        val y = metrics.focusY + metrics.radius * sin(thetaC) - metrics.cardH / 2f
+                        val out = max(0f, abs(theta) - PI.toFloat())
+                        val alpha = if (out < 0.001f) 1f else (1f - out * 2f).coerceIn(0f, 1f)
+                        val scale = (0.88f + 0.16f * smooth) * railScale
+                        translationX = railX + dx
+                        translationY = y
+                        scaleX = scale
+                        scaleY = scale
+                        this.alpha = alpha
+                        transformOrigin = TransformOrigin(0.5f, 0.5f)
+                    },
+            ) {
+                RailCardFace(
+                    card = card,
+                    tinted = card.rail == 0,
+                    selected = card.choice.id == selectedId,
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun RailCardFace(
+    card: RailCard,
+    tinted: Boolean,
+    selected: Boolean,
+) {
+    val background = if (tinted) Slate else Paper
+    val edge = if (tinted) SlateEdge else PaperEdge
+    val ink = if (tinted) SlateInk else PaperInk
+    Column(
+        Modifier
+            .fillMaxSize()
+            .shadow(8.dp, CardRadius)
+            .clip(CardRadius)
+            .background(background)
+            .then(if (selected) Modifier.border(1.5.dp, Steel, CardRadius) else Modifier.border(1.dp, edge, CardRadius))
+            .padding(horizontal = 12.dp, vertical = 11.dp),
+    ) {
+        Text(
+            text = card.brand.uppercase(),
+            style = TextStyle(
+                fontSize = 8.sp,
+                letterSpacing = 1.4.sp,
+                fontWeight = FontWeight.Medium,
+            ),
+            color = ink.copy(alpha = 0.42f),
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
+        Spacer(Modifier.height(12.dp))
+        Text(
+            text = card.choice.name,
+            style = TextStyle(
+                fontSize = 15.sp,
+                lineHeight = 18.sp,
+                fontWeight = FontWeight.SemiBold,
+            ),
+            color = ink,
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis,
+        )
+        Spacer(Modifier.weight(1f))
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                text = GsDeviceChoices.kernelShort(card.choice),
+                style = TextStyle(
+                    fontSize = 9.5.sp,
+                    fontFamily = FontFamily.Monospace,
+                ),
+                color = ink.copy(alpha = 0.5f),
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f),
+            )
+            if (selected) {
+                Box(
+                    Modifier
+                        .size(13.dp)
+                        .clip(CircleShape)
+                        .background(Steel),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(
+                        imageVector = GsIcons.Check,
+                        contentDescription = null,
+                        tint = Color.White,
+                        modifier = Modifier.size(8.dp),
+                    )
+                }
+            }
+        }
+    }
+}
+
+private fun findCard(
+    cards: List<RailCard>,
+    offset: Float,
+    metrics: RailMetrics,
+    railX: Float,
+    railScale: Float,
+    x: Float,
+    y: Float,
+): RailCard? {
+    val height = max(1f, cards.size * metrics.step)
+    val wrapped = ((offset % height) + height) % height
+    for (card in cards) {
+        val baseY = card.row * metrics.step - wrapped
+        val copy = ((metrics.focusY - (baseY + metrics.cardH / 2f)) / height).roundToInt()
+        val base = baseY + copy * height
+        val center = base + metrics.cardH / 2f
+        val s = center - metrics.focusY
+        val norm = (abs(s) / metrics.maxDist).coerceIn(0f, 1f)
+        val smooth = cos(norm * PI.toFloat() / 2f)
+        val theta = s / metrics.radius
+        val thetaC = theta.coerceIn(-PI.toFloat(), PI.toFloat())
+        val dx = -metrics.radius * (1f - cos(thetaC))
+        val top = metrics.focusY + metrics.radius * sin(thetaC) - metrics.cardH / 2f
+        val scale = (0.88f + 0.16f * smooth) * railScale
+        val w = metrics.cardW * scale
+        val h = metrics.cardH * scale
+        val left = railX + dx + (metrics.cardW - w) / 2f
+        val rectTop = top + (metrics.cardH - h) / 2f
+        if (x >= left && x <= left + w && y >= rectTop && y <= rectTop + h) return card
+    }
+    return null
+}
+
+@Composable
 private fun RailHeader(count: Int, onDismiss: () -> Unit) {
     val colors = GlasmioTheme.colors
     Row(
-        Modifier.fillMaxWidth(),
+        Modifier
+            .fillMaxWidth()
+            .padding(start = 20.dp, end = 14.dp, top = 14.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Column(Modifier.weight(1f)) {
@@ -281,7 +591,7 @@ private fun RailHeader(count: Int, onDismiss: () -> Unit) {
             }
             Spacer(Modifier.height(2.dp))
             Text(
-                text = "点一张卡；执行前仍会核对内核",
+                text = "两条轨道，各自上下滑动",
                 style = IosTypography.caption1,
                 color = colors.secondaryContent,
             )
@@ -305,14 +615,55 @@ private fun RailHeader(count: Int, onDismiss: () -> Unit) {
 }
 
 @Composable
-private fun RailSearch(query: String, onQuery: (String) -> Unit) {
+private fun AutoPill(selected: Boolean, onClick: () -> Unit) {
+    val colors = GlasmioTheme.colors
+    val shape = ContinuousRoundedRectangle(13.dp)
+    Row(
+        Modifier
+            .padding(horizontal = 20.dp)
+            .height(36.dp)
+            .clip(shape)
+            .background(if (selected) colors.accent.copy(alpha = 0.16f) else colors.container)
+            .then(if (selected) Modifier.border(1.dp, colors.accent, shape) else Modifier)
+            .clickable { onClick() }
+            .padding(horizontal = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(
+            imageVector = GsIcons.Device,
+            contentDescription = null,
+            tint = if (selected) colors.accent else colors.secondaryContent,
+            modifier = Modifier.size(14.dp),
+        )
+        Spacer(Modifier.width(8.dp))
+        Text(
+            text = "自动匹配",
+            style = IosTypography.subheadline,
+            color = colors.content,
+        )
+        Spacer(Modifier.width(6.dp))
+        Text(
+            text = if (selected) "当前" else "按本机内核",
+            style = IosTypography.caption1,
+            color = if (selected) colors.accent else colors.tertiaryContent,
+        )
+    }
+}
+
+@Composable
+private fun SearchDock(
+    query: String,
+    onQuery: (String) -> Unit,
+    onSubmit: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
     val colors = GlasmioTheme.colors
     val keyboard = LocalSoftwareKeyboardController.current
     Row(
-        Modifier
+        modifier
             .fillMaxWidth()
-            .height(40.dp)
-            .clip(ContinuousRoundedRectangle(13.dp))
+            .height(42.dp)
+            .clip(ContinuousRoundedRectangle(14.dp))
             .background(colors.container)
             .padding(horizontal = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -327,7 +678,7 @@ private fun RailSearch(query: String, onQuery: (String) -> Unit) {
         Box(Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
             if (query.isEmpty()) {
                 Text(
-                    text = "搜索机型、品牌或内核",
+                    text = "搜索机型，回车定位",
                     style = IosTypography.body,
                     color = colors.tertiaryContent,
                     maxLines = 1,
@@ -340,7 +691,7 @@ private fun RailSearch(query: String, onQuery: (String) -> Unit) {
                 textStyle = IosTypography.body.copy(color = colors.content),
                 cursorBrush = SolidColor(colors.accent),
                 keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-                keyboardActions = KeyboardActions(onSearch = { keyboard?.hide() }),
+                keyboardActions = KeyboardActions(onSearch = { onSubmit() }),
                 modifier = Modifier.fillMaxWidth(),
             )
         }
@@ -350,7 +701,10 @@ private fun RailSearch(query: String, onQuery: (String) -> Unit) {
                     .size(20.dp)
                     .clip(CircleShape)
                     .background(colors.groupedBackground)
-                    .clickable(interactionSource = null, indication = null) { onQuery("") },
+                    .clickable(interactionSource = null, indication = null) {
+                        onQuery("")
+                        keyboard?.show()
+                    },
                 contentAlignment = Alignment.Center,
             ) {
                 Icon(
@@ -359,164 +713,6 @@ private fun RailSearch(query: String, onQuery: (String) -> Unit) {
                     tint = colors.secondaryContent,
                     modifier = Modifier.size(10.dp),
                 )
-            }
-        }
-    }
-}
-
-@Composable
-private fun AutoCard(selected: Boolean, onClick: () -> Unit) {
-    val colors = GlasmioTheme.colors
-    val shape = ContinuousRoundedRectangle(16.dp)
-    Row(
-        Modifier
-            .fillMaxWidth()
-            .height(56.dp)
-            .clip(shape)
-            .background(if (selected) colors.accent.copy(alpha = 0.16f) else colors.container)
-            .then(
-                if (selected) Modifier.border(1.5.dp, colors.accent, shape) else Modifier,
-            )
-            .clickable { onClick() }
-            .padding(horizontal = 14.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Icon(
-            imageVector = GsIcons.Device,
-            contentDescription = null,
-            tint = if (selected) colors.accent else colors.secondaryContent,
-            modifier = Modifier.size(16.dp),
-        )
-        Spacer(Modifier.width(10.dp))
-        Column(Modifier.weight(1f)) {
-            Text(
-                text = "自动匹配",
-                style = IosTypography.headline,
-                color = colors.content,
-            )
-            Text(
-                text = "按本机型号与内核识别",
-                style = IosTypography.caption1,
-                color = colors.secondaryContent,
-            )
-        }
-        if (selected) {
-            Text(
-                text = "当前",
-                style = IosTypography.caption1,
-                color = colors.accent,
-            )
-        }
-    }
-}
-
-@Composable
-private fun RailRow(
-    left: RailCard,
-    right: RailCard?,
-    cardWidth: androidx.compose.ui.unit.Dp,
-    selectedId: String?,
-    onChoose: (String?) -> Unit,
-) {
-    Box(
-        Modifier
-            .fillMaxWidth()
-            .height(RowStep),
-    ) {
-        if (right != null) {
-            DeviceCard(
-                card = right,
-                width = cardWidth,
-                tinted = true,
-                selected = right.choice.id == selectedId,
-                onClick = { onChoose(right.choice.id) },
-                modifier = Modifier.offset(x = cardWidth - RailOverlap, y = RailStagger),
-            )
-        }
-        DeviceCard(
-            card = left,
-            width = cardWidth,
-            tinted = false,
-            selected = left.choice.id == selectedId,
-            onClick = { onChoose(left.choice.id) },
-            modifier = Modifier.offset(x = 0.dp, y = 0.dp),
-        )
-    }
-}
-
-@Composable
-private fun DeviceCard(
-    card: RailCard,
-    width: androidx.compose.ui.unit.Dp,
-    tinted: Boolean,
-    selected: Boolean,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    val background = if (tinted) Slate else Paper
-    val ink = if (tinted) SlateInk else PaperInk
-    Column(
-        modifier
-            .width(width)
-            .height(CardHeight)
-            .shadow(10.dp, CardRadius)
-            .clip(CardRadius)
-            .background(background)
-            .then(if (selected) Modifier.border(1.5.dp, Steel, CardRadius) else Modifier)
-            .clickable { onClick() }
-            .padding(12.dp),
-    ) {
-        Text(
-            text = card.brand.uppercase(),
-            style = TextStyle(
-                fontSize = 8.sp,
-                letterSpacing = 1.5.sp,
-                fontWeight = FontWeight.Medium,
-            ),
-            color = ink.copy(alpha = 0.45f),
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-        )
-        Spacer(Modifier.height(4.dp))
-        Text(
-            text = card.choice.name,
-            style = TextStyle(
-                fontSize = 15.sp,
-                lineHeight = 18.sp,
-                fontWeight = FontWeight.SemiBold,
-            ),
-            color = ink,
-            maxLines = 2,
-            overflow = TextOverflow.Ellipsis,
-        )
-        Spacer(Modifier.weight(1f))
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(
-                text = GsDeviceChoices.kernelShort(card.choice),
-                style = TextStyle(
-                    fontSize = 10.sp,
-                    fontFamily = FontFamily.Monospace,
-                ),
-                color = ink.copy(alpha = 0.55f),
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.weight(1f),
-            )
-            if (selected) {
-                Box(
-                    Modifier
-                        .size(14.dp)
-                        .clip(CircleShape)
-                        .background(Steel),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Icon(
-                        imageVector = GsIcons.Check,
-                        contentDescription = null,
-                        tint = Color.White,
-                        modifier = Modifier.size(9.dp),
-                    )
-                }
             }
         }
     }
