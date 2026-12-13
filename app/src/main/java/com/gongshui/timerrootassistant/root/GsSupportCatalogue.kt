@@ -1,3 +1,48 @@
+package com.gongshui.timerrootassistant.root
+
+/** How much evidence stands behind a support entry. */
+enum class GsSupportLevel(val label: String) {
+    /** Verified on hardware by the project that ships the chain. */
+    Verified("已验证"),
+
+    /** Several independent users report success on the same build. */
+    Community("已内置"),
+
+    /** The chain builds, but no hardware result is recorded. */
+    Experimental("待适配"),
+
+    /** A documented method outside this app (PC, fastboot, boot patch). */
+    External("需电脑"),
+}
+
+/**
+ * One row of the support catalogue.
+ *
+ * The catalogue is the honest answer to "which devices can this app root?":
+ * a device is only executable when its exact build, kernel and bundled payload
+ * all line up.  A row can be known and still not bundled; that is shown, not
+ * hidden behind a wildcard.
+ */
+data class GsSupportEntry(
+    val family: String,
+    val device: String,
+    val build: String? = null,
+    val kernel: String? = null,
+    /** Other kernels the same device has shipped with, when upstream lists more. */
+    val alsoKernels: List<String> = emptyList(),
+    val aliases: List<String> = emptyList(),
+    val level: GsSupportLevel,
+    /** The payload is inside this APK and can run from the app. */
+    val bundled: Boolean,
+    val source: String,
+    val license: String,
+    val note: String = "",
+) {
+    /** Every kernel string this row stands for. */
+    val kernels: List<String>
+        get() = listOfNotNull(kernel) + alsoKernels
+}
+
 /**
  * 支持目录：App 知道哪些设备、能执行哪些、缺什么。
  *

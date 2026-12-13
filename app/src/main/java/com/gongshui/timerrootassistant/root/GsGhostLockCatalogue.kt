@@ -1,3 +1,5 @@
+package com.gongshui.timerrootassistant.root
+
 /**
  * 内核档案表。
  *
