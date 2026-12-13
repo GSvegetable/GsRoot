@@ -267,7 +267,7 @@ object GsSupportCatalogue {
                 bundled = false,
                 source = "https://github.com/Berge520/redmik70pro",
                 license = "AGPL-3.0",
-                note = "PC + fastboot 工具，不内置；AGPL 源码不并入闭源 App。",
+                note = "需要电脑与 fastboot，App 内不提供。",
             ),
         )
         add(
@@ -278,7 +278,7 @@ object GsSupportCatalogue {
                 bundled = false,
                 source = "https://github.com/tiann/KernelSU",
                 license = "GPL-2.0 / Apache-2.0",
-                note = "Magisk / KernelSU 的 boot 镜像流程，需要 PC 与 fastboot。",
+                note = "需要电脑与 fastboot 的 boot 修补流程。",
             ),
         )
     }
