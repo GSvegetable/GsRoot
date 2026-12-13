@@ -1,16 +1,13 @@
 package com.gongshui.timerrootassistant.ui
 
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.Icon
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.unit.dp
@@ -20,19 +17,14 @@ import io.github.neoruaa.glasmio.ui.GlasmioIconButton
 /**
  * The two round controls, on the bottom edge of a phone.
  *
- * They keep the sides they had in the toolbar: the appearance switch on the
- * left, the overflow menu on the right.  The menu opens above its own button
- * and grows out of it; the button itself collapses into the menu while the
- * menu is open, the way the glass menu this app follows behaves.
- *
- * The menu's own flag lives in [overflow] instead of in the application
- * state, so opening it repaints the menu alone and leaves the page, its
- * wallpaper and the navigation shell exactly as they were.
+ * The appearance switch is the app's own glass button.  The overflow button
+ * is rit3zh's glass menu trigger: its glass is drawn by the menu overlay,
+ * which records the button and stretches it into the panel.
  */
 @Composable
 internal fun GsBottomControls(
     state: GsRootUiState,
-    overflow: GsOverflowState,
+    actions: GsRootActions,
     themeSwitch: GsThemeSwitch,
     onToggleAppearance: () -> Unit,
     modifier: Modifier = Modifier,
@@ -58,39 +50,10 @@ internal fun GsBottomControls(
                 modifier = Modifier.size(19.dp),
             )
         }
-        GlasmioIconButton(
-            onClick = { overflow.expanded = true },
-            modifier = Modifier.graphicsLayer {
-                // The control is the seed of the panel: it goes away as the
-                // panel takes its shape, and comes back when the panel has
-                // collapsed into it again.
-                val presence = ((0.12f - overflow.collapse.value) / 0.12f).coerceIn(0f, 1f)
-                val scale = 0.72f + 0.28f * presence
-                scaleX = scale
-                scaleY = scale
-                alpha = presence
-            },
-        ) {
-            // The button is the anchor the menu panel grows out of.
-            Box(
-                Modifier
-                    .fillMaxSize()
-                    .onGloballyPositioned {
-                        // The anchor is the control at rest.  Reading it while
-                        // the control collapses would drag the menu after it.
-                        if (overflow.collapse.value == 0f) {
-                            overflow.anchorBounds = it.boundsInWindow()
-                        }
-                    },
-                contentAlignment = Alignment.Center,
-            ) {
-                Icon(
-                    imageVector = GsIcons.More,
-                    contentDescription = "更多操作",
-                    tint = colors.content,
-                    modifier = Modifier.size(19.dp),
-                )
-            }
-        }
+        GsGlassMenuTrigger(
+            dark = state.isDark,
+            actions = actions,
+            modifier = Modifier.size(44.dp),
+        )
     }
 }

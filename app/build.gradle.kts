@@ -76,6 +76,8 @@ dependencies {
     implementation("androidx.compose.ui:ui-tooling-preview")
     implementation("androidx.compose.material3:material3")
     implementation("androidx.core:core-ktx:1.16.0")
+    // The glass menu overlay draws its own accessibility tree.
+    implementation("androidx.customview:customview:1.1.0")
 
     // Liquid glass UI framework. The symbol catalogue is pulled in by
     // glasmio-glass, but GsRoot draws its own vectors, so the 75 MB of

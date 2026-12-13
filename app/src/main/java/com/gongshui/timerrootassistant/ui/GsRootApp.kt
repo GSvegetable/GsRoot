@@ -328,7 +328,7 @@ fun GsRootApp(
                     ) {
                         GsBottomControls(
                             state = state,
-                            overflow = overflow,
+                            actions = actions,
                             themeSwitch = themeSwitch,
                             onToggleAppearance = toggleAppearance,
                         )
