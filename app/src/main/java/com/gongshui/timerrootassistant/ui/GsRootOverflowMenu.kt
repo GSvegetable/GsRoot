@@ -4,6 +4,7 @@ import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.offset
 import androidx.compose.runtime.Composable
@@ -17,6 +18,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInWindow
 import androidx.compose.ui.platform.LocalDensity
@@ -25,7 +27,6 @@ import io.github.neoruaa.glasmio.glass.render.Backdrop
 import io.github.neoruaa.glasmio.glass.render.backdrops.LayerBackdrop
 import io.github.neoruaa.glasmio.ui.GlasmioContextMenu
 import io.github.neoruaa.glasmio.ui.GlasmioMenuItem
-import kotlinx.coroutines.launch
 
 /** How many rows the overflow menu holds. */
 internal const val GsOverflowItemCount = 3
@@ -61,10 +62,11 @@ internal class GsOverflowState {
     var anchorBounds by mutableStateOf<Rect?>(null)
 
     /**
-     * How far the control has collapsed into the menu, from zero to one.
+     * The morph, from the closed control (zero) to the open panel (one).
      *
-     * The controls read this in their draw phase, so the trigger shrinks
-     * without recomposing the row it stands in.
+     * It is geometry, not a fade: the panel's rectangle is carried from the
+     * control's own rectangle to the menu's, so the glass visibly grows out
+     * of the button.  The controls read it in their draw phase.
      */
     internal val collapse = Animatable(0f)
 }
@@ -74,9 +76,12 @@ internal class GsOverflowState {
  *
  * It is drawn inside the app's own window instead of a system popup.  A popup
  * owns the whole screen until it is torn down, so the control that opened it
- * could not be pressed again while the panel was still on its way out.  Here
- * the panel is a sheet of the app's own glass: it grows out of the control
- * that opened it, and the control is free again the moment the menu closes.
+ * could not be pressed again while the panel was still on its way out.
+ *
+ * The panel is not scaled from a corner: its own rectangle travels from the
+ * three-dot button's rectangle to the menu's rectangle on a spring, and the
+ * rows only become legible once the glass has nearly finished growing.  On
+ * the way back the rectangle collapses into the button again.
  */
 @Composable
 internal fun GsOverflowMenuOverlay(
@@ -89,26 +94,17 @@ internal fun GsOverflowMenuOverlay(
     backdrop: Backdrop,
     modifier: Modifier = Modifier,
 ) {
-    val progress = remember { Animatable(0f) }
+    var visible by remember { mutableStateOf(false) }
     LaunchedEffect(overflow.expanded) {
         if (overflow.expanded) {
-            // The trigger collapses while the panel is ejected out of it.
-            launch {
-                overflow.collapse.animateTo(
-                    1f,
-                    spring(dampingRatio = 0.9f, stiffness = 900f),
-                )
-            }
-            progress.animateTo(1f, spring(dampingRatio = 0.76f, stiffness = 460f))
+            visible = true
+            overflow.collapse.animateTo(1f, spring(dampingRatio = 0.74f, stiffness = 380f))
         } else {
-            // The panel is absorbed first; the trigger comes back after it,
-            // with a little more bounce than it left with.
-            progress.animateTo(0f, spring(dampingRatio = 0.86f, stiffness = 360f))
-            overflow.collapse.animateTo(0f, spring(dampingRatio = 0.64f, stiffness = 520f))
+            overflow.collapse.animateTo(0f, spring(dampingRatio = 0.9f, stiffness = 430f))
+            visible = false
         }
     }
-    val value = progress.value
-    if (value <= 0f && !overflow.expanded) return
+    if (!visible) return
     val density = LocalDensity.current
     var origin by remember { mutableStateOf(Offset.Zero) }
     Box(
@@ -129,30 +125,63 @@ internal fun GsOverflowMenuOverlay(
                     ) { overflow.expanded = false },
             )
         }
-        val bounds = anchor
-        if (bounds != null) {
-            val left = with(density) { (bounds.right - origin.x).toDp() } - GsOverflowMenuWidth
-            val top = with(density) {
-                (if (opensAbove) bounds.top - origin.y else bounds.bottom - origin.y).toDp()
-            } + if (opensAbove) -GsOverflowMenuHeight - GsOverflowMenuGap else GsOverflowMenuGap
-            GlasmioContextMenu(
-                visible = true,
-                modifier = Modifier.offset(x = left, y = top),
-                backdrop = backdrop,
-                animationProgress = value,
-                // The panel keeps the pivot of the control that opened it, so it
-                // grows out of that corner instead of out of its middle.
-                transformOriginProgress = 0f,
-                menuAlpha = value,
-                contentAlpha = value,
-                shadowAlpha = value,
-                opensAbove = opensAbove,
-                itemCount = GsOverflowItemCount,
-                compact = true,
-                heightOverride = GsOverflowMenuHeight,
-                menuWidth = GsOverflowMenuWidth,
-                initialTransformOrigin = TransformOrigin(1f, if (opensAbove) 1f else 0f),
-            ) { childBackdrop ->
+        val bounds = anchor ?: return@Box
+        val widthPx = with(density) { GsOverflowMenuWidth.toPx() }
+        val heightPx = with(density) { GsOverflowMenuHeight.toPx() }
+        val gapPx = with(density) { GsOverflowMenuGap.toPx() }
+        val finalLeft = bounds.right - origin.x - widthPx
+        val finalTop = if (opensAbove) {
+            bounds.top - origin.y - heightPx - gapPx
+        } else {
+            bounds.bottom - origin.y + gapPx
+        }
+        val triggerLeft = bounds.left - origin.x
+        val triggerTop = bounds.top - origin.y
+        val triggerWidth = bounds.width
+        val triggerHeight = bounds.height
+        GlasmioContextMenu(
+            visible = true,
+            modifier = Modifier
+                .offset(
+                    x = with(density) { finalLeft.toDp() },
+                    y = with(density) { finalTop.toDp() },
+                )
+                .graphicsLayer {
+                    // The panel's rectangle, carried from the button to the
+                    // menu.  The layout stays at the destination; the draw
+                    // moves and stretches it over the button.
+                    val t = overflow.collapse.value
+                    val width = triggerWidth + (widthPx - triggerWidth) * t
+                    val height = triggerHeight + (heightPx - triggerHeight) * t
+                    val left = triggerLeft + (finalLeft - triggerLeft) * t
+                    val top = triggerTop + (finalTop - triggerTop) * t
+                    transformOrigin = TransformOrigin(0f, 0f)
+                    scaleX = (width / widthPx).coerceAtLeast(0.01f)
+                    scaleY = (height / heightPx).coerceAtLeast(0.01f)
+                    translationX = left - finalLeft
+                    translationY = top - finalTop
+                },
+            backdrop = backdrop,
+            // The framework's own entrance is switched off: this panel has
+            // its own shape to grow through.
+            animationProgress = 1f,
+            transformOriginProgress = 1f,
+            menuAlpha = 1f,
+            contentAlpha = 1f,
+            shadowAlpha = 1f,
+            opensAbove = opensAbove,
+            itemCount = GsOverflowItemCount,
+            compact = true,
+            heightOverride = GsOverflowMenuHeight,
+            menuWidth = GsOverflowMenuWidth,
+        ) { childBackdrop ->
+            Column(
+                Modifier.graphicsLayer {
+                    // The rows arrive last, after the glass has taken the
+                    // menu's shape, instead of being stretched with it.
+                    alpha = ((overflow.collapse.value - 0.52f) / 0.36f).coerceIn(0f, 1f)
+                },
+            ) {
                 GsOverflowMenuItems(
                     backdrop = childBackdrop,
                     close = { overflow.expanded = false },

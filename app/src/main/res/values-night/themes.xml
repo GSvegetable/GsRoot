@@ -6,9 +6,8 @@
     -->
     <style name="Theme.GsRoot" parent="@android:style/Theme.Material.Light.NoActionBar">
         <item name="android:windowBackground">#03060A</item>
-        <item name="android:windowFullscreen">true</item>
-        <item name="android:statusBarColor">#03060A</item>
-        <item name="android:navigationBarColor">#03060A</item>
+        <item name="android:statusBarColor">#00000000</item>
+        <item name="android:navigationBarColor">#00000000</item>
         <item name="android:windowLightStatusBar">false</item>
         <item name="android:windowLightNavigationBar">false</item>
         <item name="android:windowActionModeOverlay">true</item>

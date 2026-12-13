@@ -1,11 +1,8 @@
 package com.gongshui.timerrootassistant.ui
 
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.calculateEndPadding
 import androidx.compose.foundation.layout.calculateStartPadding
-import androidx.compose.foundation.layout.statusBars
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalLayoutDirection
@@ -54,18 +51,10 @@ internal val GsCompactTopGap: Dp = 6.dp
  */
 @Composable
 internal fun gsPagePadding(padding: PaddingValues): PaddingValues {
+    if (rememberGsLayout() != GsLayout.Compact) return padding
     val direction = LocalLayoutDirection.current
-    // The window is fullscreen, so the status bar is not a part of the page.
-    // It can still be reported for a moment while the window opens, and a
-    // page that followed it would slide up when it went away: the page
-    // starts where it will stay instead.
-    val statusBarTop = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
-    val stableTop = (padding.calculateTopPadding() - statusBarTop).coerceAtLeast(0.dp)
-    val top = if (rememberGsLayout() == GsLayout.Compact) {
-        (stableTop - GsToolbarClearance).coerceAtLeast(0.dp) + GsCompactTopGap
-    } else {
-        stableTop
-    }
+    val top = (padding.calculateTopPadding() - GsToolbarClearance).coerceAtLeast(0.dp) +
+        GsCompactTopGap
     return PaddingValues(
         start = padding.calculateStartPadding(direction),
         top = top,

@@ -61,14 +61,14 @@ internal fun GsBottomControls(
         GlasmioIconButton(
             onClick = { overflow.expanded = true },
             modifier = Modifier.graphicsLayer {
-                // The trigger is absorbed by the menu: it shrinks to a point
-                // while the panel takes its place, and springs back when the
-                // panel has gone.
-                val collapse = overflow.collapse.value
-                val scale = 1f - 0.72f * collapse
+                // The control is the seed of the panel: it goes away as the
+                // panel takes its shape, and comes back when the panel has
+                // collapsed into it again.
+                val presence = ((0.42f - overflow.collapse.value) / 0.42f).coerceIn(0f, 1f)
+                val scale = 0.72f + 0.28f * presence
                 scaleX = scale
                 scaleY = scale
-                alpha = 1f - collapse
+                alpha = presence
             },
         ) {
             // The button is the anchor the menu panel grows out of.
