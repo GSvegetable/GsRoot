@@ -22,7 +22,7 @@ internal fun GsGlassMenuTrigger(
     actions: GsRootActions,
     modifier: Modifier = Modifier,
 ) {
-    val items = remember {
+    val menuItems = remember {
         listOf(
             GlassMenuItemRecord(id = "share", title = "分享诊断报告", icon = "share"),
             GlassMenuItemRecord(id = "root", title = "检查 Root 通道", icon = "clock"),
@@ -37,13 +37,13 @@ internal fun GsGlassMenuTrigger(
                 cornerRadius = 22f
                 alignment = "end"
                 menuWidth = 238f
-                items = items
+                this.items = menuItems
             }
         },
         update = { view ->
             val scheme = if (dark) "dark" else "light"
             if (view.colorScheme != scheme) view.colorScheme = scheme
-            if (view.items !== items) view.items = items
+            if (view.items !== menuItems) view.items = menuItems
             view.onItemSelect = { item, _ ->
                 when (item.id) {
                     "share" -> actions.shareReport()
