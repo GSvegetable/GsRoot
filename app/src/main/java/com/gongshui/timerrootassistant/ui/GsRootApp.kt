@@ -143,6 +143,21 @@ fun GsRootApp(
             }
         }
 
+        // The settings page offers the same three appearances as rows.  They
+        // go through the same reveal, so the switch looks the same wherever
+        // it is pressed.
+        val pageActions = remember(actions) {
+            object : GsRootActions by actions {
+                override fun setAppearance(value: Appearance) {
+                    if (themeSwitch.running) return
+                    captureThemeSnapshot { snapshot ->
+                        if (snapshot != null) themeSwitch.begin(snapshot)
+                        actions.setAppearance(value)
+                    }
+                }
+            }
+        }
+
         CompositionLocalProvider(
             LocalGlassBackdrop provides navigationBackdrop,
             LocalBlurBackdrop provides navigationBackdrop,
@@ -227,7 +242,7 @@ fun GsRootApp(
                 ) { padding ->
                     GsPage(
                         state = state,
-                        actions = actions,
+                        actions = pageActions,
                         padding = gsPagePadding(padding),
                         darkMix = if (state.isDark) 1f else 0f,
                         entrance = entrance,
