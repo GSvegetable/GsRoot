@@ -2,11 +2,7 @@ package com.gongshui.timerrootassistant.ui
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.FastOutSlowInEasing
-import androidx.compose.animation.core.animateDecay
-import androidx.compose.animation.core.exponentialDecay
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -42,16 +38,19 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.TransformOrigin
@@ -77,6 +76,7 @@ import kotlinx.coroutines.launch
 import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.cos
+import kotlin.math.exp
 import kotlin.math.max
 import kotlin.math.roundToInt
 import kotlin.math.sin
@@ -101,13 +101,6 @@ private data class RailMetrics(
     val rightX: Float,
 )
 
-private data class CardGeom(
-    val dx: Float,
-    val y: Float,
-    val scale: Float,
-    val alpha: Float,
-)
-
 private val CardRadius = ContinuousRoundedRectangle(14.dp)
 private val Paper = Color(0xFFF3F0EC)
 private val PaperEdge = Color(0xFFE4DED3)
@@ -117,16 +110,22 @@ private val SlateEdge = Color(0xFF161C21)
 private val SlateInk = Color(0xFFE9EEF2)
 private val Steel = Color(0xFF6E93BC)
 
+/** A fling to run outside the restricted pointer scope. */
+private data class FlingRequest(val side: Int, val velocity: Float, val stamp: Long)
+
+/** A search jump to run outside the restricted pointer scope. */
+private data class GlideRequest(val side: Int, val target: Float, val stamp: Long)
+
 /** The reference's arc: cards ride a circle whose radius comes from the curve. */
 private const val Curve = 0.20f
 
 /**
  * The device space, opened from the device row.
  *
- * It is the two-rail space of 3_sy, used for picking: two overlapping columns
- * of cards, each one scrolled on its own, cards stacked 72dp apart on a 112dp
- * card so every card shows only its lower band, and the whole rail bending on
- * an arc around the focus line.
+ * It is the two-rail space of 3_sy used for picking: two overlapping columns
+ * of cards, each scrolled on its own, cards stacked 72dp apart on a 112dp card
+ * so every card shows its lower band, and the whole rail bending on an arc
+ * around the focus line at 42% of the height.
  */
 @Composable
 internal fun DeviceRailPanel(
@@ -224,11 +223,13 @@ private fun DeviceRailSurface(
         cards.filterIndexed { index, _ -> index % 2 == 1 }
             .mapIndexed { row, pair -> RailCard(pair.first, pair.second, 1, row) }
     }
-    val leftOffset = remember { Animatable(0f) }
-    val rightOffset = remember { Animatable(0f) }
-    val scope = rememberCoroutineScope()
-    var query by rememberSaveable { mutableStateOf("") }
+
+    var leftOffset by remember { mutableFloatStateOf(0f) }
+    var rightOffset by remember { mutableFloatStateOf(0f) }
     var started by remember { mutableStateOf(false) }
+    var flingRequest by remember { mutableStateOf<FlingRequest?>(null) }
+    var glideRequest by remember { mutableStateOf<GlideRequest?>(null) }
+    var query by rememberSaveable { mutableStateOf("") }
     val keyboard = LocalSoftwareKeyboardController.current
 
     Box(
@@ -267,7 +268,8 @@ private fun DeviceRailSurface(
                 val cardH = with(density) { 112.dp.toPx() }
                 val step = with(density) { 72.dp.toPx() }
                 val gap = with(density) { (-24).dp.toPx() }
-                val railHeight = max(1f, leftCards.size * step)
+                val leftHeight = max(1f, leftCards.size * step)
+                val rightHeight = max(1f, rightCards.size * step)
                 val focusY = areaH * 0.42f
                 val metrics = RailMetrics(
                     cardW = cardW,
@@ -281,19 +283,65 @@ private fun DeviceRailSurface(
                 )
                 val splitX = (metrics.leftX + metrics.rightX) / 2f + cardW / 2f
 
-                LaunchedEffect(metrics.focusY, railHeight) {
+                LaunchedEffect(metrics.focusY, leftHeight, rightHeight) {
                     if (!started) {
                         val start = cardH / 2f - metrics.focusY
-                        leftOffset.snapTo(start)
-                        rightOffset.snapTo(start)
+                        leftOffset = start
+                        rightOffset = start
                         started = true
                     }
                 }
 
+                LaunchedEffect(flingRequest) {
+                    val request = flingRequest ?: return@LaunchedEffect
+                    var velocity = request.velocity
+                    var last = 0L
+                    while (abs(velocity) > 24f) {
+                        withFrameNanos { now ->
+                            if (last != 0L) {
+                                val dt = ((now - last) / 1_000_000_000.0)
+                                    .toFloat()
+                                    .coerceIn(0f, 0.05f)
+                                if (request.side == 0) {
+                                    leftOffset += velocity * dt
+                                } else {
+                                    rightOffset += velocity * dt
+                                }
+                                velocity *= exp(-3.4f * dt)
+                            }
+                            last = now
+                        }
+                    }
+                    flingRequest = null
+                }
+
+                LaunchedEffect(glideRequest) {
+                    val request = glideRequest ?: return@LaunchedEffect
+                    val start = if (request.side == 0) leftOffset else rightOffset
+                    var begin = 0L
+                    var done = false
+                    while (!done) {
+                        withFrameNanos { now ->
+                            if (begin == 0L) begin = now
+                            val progress = ((now - begin) / 1_000_000_000.0).toFloat() / 0.72f
+                            val t = progress.coerceIn(0f, 1f)
+                            val ease = 1f - (1f - t) * (1f - t) * (1f - t)
+                            val value = start + (request.target - start) * ease
+                            if (request.side == 0) leftOffset = value else rightOffset = value
+                            if (progress >= 1f) done = true
+                        }
+                    }
+                    glideRequest = null
+                }
+
                 fun hitTest(x: Float, y: Float): RailCard? {
-                    val right = findCard(rightCards, rightOffset.value, metrics, metrics.rightX, 0.96f, x, y)
+                    val right = findCard(
+                        rightCards, rightOffset, metrics, metrics.rightX, 0.96f, x, y,
+                    )
                     if (right != null) return right
-                    return findCard(leftCards, leftOffset.value, metrics, metrics.leftX, 1.06f, x, y)
+                    return findCard(
+                        leftCards, leftOffset, metrics, metrics.leftX, 1.06f, x, y,
+                    )
                 }
 
                 fun jumpTo(raw: String) {
@@ -307,60 +355,58 @@ private fun DeviceRailSurface(
                     val index = cards.indexOf(hit)
                     val onLeft = index % 2 == 0
                     val row = index / 2
-                    val anim = if (onLeft) leftOffset else rightOffset
-                    val height = max(1f, (if (onLeft) leftCards.size else rightCards.size) * step)
+                    val height = if (onLeft) leftHeight else rightHeight
+                    val current = if (onLeft) leftOffset else rightOffset
                     val desired = row * step + cardH / 2f - metrics.focusY
-                    val target = desired + ((anim.value - desired) / height).roundToInt() * height
-                    scope.launch {
-                        anim.animateTo(
-                            target,
-                            tween(720, easing = CubicBezierEasing(0.2f, 0.72f, 0.25f, 1f)),
-                        )
-                    }
+                    val target = desired + ((current - desired) / height).roundToInt() * height
+                    glideRequest = GlideRequest(
+                        side = if (onLeft) 0 else 1,
+                        target = target,
+                        stamp = System.nanoTime(),
+                    )
                 }
 
                 Box(
                     Modifier
                         .fillMaxSize()
                         .clipToBounds()
-                        .pointerInput(metrics, leftCards, rightCards) {
+                        .pointerInput(metrics, leftCards, rightCards, splitX) {
                             awaitEachGesture {
                                 val down = awaitFirstDown(requireUnconsumed = false)
+                                flingRequest = null
+                                glideRequest = null
                                 val side = if (down.position.x < splitX) 0 else 1
                                 val tracker = VelocityTracker()
                                 tracker.addPosition(down.uptimeMillis, down.position)
                                 var dragging = false
                                 var lastY = down.position.y
-                                var totalDy = 0f
+                                var total = 0f
                                 while (true) {
                                     val event = awaitPointerEvent()
-                                    val change = event.changes.firstOrNull { it.id == down.id } ?: break
-                                    if (!change.pressed) break
+                                    val change = event.changes.firstOrNull { it.id == down.id }
+                                    if (change == null || !change.pressed) break
                                     val dy = change.position.y - lastY
                                     lastY = change.position.y
-                                    totalDy += dy
+                                    total += dy
                                     tracker.addPosition(change.uptimeMillis, change.position)
-                                    if (!dragging && abs(totalDy) > viewConfiguration.touchSlop) {
+                                    if (!dragging && abs(total) > viewConfiguration.touchSlop) {
                                         dragging = true
                                     }
                                     if (dragging) {
                                         if (side == 0) {
-                                            leftOffset.snapTo(leftOffset.value - dy)
+                                            leftOffset -= dy
                                         } else {
-                                            rightOffset.snapTo(rightOffset.value - dy)
+                                            rightOffset -= dy
                                         }
                                         change.consume()
                                     }
                                 }
                                 if (dragging) {
-                                    val velocity = tracker.calculateVelocity().y
-                                    val anim = if (side == 0) leftOffset else rightOffset
-                                    launch {
-                                        anim.animateDecay(
-                                            -velocity,
-                                            exponentialDecay(frictionMultiplier = 2.2f),
-                                        )
-                                    }
+                                    flingRequest = FlingRequest(
+                                        side = side,
+                                        velocity = -tracker.calculateVelocity().y,
+                                        stamp = System.nanoTime(),
+                                    )
                                 } else {
                                     hitTest(down.position.x, down.position.y)?.let { card ->
                                         onChoose(card.choice.id)
@@ -371,7 +417,7 @@ private fun DeviceRailSurface(
                 ) {
                     RailLayer(
                         cards = leftCards,
-                        offset = leftOffset,
+                        offset = { leftOffset },
                         metrics = metrics,
                         railX = metrics.leftX,
                         railScale = 1.06f,
@@ -379,7 +425,7 @@ private fun DeviceRailSurface(
                     )
                     RailLayer(
                         cards = rightCards,
-                        offset = rightOffset,
+                        offset = { rightOffset },
                         metrics = metrics,
                         railX = metrics.rightX,
                         railScale = 0.96f,
@@ -406,7 +452,7 @@ private fun DeviceRailSurface(
 @Composable
 private fun RailLayer(
     cards: List<RailCard>,
-    offset: Animatable<Float, androidx.compose.animation.core.AnimationVector1D>,
+    offset: () -> Float,
     metrics: RailMetrics,
     railX: Float,
     railScale: Float,
@@ -424,7 +470,8 @@ private fun RailLayer(
                     .size(cardWidth, cardHeight)
                     .zIndex((cards.size - card.row).toFloat())
                     .graphicsLayer {
-                        val wrapped = ((offset.value % height) + height) % height
+                        val current = offset()
+                        val wrapped = ((current % height) + height) % height
                         val baseY = card.row * metrics.step - wrapped
                         val copy = ((metrics.focusY - (baseY + metrics.cardH / 2f)) / height)
                             .roundToInt()
@@ -438,13 +485,13 @@ private fun RailLayer(
                         val dx = -metrics.radius * (1f - cos(thetaC))
                         val y = metrics.focusY + metrics.radius * sin(thetaC) - metrics.cardH / 2f
                         val out = max(0f, abs(theta) - PI.toFloat())
-                        val alpha = if (out < 0.001f) 1f else (1f - out * 2f).coerceIn(0f, 1f)
+                        val fade = if (out < 0.001f) 1f else (1f - out * 2f).coerceIn(0f, 1f)
                         val scale = (0.88f + 0.16f * smooth) * railScale
                         translationX = railX + dx
                         translationY = y
                         scaleX = scale
                         scaleY = scale
-                        this.alpha = alpha
+                        alpha = fade
                         transformOrigin = TransformOrigin(0.5f, 0.5f)
                     },
             ) {
@@ -470,10 +517,16 @@ private fun RailCardFace(
     Column(
         Modifier
             .fillMaxSize()
-            .shadow(8.dp, CardRadius)
+            .shadow(6.dp, CardRadius)
             .clip(CardRadius)
             .background(background)
-            .then(if (selected) Modifier.border(1.5.dp, Steel, CardRadius) else Modifier.border(1.dp, edge, CardRadius))
+            .then(
+                if (selected) {
+                    Modifier.border(1.5.dp, Steel, CardRadius)
+                } else {
+                    Modifier.border(1.dp, edge, CardRadius)
+                },
+            )
             .padding(horizontal = 12.dp, vertical = 11.dp),
     ) {
         Text(
