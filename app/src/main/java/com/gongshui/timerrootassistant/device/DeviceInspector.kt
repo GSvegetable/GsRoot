@@ -371,8 +371,12 @@ object DeviceInspector {
                 val info = cameras?.getCameraCharacteristics(id)
                 val focal = info?.get(CameraCharacteristics.LENS_INFO_AVAILABLE_FOCAL_LENGTHS)
                 val aperture = info?.get(CameraCharacteristics.LENS_INFO_AVAILABLE_APERTURES)
-                rows.add("主摄焦距", focal?.joinToString(", ")?.plus(" mm"))
-                rows.add("光圈", aperture?.joinToString(", "))
+                if (focal != null && focal.isNotEmpty()) {
+                    rows.add("主摄焦距", focal.joinToString(", ") + " mm")
+                }
+                if (aperture != null && aperture.isNotEmpty()) {
+                    rows.add("光圈", aperture.joinToString(", "))
+                }
             }
         }
         return DeviceSection("传感器与相机", rows)
@@ -424,16 +428,53 @@ object DeviceInspector {
             Settings.Secure.getString(context.contentResolver, Settings.Secure.ANDROID_ID)
         }.getOrNull()
 
-    /** Reads a system property through the hidden accessor, which the platform still allows. */
-    private fun prop(name: String): String? = try {
-        val method = Class.forName("android.os.SystemProperties").getMethod("get", String::class.java)
-        (method.invoke(null, name) as? String)?.trim()?.ifEmpty { null }
+    /**
+     * Every system property, read once.
+     *
+     * `getprop` is a normal platform program and it answers for the whole
+     * table in one process.  The hidden `SystemProperties` accessor is only
+     * the second choice: a release build may refuse it, and a page whose
+     * lines quietly disappeared is worse than one that asks a program.
+     */
+    private val properties: Map<String, String> by lazy { readProperties() }
+
+    private fun readProperties(): Map<String, String> = try {
+        val process = ProcessBuilder("/system/bin/getprop")
+            .redirectErrorStream(true)
+            .start()
+        val text = process.inputStream.bufferedReader().use { it.readText() }
+        process.waitFor(2, TimeUnit.SECONDS)
+        process.destroy()
+        val table = mutableMapOf<String, String>()
+        text.lineSequence().forEach { line ->
+            val separator = line.indexOf('=')
+            if (separator > 0) {
+                val value = line.substring(separator + 1).trim()
+                if (value.isNotEmpty() && value != "unknown" && value != "null") {
+                    table[line.substring(0, separator).trim()] = value
+                }
+            }
+        }
+        table
     } catch (error: Throwable) {
-        null
+        emptyMap()
     }
 
+    private fun prop(name: String): String? =
+        properties[name] ?: try {
+            val method = Class.forName("android.os.SystemProperties").getMethod("get", String::class.java)
+            (method.invoke(null, name) as? String)?.trim()?.ifEmpty { null }
+        } catch (error: Throwable) {
+            null
+        }
+
     private fun firstOf(vararg values: String?): String? =
-        values.firstOrNull { !it.isNullOrBlank() }
+        values.firstOrNull {
+            !it.isNullOrBlank() &&
+                !it.equals("unknown", true) &&
+                it != "null" &&
+                it != "<unknown>"
+        }
 
     private fun readText(path: String): String? = try {
         val file = File(path)
@@ -715,7 +756,9 @@ object DeviceInspector {
     /** Adds a row when the value is worth showing. */
     private fun MutableList<DeviceRow>.add(label: String, value: String?, needsPermission: Boolean = false) {
         val text = value?.trim().orEmpty()
-        if (text.isEmpty()) return
+        // A property that is absent, "unknown" or "null" is not a reading: it
+        // would only put an empty line under a label.
+        if (text.isEmpty() || text.equals("unknown", true) || text == "null" || text == "<unknown>") return
         add(DeviceRow(label, text, needsPermission))
     }
 }
