@@ -64,6 +64,10 @@ data class GsRootUiState(
     val terminalText: String = "",
     val reportText: String = "",
     val deviceFacts: List<Pair<String, String>> = emptyList(),
+    /** The device profile the app matched, or 未适配. */
+    val deviceProfile: String = "未适配",
+    /** How many builds that profile carries. */
+    val supportedChains: Int = 0,
     val pairingPort: String = "",
     val pairingCode: String = "",
     val connectPort: String = "",

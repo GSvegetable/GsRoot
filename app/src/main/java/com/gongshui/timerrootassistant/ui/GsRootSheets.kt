@@ -219,7 +219,7 @@ private fun TerminalBlock(text: String) {
             .verticalScroll(scroll),
     ) {
         Text(
-            text = text.ifBlank { "root@iPA2453:/# " },
+            text = text.ifBlank { "root@gsroot:/# " },
             style = IosTypography.caption1.copy(
                 fontFamily = FontFamily.Monospace,
                 fontSize = 12.sp,
@@ -245,7 +245,7 @@ internal fun LogSheet(state: GsRootUiState) {
 
 /** What running the chain does to the tablet, stated before it runs. */
 @Composable
-internal fun RiskSheet(actions: GsRootActions) {
+internal fun RiskSheet(state: GsRootUiState, actions: GsRootActions) {
     Column(
         modifier = Modifier
             .fillMaxWidth()
@@ -253,7 +253,7 @@ internal fun RiskSheet(actions: GsRootActions) {
             .padding(bottom = 28.dp),
     ) {
         GlasmioGroupedList(Modifier.fillMaxWidth()) {
-            GlasmioListRow(title = "适用目标", detail = "iQOO Pad 2（iPA2453）", showTopSeparator = false)
+            GlasmioListRow(title = "适用目标", detail = state.deviceProfile, showTopSeparator = false)
             GlasmioListRow(title = "执行身份", detail = "ADB Shell（uid 2000）")
             GlasmioListRow(title = "系统改动", detail = "SELinux permissive · 停用反 root 探针")
             GlasmioListRow(title = "恢复方式", detail = "重启后自动恢复")

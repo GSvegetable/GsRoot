@@ -35,6 +35,8 @@ import com.gongshui.timerrootassistant.adb.AdbKey
 import com.gongshui.timerrootassistant.adb.AdbPairingClient
 import com.gongshui.timerrootassistant.adb.AdbServerStarter
 import com.gongshui.timerrootassistant.adb.PreferenceAdbKeyStore
+import com.gongshui.timerrootassistant.root.GsDeviceCatalogue
+import com.gongshui.timerrootassistant.root.GsDeviceProfile
 import com.gongshui.timerrootassistant.root.GsPayloadCatalogue
 import com.gongshui.timerrootassistant.root.label
 import com.gongshui.timerrootassistant.root.GsPayloadVersion
@@ -57,8 +59,11 @@ import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicBoolean
 
 /**
- * GsRoot: the Android front end of the V19.1 exploit chain for the vivo iQOO
- * Pad 2 (iPA2453 / DPD2345).
+ * GsRoot: the Android front end of a device profile's exploit chain.
+ *
+ * The activity does not know which device the chain belongs to.  It matches a
+ * [GsDeviceProfile] from the identity the system publishes, and the executor
+ * checks the same profile again over ADB before anything is deployed.
  *
  * The activity owns every device side call; the interface lives in the ui
  * package and only reads the snapshot this class publishes.
@@ -91,6 +96,8 @@ class MainActivity : ComponentActivity(), GsRootActions {
     private var connectPort by mutableStateOf("")
     private var reportText by mutableStateOf("尚未检测。")
     private var deviceFacts by mutableStateOf<List<Pair<String, String>>>(emptyList())
+    /** The profile the current device matched, if any. */
+    private var deviceProfile by mutableStateOf<GsDeviceProfile?>(null)
     private var adbPort by mutableStateOf<Int?>(null)
     private var shizukuStatus by mutableStateOf("无线配对：尚未检测")
 
@@ -161,10 +168,25 @@ class MainActivity : ComponentActivity(), GsRootActions {
         )
         adbPort = loadAdbPort()
         adbPort?.let { rootController.setPort(it) }
-        payloadVersionId = getSharedPreferences(PREFS_NAME, MODE_PRIVATE)
+        // The profile is matched from the device's own identity.  The
+        // executor checks the same profile again over ADB before it deploys
+        // anything, but the interface already knows whether this is a
+        // supported device.
+        deviceProfile = GsDeviceCatalogue.match(
+            model = Build.MODEL,
+            device = Build.DEVICE,
+            product = Build.PRODUCT,
+            fingerprint = Build.FINGERPRINT,
+            kernel = System.getProperty("os.version").orEmpty(),
+        )
+        rootController.setDeviceProfile(deviceProfile)
+        val storedPayload = getSharedPreferences(PREFS_NAME, MODE_PRIVATE)
             .getInt("payload_version", GsPayloadCatalogue.VERIFIED_ID)
-            .let { GsPayloadCatalogue.byId(it).id }
-        rootController.setPayloadVersion(GsPayloadCatalogue.byId(payloadVersionId))
+        val resolvedPayload = deviceProfile?.versions?.firstOrNull { it.id == storedPayload }
+            ?: deviceProfile?.verified
+            ?: GsPayloadCatalogue.byId(storedPayload)
+        payloadVersionId = resolvedPayload.id
+        rootController.setPayloadVersion(resolvedPayload)
         // A tool that is used with one hand does not need the system clock in
         // the way; the window takes the whole screen the way a game does.
         WindowCompat.setDecorFitsSystemWindows(window, false)
@@ -198,6 +220,8 @@ class MainActivity : ComponentActivity(), GsRootActions {
                     terminalText = rootController.terminalText,
                     reportText = reportText,
                     deviceFacts = deviceFacts,
+                    deviceProfile = deviceProfile?.name ?: "未适配",
+                    supportedChains = deviceProfile?.versions?.size ?: 0,
                     pairingPort = pairingPort,
                     pairingCode = pairingCode,
                     connectPort = connectPort,
@@ -574,6 +598,11 @@ class MainActivity : ComponentActivity(), GsRootActions {
     // ------------------------------------------------------------- root flow
 
     override fun startRoot() {
+        val profile = deviceProfile
+        if (profile == null) {
+            showToast("当前设备未适配，暂时没有可用的链")
+            return
+        }
         if (rootController.rootReady) {
             showToast("已获得 Root 权限")
             return
@@ -593,7 +622,7 @@ class MainActivity : ComponentActivity(), GsRootActions {
         }
         confirm = GsRootConfirm(
             title = "获取 Root？",
-            message = "将在本机运行 V19.1 利用链，过程中会关闭 SELinux 强制并停用 vivo 反 root 探针，重启后自动恢复。",
+            message = "将在本机运行 ${profile.name} 的 ${GsPayloadCatalogue.byId(payloadVersionId).label} 链，过程中会关闭 SELinux 强制并停用反 root 探针，重启后自动恢复。仅限你本人拥有的设备。",
             confirmLabel = "开始执行",
             onConfirm = { rootController.start(port) },
         )
@@ -764,11 +793,13 @@ class MainActivity : ComponentActivity(), GsRootActions {
         line("注意：UID 2000 是 ADB Shell，不是 Root。")
         line("")
         line("[适配提示]")
-        val target = listOf(Build.MODEL, Build.DEVICE, Build.PRODUCT, Build.FINGERPRINT)
-            .any { it.contains("iPA2453", true) || it.contains("DPD2345", true) }
+        val profile = deviceProfile
         line(
-            if (target) "设备标识中发现目标型号线索；仍需核对完整构建指纹与内核版本。"
-            else "当前公开设备标识未直接匹配目标型号；不能据此判断是否兼容。",
+            if (profile != null) {
+                "设备档案命中：${profile.name}（${profile.versions.size} 个构建）；执行前仍会核对设备端指纹与内核。"
+            } else {
+                "当前设备未命中任何设备档案；不会执行任何利用。"
+            },
         )
         line("本检测只读取公开设备属性与无线配对状态，不修改系统。")
 
@@ -777,7 +808,7 @@ class MainActivity : ComponentActivity(), GsRootActions {
             "系统" to (Build.VERSION.RELEASE + " · API " + Build.VERSION.SDK_INT),
             "内核" to readProperty("os.version"),
             "安全补丁" to Build.VERSION.SECURITY_PATCH,
-            "适配" to if (target) "已匹配 V19.1" else "未匹配目标型号",
+            "适配" to (deviceProfile?.let { "${it.name} · ${it.versions.size} 个构建" } ?: "未适配"),
         )
         publishReport()
     }

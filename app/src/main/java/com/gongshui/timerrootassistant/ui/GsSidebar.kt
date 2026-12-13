@@ -130,6 +130,14 @@ private fun GsSidebarHeader(state: GsRootUiState) {
             color = colors.content,
             maxLines = 1,
         )
+        Spacer(Modifier.height(4.dp))
+        Text(
+            text = "设备：${state.deviceProfile} · ${state.supportedChains} 个构建",
+            style = IosTypography.caption1,
+            color = if (state.supportedChains > 0) colors.accent else colors.secondaryContent,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
         Spacer(Modifier.height(12.dp))
         Column(
             Modifier

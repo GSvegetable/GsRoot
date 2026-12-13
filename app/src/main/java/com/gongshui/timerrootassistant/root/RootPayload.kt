@@ -20,12 +20,6 @@ object RootPayload {
     /** Handshake version the in-house line expects from the app. */
     const val APP_PROTOCOL = 3
 
-    /** The only kernel line the shipped profile was derived from. */
-    const val TARGET_KERNEL = "6.1.172-android14-11-maybe-dirty"
-
-    /** Device identifiers that belong to the targeted tablet. */
-    val TARGET_MODELS = listOf("iPA2453", "DPD2345", "iQOO Pad2")
-
     /** Log file the exploit writes on the device. */
     const val REMOTE_LOG = "$REMOTE_DIR/timer_last.log"
 

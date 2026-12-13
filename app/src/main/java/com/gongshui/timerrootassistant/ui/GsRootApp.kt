@@ -188,7 +188,7 @@ fun GsRootApp(
                             GsSheet.Step -> StepSheet(state = state, actions = actions)
                             GsSheet.Terminal -> TerminalSheet(state = state, actions = actions)
                             GsSheet.Log -> LogSheet(state = state)
-                            GsSheet.Risk -> RiskSheet(actions = actions)
+                            GsSheet.Risk -> RiskSheet(state = state, actions = actions)
                         }
                     }
                 }

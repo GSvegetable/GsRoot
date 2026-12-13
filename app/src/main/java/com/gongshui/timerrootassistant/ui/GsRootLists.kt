@@ -94,7 +94,7 @@ private data class Stage(
 )
 
 private val stages = listOf(
-    Stage(RootController.Phase.CHECK, "环境自检", "核对设备型号、内核与 V19.1 配置"),
+    Stage(RootController.Phase.CHECK, "环境自检", "核对设备档案、内核与载荷配置"),
     Stage(RootController.Phase.DEPLOY, "部署载荷", "推送二进制、kernel profile 与引导脚本"),
     Stage(RootController.Phase.SELFCHECK, "Profile 自检", "只读检查 profile 与本机是否匹配"),
     Stage(RootController.Phase.EXPLOIT, "执行利用链", "关闭 SELinux 强制，停用 vivo 反 root 探针"),

@@ -44,6 +44,20 @@ class RootController(private val context: Context) {
         payloadVersion = version
     }
 
+    /**
+     * The device profile this run is allowed to touch.
+     *
+     * The activity matches the profile before the flow starts; the executor
+     * checks it again against the identity it reads through ADB, because the
+     * build properties on the device are the ones that matter.
+     */
+    var deviceProfile: GsDeviceProfile? = null
+        private set
+
+    fun setDeviceProfile(profile: GsDeviceProfile?) {
+        deviceProfile = profile
+    }
+
     private val main = Handler(Looper.getMainLooper())
     private val executor: ExecutorService = Executors.newSingleThreadExecutor()
     private var deploySession: AdbShellSession? = null
@@ -202,10 +216,19 @@ class RootController(private val context: Context) {
         currentPort = port
         appendReport("GsRoot Root 流程")
         appendReport("时间：${java.text.SimpleDateFormat("yyyy-MM-dd HH:mm:ss Z", java.util.Locale.US).format(java.util.Date())}")
+        val profile = deviceProfile
+        if (profile == null) {
+            fail("不受支持", "当前设备未匹配任何设备档案。已停止，未执行任何特权操作。")
+            return
+        }
         val version = payloadVersion
+        if (profile.versions.none { it.id == version.id }) {
+            fail("档案不一致", "所选构建不属于 ${profile.name} 的设备档案。已停止。")
+            return
+        }
         appendReport("载荷：${version.binaryName}（${version.label}）")
         appendReport("md5：${version.md5}")
-        appendReport("内核：${RootPayload.TARGET_KERNEL} · 调用方式：${version.mode.label}")
+        appendReport("内核：${profile.kernels.first()} · 调用方式：${version.mode.label}")
         appendReport("")
 
         setPhase(Phase.CHECK, "环境自检", "正在通过无线调试读取设备身份。")
@@ -237,17 +260,11 @@ class RootController(private val context: Context) {
             fail("环境不符合要求", "无线调试通道非 ADB Shell（uid 2000）。已停止。")
             return
         }
-        // The profile loader also accepts the 16k page variant of the
-        // same kernel line, so the gate accepts it as well.
-        val kernelHit = kernel == RootPayload.TARGET_KERNEL ||
-            kernel == "${RootPayload.TARGET_KERNEL}-4k"
-        if (!kernelHit) {
-            fail("暂不支持", "内核版本与内置 Profile 不匹配。已停止，未执行利用。")
-            return
-        }
-        val modelHit = RootPayload.TARGET_MODELS.any { model.contains(it, true) || deviceProp.contains(it, true) || fingerprint.contains(it, true) }
-        if (!modelHit) {
-            fail("不受支持", "目标为 iQOO Pad 2（iPA2453 / DPD2345）。未命中，已停止。")
+        if (!profile.matches(model, deviceProp, "", fingerprint, kernel)) {
+            fail(
+                "不受支持",
+                "当前设备（$model / $kernel）不在 ${profile.name} 的适配范围。已停止，未执行利用。",
+            )
             return
         }
 
