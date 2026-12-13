@@ -4,6 +4,7 @@ import android.app.Activity
 import android.app.Application
 import android.content.ContentProvider
 import android.content.ContentValues
+import android.content.Intent
 import android.database.Cursor
 import android.net.Uri
 import android.os.Bundle
@@ -18,9 +19,12 @@ class SplashInstaller : ContentProvider() {
                 private var target: Activity? = null
 
                 override fun onActivityCreated(a: Activity, state: Bundle?) {
-                    if (done) return
+                    if (done || state != null) return
+                    // Only the launcher entry gets the opening; a permission
+                    // request activity must not swallow it.
+                    if (a.intent?.action != Intent.ACTION_MAIN) return
                     done = true
-                    if (state == null) target = a
+                    target = a
                 }
 
                 override fun onActivityStarted(a: Activity) {
