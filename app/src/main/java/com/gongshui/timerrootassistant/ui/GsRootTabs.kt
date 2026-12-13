@@ -128,7 +128,7 @@ internal fun SettingsTab(
                 GlasmioListRow(title = "利用载荷", detail = "timer_vivo19")
                 GlasmioListRow(
                     title = "设备档案",
-                    detail = "${state.deviceProfile} · ${state.payloadVersion.label}",
+                    detail = state.currentSupport,
                 )
                 GlasmioListRow(
                     title = "支持设备",

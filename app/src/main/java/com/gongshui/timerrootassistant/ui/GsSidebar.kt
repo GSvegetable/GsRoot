@@ -131,8 +131,13 @@ private fun GsSidebarHeader(state: GsRootUiState) {
             maxLines = 1,
         )
         Spacer(Modifier.height(4.dp))
+        val support = if (state.supportedChains > 0) {
+            "${state.currentSupport} · ${state.supportedChains} 个构建"
+        } else {
+            state.currentSupport
+        }
         Text(
-            text = "设备：${state.deviceProfile} · ${state.supportedChains} 个构建",
+            text = "支持：$support",
             style = IosTypography.caption1,
             color = if (state.supportedChains > 0) colors.accent else colors.secondaryContent,
             maxLines = 1,
