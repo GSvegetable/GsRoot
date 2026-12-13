@@ -57,6 +57,7 @@ import com.gongshui.timerrootassistant.root.GsDeviceChoices
 import com.kyant.capsule.ContinuousRoundedRectangle
 import io.github.neoruaa.glasmio.core.GlasmioTheme
 import io.github.neoruaa.glasmio.core.IosTypography
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlin.math.PI
 import kotlin.math.abs
@@ -118,9 +119,12 @@ internal fun DeviceRailPanel(
     var closing by remember { mutableStateOf(false) }
 
     LaunchedEffect(Unit) {
+        // Keep the deliberate pause after tapping “选择设备”, then let both
+        // rails enter together instead of appearing while the page is settling.
+        delay(950)
         entrance.animateTo(
             targetValue = 1f,
-            animationSpec = spring(dampingRatio = 0.56f, stiffness = 240f),
+            animationSpec = spring(dampingRatio = 0.78f, stiffness = 300f),
         )
     }
 
@@ -145,11 +149,11 @@ internal fun DeviceRailPanel(
     BackHandler { close() }
 
     Box(Modifier.fillMaxSize()) {
+        // Keep the full-screen outside-tap target, but do not draw a scrim:
+        // opening the picker must not darken the page underneath.
         Box(
             Modifier
                 .fillMaxSize()
-                .graphicsLayer { alpha = entrance.value.coerceIn(0f, 1f) * 0.38f }
-                .background(Color.Black)
                 .clickable(interactionSource = null, indication = null) { close() },
         )
 
