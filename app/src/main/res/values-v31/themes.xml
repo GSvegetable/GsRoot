@@ -1,16 +1,16 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <style name="Theme.GsRoot" parent="@android:style/Theme.Material.Light.NoActionBar">
-        <item name="android:windowBackground">#F2F2F7</item>
+        <item name="android:windowBackground">#EFEDE7</item>
         <item name="android:windowFullscreen">true</item>
-        <item name="android:statusBarColor">#F2F2F7</item>
-        <item name="android:navigationBarColor">#F2F2F7</item>
+        <item name="android:statusBarColor">#EFEDE7</item>
+        <item name="android:navigationBarColor">#EFEDE7</item>
         <item name="android:windowLightStatusBar">true</item>
         <item name="android:windowLightNavigationBar">true</item>
         <item name="android:windowActionModeOverlay">true</item>
         <item name="android:colorAccent">#234A78</item>
-        <item name="android:windowSplashScreenBackground">#F2F2F7</item>
-        <item name="android:windowSplashScreenIconBackgroundColor">#F2F2F7</item>
+        <item name="android:windowSplashScreenBackground">#EFEDE7</item>
+        <item name="android:windowSplashScreenIconBackgroundColor">#EFEDE7</item>
         <item name="android:windowSplashScreenAnimationDuration">180</item>
     </style>
 </resources>

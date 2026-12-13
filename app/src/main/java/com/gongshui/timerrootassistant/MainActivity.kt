@@ -8,7 +8,9 @@ import android.content.Context
 import android.content.Intent
 import android.content.res.Configuration
 import android.content.pm.PackageManager
+import android.graphics.Bitmap
 import android.graphics.drawable.ColorDrawable
+import android.view.PixelCopy
 import android.os.Build
 import android.os.Bundle
 import android.os.Handler
@@ -30,6 +32,8 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.SideEffect
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.asImageBitmap
 import com.gongshui.timerrootassistant.adb.AdbInvalidPairingCodeException
 import com.gongshui.timerrootassistant.adb.AdbMdns
 import com.gongshui.timerrootassistant.adb.AdbKey
@@ -237,6 +241,7 @@ class MainActivity : ComponentActivity(), GsRootActions {
                     confirm = confirm,
                 ),
                 actions = this,
+                captureThemeSnapshot = { onReady -> captureWindow(onReady) },
             )
         }
 
@@ -287,11 +292,54 @@ class MainActivity : ComponentActivity(), GsRootActions {
     private fun applyWindowAppearance(isDark: Boolean) {
         if (windowIsDark == isDark) return
         windowIsDark = isDark
-        val background = if (isDark) 0xFF050506.toInt() else 0xFFF2F2F7.toInt()
+        val background = if (isDark) 0xFF03060A.toInt() else 0xFFEFEDE7.toInt()
         window.setBackgroundDrawable(ColorDrawable(background))
         val bars = WindowInsetsControllerCompat(window, window.decorView)
         bars.isAppearanceLightStatusBars = !isDark
         bars.isAppearanceLightNavigationBars = !isDark
+    }
+
+    /**
+     * Photographs the window as it stands, for the appearance mask.
+     *
+     * The mask keeps the old appearance on top while the new one is cut out
+     * of it, so the window has to be caught before the colours change.
+     * PixelCopy reads the composited surface, which is the only way to keep
+     * the glass: a software draw of the view would drop the shaders.
+     */
+    private fun captureWindow(onReady: (ImageBitmap?) -> Unit) {
+        val view = window.decorView
+        val width = view.width
+        val height = view.height
+        if (width <= 0 || height <= 0) {
+            onReady(null)
+            return
+        }
+        val bitmap = runCatching {
+            Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
+        }.getOrNull()
+        if (bitmap == null) {
+            onReady(null)
+            return
+        }
+        runCatching {
+            PixelCopy.request(
+                window,
+                bitmap,
+                { result ->
+                    if (result == PixelCopy.SUCCESS) {
+                        onReady(bitmap.asImageBitmap())
+                    } else {
+                        bitmap.recycle()
+                        onReady(null)
+                    }
+                },
+                Handler(Looper.getMainLooper()),
+            )
+        }.onFailure {
+            bitmap.recycle()
+            onReady(null)
+        }
     }
 
     override fun onSaveInstanceState(outState: Bundle) {

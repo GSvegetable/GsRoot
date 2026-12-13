@@ -23,6 +23,8 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.onGloballyPositioned
@@ -42,7 +44,6 @@ import io.github.neoruaa.glasmio.scaffold.GlasmioNavigationOperation
 import io.github.neoruaa.glasmio.scaffold.rememberGlasmioAdaptiveNavigationState
 import io.github.neoruaa.glasmio.ui.GlasmioTabBarPresentation
 import io.github.neoruaa.glasmio.ui.LocalGlasmioTabBarPresentation
-import kotlinx.coroutines.launch
 
 /**
  * The whole GsRoot interface.
@@ -55,9 +56,10 @@ import kotlinx.coroutines.launch
 fun GsRootApp(
     state: GsRootUiState,
     actions: GsRootActions,
+    /** Photographs the window before the appearance changes, for the mask. */
+    captureThemeSnapshot: ((ImageBitmap?) -> Unit) -> Unit = { it(null) },
 ) {
-    val appearance = remember { GsAppearanceState(state.isDark) }
-    GsRootTheme(isDark = state.isDark, colors = appearance.colors) {
+    GsRootTheme(isDark = state.isDark) {
         val adaptive = rememberGlasmioAdaptiveNavigationState()
         val layout = rememberGsLayout()
         val compact = layout == GsLayout.Compact
@@ -72,12 +74,26 @@ fun GsRootApp(
         // when the destination changes; the bubble has to keep travelling
         // through that, or it would simply appear at its destination.
         val tabMotion = remember { GsTabMotionHolder(scope) }
+        // The appearance switch keeps its own photograph and its own clock.
+        val themeSwitch = remember { GsThemeSwitch() }
         val entrance = remember { GsEntrance() }
         var committedTab by remember { mutableStateOf(state.tab) }
         val headerMotion = remember { GlasmioNavHeaderMotion(state.tab) { _, _, _ -> GlasmioNavigationOperation.Tab } }
         val entries = remember { GsTab.entries.map { GsTabEntry(it, it.label) } }
         val statusBarTop = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
+        val density = LocalDensity.current
         val searchIndex = rememberGsSearchIndex(state, actions)
+
+        // A tablet switches the appearance from the toolbar, and the toolbar
+        // is the framework's own; the reveal starts where that button lives.
+        LaunchedEffect(compact, statusBarTop) {
+            if (!compact) {
+                themeSwitch.origin = Offset(
+                    with(density) { 26.dp.toPx() },
+                    with(density) { (statusBarTop + 26.dp).toPx() },
+                )
+            }
+        }
 
         // The framework's own presentation of the top capsule.  A phone keeps
         // the capsule in the page, so the page needs this as well: it is what
@@ -115,13 +131,16 @@ fun GsRootApp(
             if (!compact) overflow.anchorBounds = toolbarAnchorBounds
         }
 
-        val toggleAppearance: () -> Unit = {
-            // The appearance travels as a cross-fade of every colour at once,
-            // so no control is ever covered while it changes.
-            val from = gsGlassColors(state.isDark)
-            val to = gsGlassColors(!state.isDark)
-            scope.launch { appearance.travel(from, to) }
-            actions.toggleAppearance()
+        val toggleAppearance: () -> Unit = toggle@{
+            // The switch is a reveal, not a cross-fade: the window as it was
+            // is photographed first, the colours change underneath, and the
+            // new appearance is cut out of the photograph in a circle that
+            // starts at the control that was pressed.
+            if (themeSwitch.running) return@toggle
+            captureThemeSnapshot { snapshot ->
+                if (snapshot != null) themeSwitch.begin(snapshot)
+                actions.toggleAppearance()
+            }
         }
 
         CompositionLocalProvider(
@@ -170,10 +189,10 @@ fun GsRootApp(
                                 .widthIn(max = minOf(560.dp, availableWidth))
                                 .offset(y = GsTopBarTopInset)
                                 .graphicsLayer {
-                                    // The capsule arrives after the page.
-                                    val arrival = entrance.alpha(0.3f)
-                                    alpha = arrival
-                                    translationY = entrance.rise(0.3f, 8.dp).toPx()
+                                    // The capsule arrives after the page, in place:
+                                    // nothing moves, because a window that settles
+                                    // upward after it opens reads as a jump.
+                                    alpha = entrance.alpha(0.3f)
                                 }
                                 .onGloballyPositioned {
                                     // The morph needs the capsule's window bounds.
@@ -210,7 +229,7 @@ fun GsRootApp(
                         state = state,
                         actions = actions,
                         padding = gsPagePadding(padding),
-                        darkMix = appearance.darkMix,
+                        darkMix = if (state.isDark) 1f else 0f,
                         entrance = entrance,
                         sweep = sweep,
                         navigation = {
@@ -288,15 +307,14 @@ fun GsRootApp(
                             .navigationBarsPadding()
                             .padding(horizontal = IosPageHorizontalPadding, vertical = 10.dp)
                             .graphicsLayer {
-                                // The controls arrive last of all.
-                                val arrival = entrance.alpha(0.34f)
-                                alpha = arrival
-                                translationY = entrance.rise(0.34f, 10.dp).toPx()
+                                // The controls arrive last of all, in place.
+                                alpha = entrance.alpha(0.34f)
                             },
                     ) {
                         GsBottomControls(
                             state = state,
                             overflow = overflow,
+                            themeSwitch = themeSwitch,
                             onToggleAppearance = toggleAppearance,
                         )
                     }
@@ -343,6 +361,10 @@ fun GsRootApp(
                 }
 
                 GsSweepOverlay(state = sweep)
+
+                // The appearance switch: the old window stays on top until
+                // the new one has been cut out of it.
+                GsThemeMask(themeSwitch)
             }
         }
     }

@@ -5,7 +5,6 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -20,15 +19,13 @@ import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.LayoutDirection
 
-/** The plain arithmetic between two numbers. */
-private fun mix(from: Float, to: Float, t: Float): Float = from + (to - from) * t
-
 /**
  * The wallpaper the glass reads from.
  *
  * Liquid glass only shows itself when something with structure sits behind
- * it, so the stage is a quiet field of large soft blooms over a system
- * background, finished with a faint vignette that keeps the edges calm.
+ * it, so the stage is a deep single colour with one soft light above the
+ * top edge and a vignette that keeps the edges calm.  There are no blooms:
+ * a tool about the device should not look like a festival behind the glass.
  *
  * The field is painted once, into two pictures: one for the light appearance
  * and one for the dark one.  From then on the wallpaper is two image draws and
@@ -77,58 +74,43 @@ private fun stageImage(width: Int, height: Int, dark: Float, density: Density): 
     return bitmap
 }
 
-/** The whole field: the system background, four blooms, and a vignette. */
+/**
+ * The whole field: one deep colour, one light, and a vignette.
+ *
+ * The light sits above the top edge, so every sheet of glass catches a
+ * gradient and has a direction without a picture being painted behind it.
+ * The vignette keeps the corners from glowing, which is what makes a dark
+ * window look deep instead of merely black.
+ */
 private fun DrawScope.drawStage(dark: Float) {
-    drawRect(lerp(Color(0xFFF2F2F7), Color(0xFF050506), dark))
-    bloom(0.82f, Color(0xFF7FA8FF), mix(0.42f, 0.26f, dark), 0.5f, Alignment.TopStart)
-    bloom(0.70f, Color(0xFFFFC4A8), mix(0.36f, 0.20f, dark), -0.5f, Alignment.BottomEnd)
-    bloom(0.54f, Color(0xFFA8E6C8), mix(0.30f, 0.15f, dark), 0.5f, Alignment.CenterEnd)
-    bloom(0.46f, Color(0xFFC7B6FF), mix(0.28f, 0.17f, dark), -0.5f, Alignment.BottomStart)
-    val radius = size.maxDimension * 0.75f
+    val top = lerp(Color(0xFFEFEDE7), Color(0xFF0B1118), dark)
+    val bottom = lerp(Color(0xFFE2DFD7), Color(0xFF03060A), dark)
+    drawRect(Brush.verticalGradient(listOf(top, bottom)))
+    val lightCenter = Offset(size.width * 0.5f, -size.height * 0.08f)
+    val lightRadius = size.maxDimension * 0.85f
+    drawCircle(
+        brush = Brush.radialGradient(
+            colors = listOf(
+                Color.White.copy(alpha = lerp(0.06f, 0.045f, dark)),
+                Color.Transparent,
+            ),
+            center = lightCenter,
+            radius = lightRadius,
+        ),
+        radius = lightRadius,
+        center = lightCenter,
+    )
+    val vignette = size.maxDimension * 0.78f
     drawCircle(
         brush = Brush.radialGradient(
             colors = listOf(
                 Color.Transparent,
-                Color.Black.copy(alpha = mix(0.07f, 0.38f, dark)),
+                Color.Black.copy(alpha = lerp(0.04f, 0.5f, dark)),
             ),
             center = center,
-            radius = radius,
+            radius = vignette,
         ),
-        radius = radius,
-        center = center,
-    )
-}
-
-/**
- * One soft bloom, resting where it was drawn.
- *
- * The bloom takes [fraction] of the field, sits against [anchor], and leans
- * [drift] to one side.  Nothing about it moves: a wallpaper that drifts has
- * to redraw the whole screen on every frame, and the screen is the layer the
- * glass samples.
- */
-private fun DrawScope.bloom(
-    fraction: Float,
-    color: Color,
-    alpha: Float,
-    drift: Float,
-    anchor: Alignment,
-) {
-    val space = IntSize(size.width.toInt(), size.height.toInt())
-    val box = IntSize((size.width * fraction).toInt(), (size.height * fraction).toInt())
-    val topLeft = anchor.align(box, space, LayoutDirection.Ltr)
-    val radius = minOf(box.width, box.height) / 2f * (1f + drift * 0.07f)
-    val center = Offset(
-        x = topLeft.x + box.width / 2f + drift * 28f,
-        y = topLeft.y + box.height / 2f + drift * 18f,
-    )
-    drawCircle(
-        brush = Brush.radialGradient(
-            colors = listOf(color.copy(alpha = alpha), Color.Transparent),
-            center = center,
-            radius = radius,
-        ),
-        radius = radius,
+        radius = vignette,
         center = center,
     )
 }
