@@ -179,7 +179,9 @@ fun GsRootApp(
                 }
 
                 val sheet = state.sheet
-                if (sheet != null) {
+                if (sheet == GsSheet.DevicePick) {
+                    DeviceRailPanel(state = state, actions = actions)
+                } else if (sheet != null) {
                     GsGlassPane(
                         title = sheetTitle(state),
                         onDismiss = { actions.closeSheet() },
@@ -190,7 +192,7 @@ fun GsRootApp(
                             GsSheet.Log -> LogSheet(state = state)
                             GsSheet.Risk -> RiskSheet(state = state, actions = actions)
                             GsSheet.Supported -> SupportedSheet(state = state, actions = actions)
-                            GsSheet.DevicePick -> DevicePickerSheet(state = state, actions = actions)
+                            GsSheet.DevicePick -> Unit
                             GsSheet.Licenses -> LicenseSheet()
                         }
                     }
