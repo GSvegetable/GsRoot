@@ -131,6 +131,11 @@ internal fun SettingsTab(
                     detail = "${state.deviceProfile} · ${state.payloadVersion.label}",
                 )
                 GlasmioListRow(
+                    title = "支持设备",
+                    detail = state.supportSummary,
+                    onClick = { actions.openSupported() },
+                )
+                GlasmioListRow(
                     title = "查看版本更新",
                     detail = "比较目录中的最新构建",
                     onClick = { actions.checkVersionUpdate() },

@@ -189,6 +189,7 @@ fun GsRootApp(
                             GsSheet.Terminal -> TerminalSheet(state = state, actions = actions)
                             GsSheet.Log -> LogSheet(state = state)
                             GsSheet.Risk -> RiskSheet(state = state, actions = actions)
+                            GsSheet.Supported -> SupportedSheet(state = state, actions = actions)
                         }
                     }
                 }
@@ -255,5 +256,6 @@ private fun sheetTitle(state: GsRootUiState): String = when (state.sheet) {
     GsSheet.Terminal -> "Root 终端"
     GsSheet.Log -> "实时日志"
     GsSheet.Risk -> "执行范围"
+    GsSheet.Supported -> "支持设备"
     null -> ""
 }

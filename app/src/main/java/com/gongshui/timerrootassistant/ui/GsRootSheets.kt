@@ -29,6 +29,8 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.gongshui.timerrootassistant.root.GsSupportCatalogue
+import com.gongshui.timerrootassistant.root.GsSupportLevel
 import com.kyant.capsule.ContinuousRoundedRectangle
 import io.github.neoruaa.glasmio.core.GlasmioTheme
 import io.github.neoruaa.glasmio.core.IosTypography
@@ -38,6 +40,7 @@ import io.github.neoruaa.glasmio.ui.GlasmioGroupedList
 import io.github.neoruaa.glasmio.ui.GlasmioGroupedTableFooter
 import io.github.neoruaa.glasmio.ui.GlasmioIconButton
 import io.github.neoruaa.glasmio.ui.GlasmioListRow
+import io.github.neoruaa.glasmio.ui.GlasmioSectionTitle
 import io.github.neoruaa.glasmio.ui.GlasmioTextField
 
 private data class StepContent(
@@ -240,6 +243,53 @@ internal fun LogSheet(state: GsRootUiState) {
             .padding(bottom = 28.dp),
     ) {
         MonoBlock(text = state.terminalText.ifBlank { "等待输出…" }, maxHeight = 420.dp)
+    }
+}
+
+/** What the app knows about this device, and about the devices it does not run yet. */
+@Composable
+internal fun SupportedSheet(state: GsRootUiState, actions: GsRootActions) {
+    val colors = GlasmioTheme.colors
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .heightIn(max = 520.dp)
+            .verticalScroll(rememberScrollState())
+            .padding(horizontal = 20.dp)
+            .padding(bottom = 28.dp),
+    ) {
+        GlasmioSectionTitle("当前设备")
+        GlasmioGroupedList(Modifier.fillMaxWidth()) {
+            GlasmioListRow(title = "型号", detail = state.deviceModel, showTopSeparator = false)
+            GlasmioListRow(title = "内核", detail = state.deviceKernel)
+            GlasmioListRow(title = "支持状态", detail = state.currentSupport)
+        }
+
+        GsSupportLevel.entries.forEach { level ->
+            val rows = GsSupportCatalogue.entries.filter { it.level == level }
+            if (rows.isEmpty()) return@forEach
+            Spacer(Modifier.height(22.dp))
+            GlasmioSectionTitle("${level.label}（${rows.size}）")
+            GlasmioGroupedList(Modifier.fillMaxWidth()) {
+                rows.forEachIndexed { index, entry ->
+                    GlasmioListRow(
+                        title = entry.device + (entry.build?.let { build -> " · " + build } ?: ""),
+                        subtitle = entry.family + " · " + entry.license +
+                            if (entry.bundled) " · 已内置" else " · 未内置",
+                        detail = if (entry.bundled) "可执行" else "未内置",
+                        onClick = { actions.openLink(entry.source) },
+                        showTopSeparator = index != 0,
+                    )
+                }
+            }
+        }
+
+        Spacer(Modifier.height(18.dp))
+        Text(
+            text = "只有“已验证 + 已内置”的档案可以在 App 内执行；实验性档案需要先接入 payload 并实测。",
+            style = IosTypography.caption1,
+            color = colors.secondaryContent,
+        )
     }
 }
 

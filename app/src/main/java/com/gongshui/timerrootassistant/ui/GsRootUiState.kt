@@ -25,7 +25,7 @@ enum class GsTab(val label: String, val title: String) {
 }
 
 /** Sheets that sit above the tab content. */
-enum class GsSheet { Step, Terminal, Log, Risk }
+enum class GsSheet { Step, Terminal, Log, Risk, Supported }
 
 enum class Appearance(val label: String) {
     System("跟随系统"),
@@ -68,6 +68,14 @@ data class GsRootUiState(
     val deviceProfile: String = "未适配",
     /** How many builds that profile carries. */
     val supportedChains: Int = 0,
+    /** The model the support catalogue is answering for. */
+    val deviceModel: String = "",
+    /** The kernel line read from the device. */
+    val deviceKernel: String = "",
+    /** A short count of the catalogue, for the settings row. */
+    val supportSummary: String = "",
+    /** The evidence level of this device, or 未收录. */
+    val currentSupport: String = "未收录",
     val pairingPort: String = "",
     val pairingCode: String = "",
     val connectPort: String = "",
@@ -113,6 +121,8 @@ interface GsRootActions {
     fun openTerminal() {}
     fun openLog() {}
     fun openRisk() {}
+    fun openSupported() {}
+    fun openLink(url: String) {}
     fun openWirelessSettings() {}
     fun pair() {}
     fun startService() {}

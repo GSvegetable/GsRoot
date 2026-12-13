@@ -4,6 +4,7 @@ import android.Manifest
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
+import android.net.Uri
 import android.content.res.Configuration
 import android.content.pm.PackageManager
 import android.graphics.Bitmap
@@ -37,6 +38,8 @@ import com.gongshui.timerrootassistant.adb.AdbServerStarter
 import com.gongshui.timerrootassistant.adb.PreferenceAdbKeyStore
 import com.gongshui.timerrootassistant.root.GsDeviceCatalogue
 import com.gongshui.timerrootassistant.root.GsDeviceProfile
+import com.gongshui.timerrootassistant.root.GsSupportCatalogue
+import com.gongshui.timerrootassistant.root.GsSupportEntry
 import com.gongshui.timerrootassistant.root.GsPayloadCatalogue
 import com.gongshui.timerrootassistant.root.label
 import com.gongshui.timerrootassistant.root.GsPayloadVersion
@@ -98,6 +101,8 @@ class MainActivity : ComponentActivity(), GsRootActions {
     private var deviceFacts by mutableStateOf<List<Pair<String, String>>>(emptyList())
     /** The profile the current device matched, if any. */
     private var deviceProfile by mutableStateOf<GsDeviceProfile?>(null)
+    /** The support catalogue entry for this device, if it is known. */
+    private var supportEntry by mutableStateOf<GsSupportEntry?>(null)
     private var adbPort by mutableStateOf<Int?>(null)
     private var shizukuStatus by mutableStateOf("无线配对：尚未检测")
 
@@ -180,6 +185,13 @@ class MainActivity : ComponentActivity(), GsRootActions {
             kernel = System.getProperty("os.version").orEmpty(),
         )
         rootController.setDeviceProfile(deviceProfile)
+        supportEntry = GsSupportCatalogue.match(
+            model = Build.MODEL,
+            device = Build.DEVICE,
+            fingerprint = Build.FINGERPRINT,
+            buildId = Build.ID,
+            kernel = System.getProperty("os.version").orEmpty(),
+        )
         val storedPayload = getSharedPreferences(PREFS_NAME, MODE_PRIVATE)
             .getInt("payload_version", GsPayloadCatalogue.VERIFIED_ID)
         val resolvedPayload = deviceProfile?.versions?.firstOrNull { it.id == storedPayload }
@@ -222,6 +234,10 @@ class MainActivity : ComponentActivity(), GsRootActions {
                     deviceFacts = deviceFacts,
                     deviceProfile = deviceProfile?.name ?: "未适配",
                     supportedChains = deviceProfile?.versions?.size ?: 0,
+                    deviceModel = Build.MODEL,
+                    deviceKernel = System.getProperty("os.version").orEmpty(),
+                    supportSummary = GsSupportCatalogue.summary(),
+                    currentSupport = supportEntry?.let { "${it.level.label} · ${it.family}" } ?: "未收录",
                     pairingPort = pairingPort,
                     pairingCode = pairingCode,
                     connectPort = connectPort,
@@ -416,6 +432,14 @@ class MainActivity : ComponentActivity(), GsRootActions {
         sheet = null
     }
 
+    override fun openSupported() {
+        sheet = GsSheet.Supported
+    }
+
+    override fun openLink(url: String) {
+        runCatching { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url))) }
+    }
+
     override fun openTerminal() {
         sheet = GsSheet.Terminal
     }
@@ -600,7 +624,14 @@ class MainActivity : ComponentActivity(), GsRootActions {
     override fun startRoot() {
         val profile = deviceProfile
         if (profile == null) {
-            showToast("当前设备未适配，暂时没有可用的链")
+            val known = supportEntry
+            showToast(
+                if (known != null) {
+                    "该机型已收录（${known.level.label}），但 payload 尚未内置"
+                } else {
+                    "当前设备未收录，暂时没有可用的链"
+                },
+            )
             return
         }
         if (rootController.rootReady) {
