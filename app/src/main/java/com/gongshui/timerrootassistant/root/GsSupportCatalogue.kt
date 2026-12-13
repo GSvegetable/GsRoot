@@ -109,7 +109,6 @@ object GsSupportCatalogue {
         GhostTarget(
             device = "REDMI K80",
             kernel = "6.1.138-android14-11-g965475777129-mi",
-            aliases = listOf("24117RK2CC"),
         ),
         GhostTarget(
             device = "REDMI K80 Pro",
