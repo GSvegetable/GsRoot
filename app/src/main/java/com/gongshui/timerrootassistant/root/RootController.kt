@@ -318,6 +318,7 @@ class RootController(private val context: Context) {
         val handshakeOk = when (version.mode) {
             GsPayloadMode.Protocol -> target.output.contains("protocol=${RootPayload.APP_PROTOCOL}")
             GsPayloadMode.Upstream -> target.output.isNotBlank() && !failure.containsMatchIn(target.output)
+            GsPayloadMode.KernelProfile -> target.output.isNotBlank()
         }
         if (target.exitCode != 0 || !handshakeOk || selfcheckFailed) {
             fail(
