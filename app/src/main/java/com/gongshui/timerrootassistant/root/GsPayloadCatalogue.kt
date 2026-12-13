@@ -27,9 +27,11 @@ data class GsPayloadVersion(
     val confAsset: String?,
     /** md5 of that profile. */
     val confMd5: String?,
+    /** The file name the payload takes on the device. */
+    val binary: String = "timer_vivo$id",
 ) {
     /** The file name the payload takes on the device. */
-    val binaryName: String get() = "timer_vivo$id"
+    val binaryName: String get() = binary
 }
 
 /** How far a build got on the device. */
@@ -44,13 +46,20 @@ enum class GsPayloadStatus {
     Built,
 }
 
-/** The two command lines the TimerRoot line uses. */
+/** The command lines the app can drive. */
 enum class GsPayloadMode {
     /** The in-house line: it reads a kernel profile and speaks the app handshake. */
     Protocol,
 
     /** The upstream line: the kernel profile is built into the binary. */
     Upstream,
+
+    /**
+     * The upstream LSPrivilege CLI: one binary and a kernel profile binary
+     * chosen by the exact `uname -r`.  The root script is patched to start
+     * the app's command channel before any manager late-load step.
+     */
+    KernelProfile,
 }
 
 /**
@@ -492,7 +501,9 @@ object GsPayloadCatalogue {
 
     /** The build with the given id, or the verified one. */
     fun byId(id: Int): GsPayloadVersion =
-        versions.firstOrNull { it.id == id } ?: default
+        versions.firstOrNull { it.id == id }
+            ?: GsGhostLockCatalogue.version.takeIf { it.id == id }
+            ?: default
 }
 
 /** The label the interface shows for a build's status. */
@@ -508,4 +519,5 @@ val GsPayloadMode.label: String
     get() = when (this) {
         GsPayloadMode.Protocol -> "专用配置 · 协议执行"
         GsPayloadMode.Upstream -> "内置配置 · 标准执行"
+        GsPayloadMode.KernelProfile -> "内核 profile · 标准执行"
     }

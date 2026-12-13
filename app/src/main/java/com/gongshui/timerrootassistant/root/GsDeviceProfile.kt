@@ -53,9 +53,9 @@ data class GsDeviceProfile(
 /**
  * Every profile this build knows.
  *
- * There is one profile today.  The list is the extension point: a new device
- * arrives with its own payloads, its own kernel lines and its own note, and
- * nothing in [com.gongshui.timerrootassistant.root.RootController] changes.
+ * Two families today: the in-house vivo chain, and the GhostLock kernel
+ * profiles whose payload is bundled.  The list is the extension point: a new
+ * device arrives with its own payloads, its own kernel lines and its own note.
  */
 object GsDeviceCatalogue {
 
@@ -68,11 +68,34 @@ object GsDeviceCatalogue {
         versions = GsPayloadCatalogue.versions,
     )
 
-    val profiles: List<GsDeviceProfile> = listOf(iqooPad2)
+    /**
+     * GhostLock through the LSPrivilege CLI.
+     *
+     * The kernel list is the profile table itself: a device is inside this
+     * profile only when its exact `uname -r` has a bundled offset profile.
+     */
+    val ghostLock = GsDeviceProfile(
+        id = "ghostlock",
+        name = "GhostLock · LSPrivilege",
+        models = GsGhostLockCatalogue.profiles.flatMap { it.devices }.distinct(),
+        kernels = GsGhostLockCatalogue.releases,
+        note = "CVE-2026-43499；按 uname -r 选择内置 profile，root 后由 bootstrap 建立命令通道。",
+        versions = listOf(GsGhostLockCatalogue.version),
+    )
+
+    val profiles: List<GsDeviceProfile> = listOf(iqooPad2, ghostLock)
 
     fun byId(id: String): GsDeviceProfile? = profiles.firstOrNull { it.id == id }
 
-    /** The first profile whose identity and kernel both match. */
+    /**
+     * The first profile whose identity and kernel both match.
+     *
+     * The GhostLock profile falls back to the kernel alone: its unit of
+     * support is the exact build, and vendors put model codes rather than
+     * marketing names in `ro.product.model`.  A kernel without a bundled
+     * profile still returns null, so the fallback never widens the set of
+     * kernels the app will run.
+     */
     fun match(
         model: String,
         device: String,
@@ -81,5 +104,5 @@ object GsDeviceCatalogue {
         kernel: String,
     ): GsDeviceProfile? = profiles.firstOrNull {
         it.matches(model, device, product, fingerprint, kernel)
-    }
+    } ?: ghostLock.takeIf { GsGhostLockCatalogue.byKernel(kernel) != null }
 }

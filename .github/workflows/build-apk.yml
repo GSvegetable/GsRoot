@@ -10,6 +10,7 @@ on:
       - "adbpairing/**"
       - "scripts/**"
       - "third_party/Shizuku"
+      - "third_party/lsprivilege/**"
       - ".gitmodules"
       - "build.gradle.kts"
       - "settings.gradle.kts"
@@ -62,6 +63,17 @@ jobs:
       - name: Install Android SDK packages
         run: |
           sdkmanager "platform-tools" "platforms;android-37.1" "build-tools;37.0.0" "build-tools;36.0.0" "ndk;29.0.13113456" "cmake;3.31.0"
+
+      - name: Build LSPrivilege payload
+        shell: bash
+        run: |
+          set -euo pipefail
+          SDK_ROOT="${ANDROID_SDK_ROOT:-$ANDROID_HOME}"
+          NDK_ROOT="$SDK_ROOT/ndk/29.0.13113456"
+          test -d "$NDK_ROOT"
+          make -C third_party/lsprivilege/src lsprivilege NDK_ROOT="$NDK_ROOT" API=35
+          install -m 644 third_party/lsprivilege/build/native/lsprivilege app/src/main/assets/payload/lsprivilege
+          test -s app/src/main/assets/payload/lsprivilege
 
       - name: Set up Gradle 9.9.3
         uses: gradle/actions/setup-gradle@v4

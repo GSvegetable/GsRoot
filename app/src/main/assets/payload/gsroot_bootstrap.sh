@@ -29,10 +29,14 @@ done < "$D/in"
 GSROOT_READER
 
 chmod 755 "$D/reader.sh" 2>/dev/null
+id > "$D/proof" 2>/dev/null
+chmod 666 "$D/proof" 2>/dev/null
 if mkfifo "$D/in" 2>/dev/null; then
   chmod 666 "$D/in" 2>/dev/null
   ( sleep 86400 > "$D/in" ) >/dev/null 2>&1 &
   nohup sh "$D/reader.sh" >/dev/null 2>&1 &
+  echo ready > "$D/ready" 2>/dev/null
+  chmod 666 "$D/ready" 2>/dev/null
   echo "GSROOT_CHANNEL_READY $D/in -> $D/out"
 else
   echo "GSROOT_CHANNEL_FAILED"

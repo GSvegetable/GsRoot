@@ -286,7 +286,7 @@ internal fun SupportedSheet(state: GsRootUiState, actions: GsRootActions) {
 
         Spacer(Modifier.height(18.dp))
         Text(
-            text = "只有“已验证 + 已内置”的档案可以在 App 内执行；实验性档案需要先接入 payload 并实测。",
+            text = "“已内置”的档案可以在 App 内执行；“未内置”的只是登记了上游支持状态，执行链还没有打进这个 APK。",
             style = IosTypography.caption1,
             color = colors.secondaryContent,
         )

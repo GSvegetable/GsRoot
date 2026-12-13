@@ -231,6 +231,7 @@ private val GsVersionGroups: List<GsVersionGroup> =
             title = when (mode) {
                 GsPayloadMode.Protocol -> "自有链"
                 GsPayloadMode.Upstream -> "上游实现"
+                GsPayloadMode.KernelProfile -> "内核 profile"
             },
             subtitle = "${versions.first().label} – ${versions.last().label} · ${versions.size} 个构建",
             versions = versions,

@@ -214,6 +214,10 @@ class RootController(private val context: Context) {
 
     private fun runFlow(port: Int) {
         currentPort = port
+        if (deviceProfile?.id == GsDeviceCatalogue.ghostLock.id) {
+            runGhostLockFlow(port)
+            return
+        }
         appendReport("GsRoot Root 流程")
         appendReport("时间：${java.text.SimpleDateFormat("yyyy-MM-dd HH:mm:ss Z", java.util.Locale.US).format(java.util.Date())}")
         val profile = deviceProfile
@@ -373,16 +377,143 @@ class RootController(private val context: Context) {
         }
     }
 
+    /**
+     * The GhostLock flow: one upstream binary, one profile chosen by the exact
+     * kernel string, and the patched root script that starts the app's channel.
+     *
+     * The chain runs as the ADB shell user, the way the upstream CLI expects,
+     * so the app never depends on being able to run kernel code in its own
+     * process.  Success is not guessed from a log line: the bootstrap writes
+     * `rootsh/ready` and `rootsh/proof` only from the root child, and the
+     * proof is the `id` output of that child.
+     */
+    private fun runGhostLockFlow(port: Int) {
+        val profile = deviceProfile ?: run {
+            fail("不受支持", "当前设备未匹配任何设备档案。已停止，未执行任何特权操作。")
+            return
+        }
+        val version = GsGhostLockCatalogue.version
+        appendReport("GsRoot · GhostLock（LSPrivilege）")
+        appendReport("时间：${java.text.SimpleDateFormat("yyyy-MM-dd HH:mm:ss Z", java.util.Locale.US).format(java.util.Date())}")
+        appendReport("载荷：${version.asset}")
+        appendReport("")
+
+        setPhase(Phase.CHECK, "环境自检", "正在通过无线调试读取设备身份。")
+        val shell = openDeployShell(port)
+
+        val kernel = lastValue(shell.run("uname -r"))
+        val model = lastValue(shell.run("getprop ro.product.model"))
+        val deviceProp = lastValue(shell.run("getprop ro.product.device"))
+        val fingerprint = lastValue(shell.run("getprop ro.build.fingerprint"))
+        val uid = lastValue(shell.run("id -u"))
+        val enforcing = lastValue(shell.run("getenforce 2>/dev/null || echo unknown"))
+
+        appendReport("[设备]")
+        appendReport("型号：$model")
+        appendReport("代号：$deviceProp")
+        appendReport("内核：$kernel")
+        appendReport("ADB shell uid：$uid")
+        appendReport("SELinux：$enforcing")
+        appendReport("")
+
+        if (uid.trim() != "2000") {
+            fail("环境不符合要求", "无线调试通道非 ADB Shell（uid 2000）。已停止。")
+            return
+        }
+        // The exact kernel is the gate.  A marketing model name is not: the
+        // same build ships on several phones, and vendors put codes in
+        // ro.product.model, so requiring the name would reject a device whose
+        // offsets are literally in the package.
+        val kernelProfile = GsGhostLockCatalogue.byKernel(kernel)
+        if (kernelProfile == null) {
+            fail("内核未内置", "当前内核 $kernel 没有内置 profile。已停止，未执行利用。")
+            return
+        }
+
+        setPhase(Phase.DEPLOY, "部署载荷", "推送 lsprivilege 与 ${kernelProfile.release} 的 profile。")
+        shell.run("rm -rf ${RootPayload.CHANNEL_DIR} ${RootPayload.REMOTE_DIR}/.lsprivilege_root.sh ${RootPayload.REMOTE_DIR}/lsprivilege ${RootPayload.REMOTE_DIR}/profile.bin")
+        pushAsset(shell, version.asset, "${RootPayload.REMOTE_DIR}/lsprivilege", RootPayload.BINARY_MODE)
+        pushAsset(shell, kernelProfile.asset, "${RootPayload.REMOTE_DIR}/profile.bin", RootPayload.TEXT_MODE)
+        pushAsset(shell, RootPayload.BOOTSTRAP_ASSET, "${RootPayload.REMOTE_DIR}/gsroot_bootstrap.sh", RootPayload.TEXT_MODE)
+        appendReport("[部署]")
+        appendReport("lsprivilege：${version.asset}")
+        appendReport("profile：${kernelProfile.asset}")
+        appendReport("")
+
+        setPhase(Phase.EXPLOIT, "正在执行利用链", "lsprivilege 运行中。成功后由 bootstrap 建立 root 通道。")
+        val key = AdbKey(
+            PreferenceAdbKeyStore(context.getSharedPreferences(KEY_PREFS, Context.MODE_PRIVATE)),
+            KEY_ALIAS,
+        )
+        val command = "cd ${RootPayload.REMOTE_DIR} && ./lsprivilege --load-prebuilt-profile ${RootPayload.REMOTE_DIR}/profile.bin"
+        val session = AdbShellSession("127.0.0.1", port, key, command)
+        exploitSession = session
+        val exploit = RemoteShell(session)
+        exploitShell = exploit
+        exploit.onText = { text -> post { appendTerminal(text) } }
+        session.start(object : AdbShellSession.Listener {
+            override fun onOpened() {
+                post {
+                    sessionLive = true
+                    appendTerminal("[gsroot] GhostLock 会话已建立。\n")
+                }
+            }
+
+            override fun onOutput(data: ByteArray) {
+                exploit.onOutput(data)
+            }
+
+            override fun onClosed(reason: String) {
+                post {
+                    sessionLive = false
+                    appendTerminal("\n[gsroot] 利用会话结束：$reason\n")
+                }
+            }
+        })
+
+        // The root child writes these two files and nothing else does.  A
+        // timeout here means the chain did not reach uid 0, not that it is slow.
+        val deadline = System.currentTimeMillis() + 240_000
+        var ready = false
+        while (System.currentTimeMillis() < deadline) {
+            val marker = lastValue(shell.run("cat ${RootPayload.CHANNEL_DIR}/ready 2>/dev/null"))
+            if (marker.contains("ready")) {
+                ready = true
+                break
+            }
+            Thread.sleep(1000)
+        }
+        if (!ready) {
+            fail("未完成", "GhostLock 未在 240 秒内建立 root 通道。已停止，未执行其它操作。")
+            return
+        }
+
+        val proof = shell.run("cat ${RootPayload.CHANNEL_DIR}/proof 2>/dev/null").output.trim()
+        appendReport("[结果]")
+        appendReport("root 通道已建立。")
+        if (proof.isNotBlank()) appendReport(proof)
+        appendTerminal("\n[gsroot] root 通道已建立（$kernel）。\n")
+        post {
+            rootReady = true
+            phase = Phase.ROOTED
+            phaseTitle = "已获得 Root"
+            phaseDetail = "root 通道已建立，可在终端执行 root 命令。内存态，重启即失效。"
+            busy = false
+        }
+    }
+
     /** The read only probe every build understands. */
     private fun probeCommand(version: GsPayloadVersion): String = when (version.mode) {
         GsPayloadMode.Protocol -> payloadCommand(version, "target")
         GsPayloadMode.Upstream -> payloadCommand(version, "build")
+        GsPayloadMode.KernelProfile -> ""
     }
 
     /** The read only self check every build understands. */
     private fun selfcheckCommand(version: GsPayloadVersion): String = when (version.mode) {
         GsPayloadMode.Protocol -> payloadCommand(version, "selfcheck")
         GsPayloadMode.Upstream -> payloadCommand(version, "build")
+        GsPayloadMode.KernelProfile -> ""
     }
 
     /** The interactive root session. */
@@ -390,6 +521,7 @@ class RootController(private val context: Context) {
         GsPayloadMode.Protocol ->
             "--conf ${RootPayload.CONF_NAME} --protocol ${RootPayload.APP_PROTOCOL} shell"
         GsPayloadMode.Upstream -> "shell"
+        GsPayloadMode.KernelProfile -> ""
     }
 
     private fun payloadCommand(version: GsPayloadVersion, verb: String): String {
@@ -398,6 +530,7 @@ class RootController(private val context: Context) {
             GsPayloadMode.Protocol ->
                 "$binary --conf ${RootPayload.REMOTE_DIR}/${RootPayload.CONF_NAME} --protocol ${RootPayload.APP_PROTOCOL} $verb"
             GsPayloadMode.Upstream -> "$binary $verb"
+            GsPayloadMode.KernelProfile -> ""
         }
     }
 
@@ -406,6 +539,7 @@ class RootController(private val context: Context) {
         get() = when (payloadVersion.mode) {
             GsPayloadMode.Protocol -> listOf("ROOT_SHELL_OK", "child confirmed uid=0")
             GsPayloadMode.Upstream -> listOf("uid=0(root)", "ROOT_SHELL_OK")
+            GsPayloadMode.KernelProfile -> listOf("GSROOT_CHANNEL_READY", "child is root!")
         }
 
     private fun openDeployShell(port: Int): RemoteShell {
@@ -558,7 +692,10 @@ class RootController(private val context: Context) {
             phaseDetail = "root shell 已建立，可以直接执行 root 命令。root 是内存态的，重启即失效。"
             appendReport("[结果]")
             appendReport("已取得 uid 0 shell。")
-            if (!bootstrapSent) {
+            // The GhostLock root script starts the channel itself, before the
+            // manager late-load; sending the bootstrap again would be a second
+            // reader on the same FIFO.
+            if (!bootstrapSent && payloadVersion.mode != GsPayloadMode.KernelProfile) {
                 bootstrapSent = true
                 main.postDelayed({ sendBootstrap() }, 1500)
             }

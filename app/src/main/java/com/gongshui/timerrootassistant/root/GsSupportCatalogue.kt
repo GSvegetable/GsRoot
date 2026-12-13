@@ -54,10 +54,9 @@ data class GsSupportEntry(
  * which is the only thing a kernel exploit can safely match on.
  *
  * The Xiaomi / REDMI / POCO / OnePlus rows below use LSPrivilege's exact
- * kernel strings (snapshot 2026-12-07).  A row is listed because upstream has
- * a profile for that kernel; it is not bundled here, so the app shows it as
- * known but not executable.  The three vivo rows the user asked about have no
- * public profile yet, and say so.
+ * kernel strings (snapshot 2026-12-07) and ship that kernel's profile in the
+ * APK.  The three vivo rows the user asked about have no public profile yet,
+ * so they stay listed but not runnable.
  */
 object GsSupportCatalogue {
 
@@ -221,10 +220,10 @@ object GsSupportCatalogue {
                     alsoKernels = target.also,
                     aliases = target.aliases,
                     level = GsSupportLevel.Community,
-                    bundled = false,
+                    bundled = true,
                     source = LS_PRIVILEGE,
                     license = "Apache-2.0",
-                    note = "上游 profile 已收录该内核（按 uname -r 精确匹配）；本 App 已登记，执行链尚未内置。",
+                    note = "执行链已内置：LSPrivilege + 该内核的 profile，按 uname -r 精确匹配。",
                 ),
             )
         }
