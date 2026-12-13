@@ -19,6 +19,9 @@ import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.LayoutDirection
 
+/** The plain arithmetic between two numbers. */
+private fun mix(from: Float, to: Float, t: Float): Float = from + (to - from) * t
+
 /**
  * The wallpaper the glass reads from.
  *
@@ -91,7 +94,7 @@ private fun DrawScope.drawStage(dark: Float) {
     drawCircle(
         brush = Brush.radialGradient(
             colors = listOf(
-                Color.White.copy(alpha = lerp(0.06f, 0.045f, dark)),
+                Color.White.copy(alpha = mix(0.06f, 0.045f, dark)),
                 Color.Transparent,
             ),
             center = lightCenter,
@@ -105,7 +108,7 @@ private fun DrawScope.drawStage(dark: Float) {
         brush = Brush.radialGradient(
             colors = listOf(
                 Color.Transparent,
-                Color.Black.copy(alpha = lerp(0.04f, 0.5f, dark)),
+                Color.Black.copy(alpha = mix(0.04f, 0.5f, dark)),
             ),
             center = center,
             radius = vignette,
