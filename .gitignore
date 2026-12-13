@@ -33,3 +33,6 @@ app/src/main/assets/payload/timer_vivo*
 ci*.log
 
 .work/
+
+app/src/main/assets/payload/kernel-core
+app/src/main/assets/payload/lsprivilege

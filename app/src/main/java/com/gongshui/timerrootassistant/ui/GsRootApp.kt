@@ -191,6 +191,7 @@ fun GsRootApp(
                             GsSheet.Risk -> RiskSheet(state = state, actions = actions)
                             GsSheet.Supported -> SupportedSheet(state = state, actions = actions)
                             GsSheet.DevicePick -> DevicePickerSheet(state = state, actions = actions)
+                            GsSheet.Licenses -> LicenseSheet()
                         }
                     }
                 }
@@ -259,5 +260,6 @@ private fun sheetTitle(state: GsRootUiState): String = when (state.sheet) {
     GsSheet.Risk -> "执行范围"
     GsSheet.Supported -> "支持设备"
     GsSheet.DevicePick -> "选择设备"
+    GsSheet.Licenses -> "开源许可"
     null -> ""
 }

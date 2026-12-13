@@ -242,14 +242,16 @@ class MainActivity : ComponentActivity(), GsRootActions {
                     terminalText = rootController.terminalText,
                     reportText = reportText,
                     deviceFacts = deviceFacts,
-                    deviceProfile = deviceProfile?.name ?: "未适配",
+                    deviceProfile = deviceProfile?.let { profile ->
+                        GsDeviceChoices.byId(selectedDeviceId)?.let { profile.name + " · " + it.name } ?: profile.name
+                    } ?: "未适配",
                     supportedChains = deviceProfile?.versions?.size ?: 0,
                     deviceModel = Build.MODEL,
                     deviceKernel = System.getProperty("os.version").orEmpty(),
                     supportSummary = GsSupportCatalogue.summary(),
                     currentSupport = supportEntry?.let { "${it.level.label} · ${it.family}" }
                         ?: GsGhostLockCatalogue.byKernel(System.getProperty("os.version").orEmpty())
-                            ?.let { "社区验证 · GhostLock · " + it.devices.joinToString(" / ") }
+                            ?.let { "已内置 · 内核链 · " + it.devices.joinToString(" / ") }
                         ?: "未收录",
                     selectedDeviceId = selectedDeviceId,
                     deviceAuto = selectedDeviceId == null,
@@ -453,6 +455,10 @@ class MainActivity : ComponentActivity(), GsRootActions {
 
     override fun openDevicePicker() {
         sheet = GsSheet.DevicePick
+    }
+
+    override fun openLicenses() {
+        sheet = GsSheet.Licenses
     }
 
     override fun selectDevice(id: String?) {

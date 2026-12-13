@@ -1,19 +1,9 @@
-package com.gongshui.timerrootassistant.root
-
 /**
- * The kernel profiles bundled from LSPosed/LSPrivilege (Apache-2.0).
+ * 内核档案表。
  *
- * The payload is one arm64 binary; the offsets are not.  A profile is chosen
- * by the exact uname -r string and passed to the binary with
- * --load-prebuilt-profile, because an offset table built for one build is
- * wrong for another build of the same phone, let alone another phone.
- *
- * Every profile of the upstream release ships in this APK (84 builds, snapshot
- * 2026-12-07).  The device names below are copied from upstream's
- * docs/kernel_profiles/SUPPORTED_DEVICES.md; a row that lists several phones
- * under one build is split into one name each, so the picker can show the
- * phones a user actually owns.  A phone whose kernel is in this table runs even
- * when no row names it: the flow matches on uname -r, never on a model name.
+ * 一款内核一份偏移档案，按 uname -r 精确匹配后交给内核链执行。档案由
+ * LSPosed/LSPrivilege（Apache-2.0）的 release 导出，内核链二进制由本项目
+ * 的 CI 编译，两者都随 APK 分发。
  */
 object GsGhostLockCatalogue {
 
@@ -432,14 +422,14 @@ object GsGhostLockCatalogue {
     /** The single build the sidebar shows for this chain. */
     val version = GsPayloadVersion(
         id = 1,
-        label = "LSPrivilege",
-        note = "CVE-2026-43499 · 84 个内核 profile，按 uname -r 选",
+        label = "内核链",
+        note = "CVE-2026-43499 · 84 个内置内核档案",
         status = GsPayloadStatus.Built,
         mode = GsPayloadMode.KernelProfile,
-        asset = "payload/lsprivilege",
+        asset = "payload/kernel-core",
         md5 = "",
         confAsset = null,
         confMd5 = null,
-        binary = "lsprivilege",
+        binary = "kernel-core",
     )
 }

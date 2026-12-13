@@ -1,62 +1,8 @@
-package com.gongshui.timerrootassistant.root
-
-/** How much evidence stands behind a support entry. */
-enum class GsSupportLevel(val label: String) {
-    /** Verified on hardware by the project that ships the chain. */
-    Verified("已验证"),
-
-    /** Several independent users report success on the same build. */
-    Community("社区验证"),
-
-    /** The chain builds, but no hardware result is recorded. */
-    Experimental("实验性"),
-
-    /** A documented method outside this app (PC, fastboot, boot patch). */
-    External("外部方案"),
-}
-
 /**
- * One row of the support catalogue.
+ * 支持目录：App 知道哪些设备、能执行哪些、缺什么。
  *
- * The catalogue is the honest answer to "which devices can this app root?":
- * a device is only executable when its exact build, kernel and bundled payload
- * all line up.  A row can be known and still not bundled; that is shown, not
- * hidden behind a wildcard.
- */
-data class GsSupportEntry(
-    val family: String,
-    val device: String,
-    val build: String? = null,
-    val kernel: String? = null,
-    /** Other kernels the same device has shipped with, when upstream lists more. */
-    val alsoKernels: List<String> = emptyList(),
-    val aliases: List<String> = emptyList(),
-    val level: GsSupportLevel,
-    /** The payload is inside this APK and can run from the app. */
-    val bundled: Boolean,
-    val source: String,
-    val license: String,
-    val note: String = "",
-) {
-    /** Every kernel string this row stands for. */
-    val kernels: List<String>
-        get() = listOfNotNull(kernel) + alsoKernels
-}
-
-/**
- * The support catalogue: what the app knows, what it can run, and where the
- * evidence came from.
- *
- * GhostLock rows come from two upstreams.  xyxdaily/pixel-ksu-root-cve
- * (Apache-2.0) maps 18 Pixel models / 19 builds to five offset payloads and
- * records panther as hardware-verified.  LSPosed/LSPrivilege (Apache-2.0) is
- * the broader kernel-profile list: 94 builds, keyed by the exact `uname -r`,
- * which is the only thing a kernel exploit can safely match on.
- *
- * Every profile of the LSPrivilege release (snapshot 2026-12-07, 84 builds)
- * ships in the APK, so the GhostLock rows are the devices that release names.
- * The vivo and Samsung rows the user asked about have no public profile yet,
- * so they stay listed but not runnable.
+ * 一个设备只有在“内核串精确命中内置档案”时才算可执行；机型名只用于显示和
+ * 手动选择。缺档案的机型单列，不当作支持。
  */
 object GsSupportCatalogue {
 
@@ -104,7 +50,7 @@ object GsSupportCatalogue {
             .groupBy({ it.first }, { it.second })
             .map { (device, kernels) ->
                 GsSupportEntry(
-                    family = "GhostLock · LSPrivilege",
+                    family = "内核链",
                     device = device,
                     kernel = kernels.first(),
                     alsoKernels = kernels.drop(1),
@@ -113,7 +59,7 @@ object GsSupportCatalogue {
                     bundled = true,
                     source = LS_PRIVILEGE,
                     license = "Apache-2.0",
-                    note = "执行链已内置：LSPrivilege + 该内核的 profile，按 uname -r 精确匹配。",
+                    note = "内核链与内核档案均已内置，按 uname -r 精确匹配。",
                 )
             }
 
@@ -134,94 +80,94 @@ object GsSupportCatalogue {
         UncoveredTarget(
             device = "OnePlus Ace 6T",
             familyKernel = "6.12.38",
-            note = "上游只收录 OnePlus 15T 的 6.12.38；Ace 6T 即使家族号相同也没有对应 profile，需要设备上的完整 uname -r。",
+            note = "现有档案只有 OnePlus 15T 的 6.12.38；Ace 6T 即使家族号相同也没有对应 profile，需要设备上的完整 uname -r。",
         ),
         UncoveredTarget(
             device = "iQOO Neo 11",
             familyKernel = "6.6.89",
-            note = "公开 profile 表未收录该机型；6.6.89 / 6.6.127 只是内核家族，需要设备上的完整 uname -r。",
+            note = "暂无该内核档案；6.6.89 / 6.6.127 只是内核家族，需要设备上的完整 uname -r。",
         ),
         UncoveredTarget(
             device = "iQOO Z10 Turbo Pro",
             familyKernel = "6.6.89",
-            note = "公开 profile 表未收录该机型；6.6.89 只是内核家族，需要设备上的完整 uname -r。",
+            note = "暂无该内核档案；6.6.89 只是内核家族，需要设备上的完整 uname -r。",
         ),
         UncoveredTarget(
             device = "vivo X200 Ultra",
             familyKernel = "6.6.127",
-            note = "公开 profile 表只收录了 X200 Pro（6.6.30）；X200 Ultra 的 6.6.127 尚未有 profile。",
+            note = "现有档案只有 X200 Pro（6.6.30）；X200 Ultra 的 6.6.127 尚未有 profile。",
         ),
         UncoveredTarget(
             device = "iQOO 13（6.6.127）",
             familyKernel = "6.6.127",
-            note = "已收录 6.6.89 的 iQOO 13；国行 6.6.127 固件未收录，需要完整 uname -r。",
+            note = "已有 6.6.89 的 iQOO 13；国行 6.6.127 固件暂无档案，需要完整 uname -r。",
         ),
         UncoveredTarget(
             device = "iQOO Z9 5G",
             familyKernel = "5.15.178",
-            note = "公开 profile 表未收录；需要设备上的完整 uname -r。",
+            note = "暂无该内核档案；需要设备上的完整 uname -r。",
         ),
         UncoveredTarget(
             device = "iQOO Neo9S Pro+",
             familyKernel = "6.1.172",
-            note = "公开 profile 表未收录；需要设备上的完整 uname -r。",
+            note = "暂无该内核档案；需要设备上的完整 uname -r。",
         ),
         UncoveredTarget(
             device = "iQOO Neo10 Pro+",
             familyKernel = "6.1",
-            note = "公开 profile 表未收录；6.1.x 只是内核家族，需要完整 uname -r。",
+            note = "暂无该内核档案；6.1.x 只是内核家族，需要完整 uname -r。",
         ),
         UncoveredTarget(
             device = "vivo X200",
             familyKernel = "6.6.89",
-            note = "表内只收录 X200 Pro（6.6.30）；X200 的 6.6.89 未收录。",
+            note = "现有档案只有 X200 Pro（6.6.30）；X200 的 6.6.89 暂无档案。",
         ),
         UncoveredTarget(
             device = "vivo X200 Pro（6.6.89）",
             familyKernel = "6.6.89",
-            note = "已收录 6.6.30 的 X200 Pro；6.6.89 固件未收录。",
+            note = "已有 6.6.30 的 X200 Pro；6.6.89 固件暂无档案。",
         ),
         UncoveredTarget(
             device = "vivo X Fold3 Pro",
             familyKernel = "6.1.124",
-            note = "公开 profile 表未收录；需要设备上的完整 uname -r。",
+            note = "暂无该内核档案；需要设备上的完整 uname -r。",
         ),
         UncoveredTarget(
             device = "Samsung Galaxy S24 Ultra",
             familyKernel = "6.1.145",
-            note = "公开 profile 表未收录三星机型。",
+            note = "暂无三星机型的内核档案。",
         ),
         UncoveredTarget(
             device = "Samsung Galaxy S24+",
             familyKernel = "6.1.157",
-            note = "公开 profile 表未收录三星机型。",
+            note = "暂无三星机型的内核档案。",
         ),
         UncoveredTarget(
             device = "Samsung Galaxy S25 Ultra",
             familyKernel = "6.6.98",
-            note = "公开 profile 表未收录三星机型。",
+            note = "暂无三星机型的内核档案。",
         ),
         UncoveredTarget(
             device = "Samsung Galaxy S25 / S25+ / S25 Edge",
             familyKernel = "6.6.98",
-            note = "公开 profile 表未收录三星机型。",
+            note = "暂无三星机型的内核档案。",
         ),
         UncoveredTarget(
             device = "Samsung Galaxy A56 5G",
             familyKernel = "6.6.102",
-            note = "公开 profile 表未收录三星机型。",
+            note = "暂无三星机型的内核档案。",
         ),
         UncoveredTarget(
             device = "Samsung Galaxy A36 5G",
             familyKernel = "6.6.46",
-            note = "公开 profile 表未收录三星机型。",
+            note = "暂无三星机型的内核档案。",
         ),
     )
 
     val entries: List<GsSupportEntry> = buildList {
         add(
             GsSupportEntry(
-                family = "Vivo TimerRoot",
+                family = "本机链",
                 device = "iQOO Pad 2",
                 kernel = "6.1.172-android14-11-maybe-dirty",
                 aliases = listOf("iPA2453", "DPD2345", "iQOO Pad2"),
@@ -236,7 +182,7 @@ object GsSupportCatalogue {
         uncoveredTargets.forEach { target ->
             add(
                 GsSupportEntry(
-                    family = "GhostLock · 待收录",
+                    family = "内核链",
                     device = target.device,
                     kernel = target.familyKernel,
                     level = GsSupportLevel.Experimental,
@@ -251,7 +197,7 @@ object GsSupportCatalogue {
             val verified = target.codename == "panther" && target.build == "CP2A.260705.006"
             add(
                 GsSupportEntry(
-                    family = "GhostLock",
+                    family = "Pixel",
                     device = target.codename,
                     build = target.build,
                     kernel = target.kernel,
@@ -260,16 +206,16 @@ object GsSupportCatalogue {
                     source = "https://github.com/xyxdaily/pixel-ksu-root-cve",
                     license = "Apache-2.0",
                     note = if (verified) {
-                        "上游在 panther 实机验证；payload 组 ${target.payload}。"
+                        "panther 实机验证；payload 组 ${target.payload}。"
                     } else {
-                        "上游仅构建验证；需要先接入 payload 并实测。"
+                        "仅构建验证；需要先接入 payload 并实测。"
                     },
                 ),
             )
         }
         add(
             GsSupportEntry(
-                family = "KSU late-load",
+                family = "PC 工具",
                 device = "Redmi K70 Pro (manet)",
                 aliases = listOf("manet"),
                 level = GsSupportLevel.External,
@@ -281,7 +227,7 @@ object GsSupportCatalogue {
         )
         add(
             GsSupportEntry(
-                family = "Boot 修补",
+                family = "PC 工具",
                 device = "通用（需解锁 BL）",
                 level = GsSupportLevel.External,
                 bundled = false,

@@ -136,6 +136,11 @@ internal fun SettingsTab(
                     onClick = { actions.openSupported() },
                 )
                 GlasmioListRow(
+                    title = "开源许可",
+                    detail = "第三方组件",
+                    onClick = { actions.openLicenses() },
+                )
+                GlasmioListRow(
                     title = "查看版本更新",
                     detail = "比较目录中的最新构建",
                     onClick = { actions.checkVersionUpdate() },

@@ -388,7 +388,7 @@ class RootController(private val context: Context) {
     }
 
     /**
-     * The GhostLock flow: one upstream binary, one profile chosen by the exact
+     * The kernel-chain flow: one bundled binary, one profile chosen by the exact
      * kernel string, and the patched root script that starts the app's channel.
      *
      * The chain runs as the ADB shell user, the way the upstream CLI expects,
@@ -403,7 +403,7 @@ class RootController(private val context: Context) {
             return
         }
         val version = GsGhostLockCatalogue.version
-        appendReport("GsRoot · GhostLock（LSPrivilege）")
+        appendReport("GsRoot · 内核链")
         appendReport("时间：${java.text.SimpleDateFormat("yyyy-MM-dd HH:mm:ss Z", java.util.Locale.US).format(java.util.Date())}")
         appendReport("载荷：${version.asset}")
         appendReport("")
@@ -440,22 +440,22 @@ class RootController(private val context: Context) {
             return
         }
 
-        setPhase(Phase.DEPLOY, "部署载荷", "推送 lsprivilege 与 ${kernelProfile.release} 的 profile。")
-        shell.run("rm -rf ${RootPayload.CHANNEL_DIR} ${RootPayload.REMOTE_DIR}/.lsprivilege_root.sh ${RootPayload.REMOTE_DIR}/lsprivilege ${RootPayload.REMOTE_DIR}/profile.bin")
-        pushAsset(shell, version.asset, "${RootPayload.REMOTE_DIR}/lsprivilege", RootPayload.BINARY_MODE)
+        setPhase(Phase.DEPLOY, "部署载荷", "推送内核链与 ${kernelProfile.release} 的内核档案。")
+        shell.run("rm -rf ${RootPayload.CHANNEL_DIR} ${RootPayload.REMOTE_DIR}/.lsprivilege_root.sh ${RootPayload.REMOTE_DIR}/kernel-core ${RootPayload.REMOTE_DIR}/profile.bin")
+        pushAsset(shell, version.asset, "${RootPayload.REMOTE_DIR}/kernel-core", RootPayload.BINARY_MODE)
         pushAsset(shell, kernelProfile.asset, "${RootPayload.REMOTE_DIR}/profile.bin", RootPayload.TEXT_MODE)
         pushAsset(shell, RootPayload.BOOTSTRAP_ASSET, "${RootPayload.REMOTE_DIR}/gsroot_bootstrap.sh", RootPayload.TEXT_MODE)
         appendReport("[部署]")
-        appendReport("lsprivilege：${version.asset}")
+        appendReport("内核链：${version.asset}")
         appendReport("profile：${kernelProfile.asset}")
         appendReport("")
 
-        setPhase(Phase.EXPLOIT, "正在执行利用链", "lsprivilege 运行中。成功后由 bootstrap 建立 root 通道。")
+        setPhase(Phase.EXPLOIT, "正在执行利用链", "内核链运行中。成功后由 bootstrap 建立 root 通道。")
         val key = AdbKey(
             PreferenceAdbKeyStore(context.getSharedPreferences(KEY_PREFS, Context.MODE_PRIVATE)),
             KEY_ALIAS,
         )
-        val command = "cd ${RootPayload.REMOTE_DIR} && ./lsprivilege --load-prebuilt-profile ${RootPayload.REMOTE_DIR}/profile.bin"
+        val command = "cd ${RootPayload.REMOTE_DIR} && ./kernel-core --load-prebuilt-profile ${RootPayload.REMOTE_DIR}/profile.bin"
         val session = AdbShellSession("127.0.0.1", port, key, command)
         exploitSession = session
         val exploit = RemoteShell(session)
@@ -465,7 +465,7 @@ class RootController(private val context: Context) {
             override fun onOpened() {
                 post {
                     sessionLive = true
-                    appendTerminal("[gsroot] GhostLock 会话已建立。\n")
+                    appendTerminal("[gsroot] 内核链会话已建立。\n")
                 }
             }
 
@@ -494,7 +494,7 @@ class RootController(private val context: Context) {
             Thread.sleep(1000)
         }
         if (!ready) {
-            fail("未完成", "GhostLock 未在 240 秒内建立 root 通道。已停止，未执行其它操作。")
+            fail("未完成", "内核链未在 240 秒内建立 root 通道。已停止，未执行其它操作。")
             return
         }
 

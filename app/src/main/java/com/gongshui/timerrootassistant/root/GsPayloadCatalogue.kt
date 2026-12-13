@@ -55,7 +55,7 @@ enum class GsPayloadMode {
     Upstream,
 
     /**
-     * The upstream LSPrivilege CLI: one binary and a kernel profile binary
+     * The kernel-chain CLI: one binary and a kernel profile binary
      * chosen by the exact `uname -r`.  The root script is patched to start
      * the app's command channel before any manager late-load step.
      */
@@ -255,7 +255,7 @@ object GsPayloadCatalogue {
     GsPayloadVersion(
         id = 28,
         label = "v28",
-        note = "改用上游 TimerRoot 实现",
+        note = "改用兼容实现",
         status = GsPayloadStatus.Built,
         mode = GsPayloadMode.Upstream,
         asset = "payload/timer_vivo28",
@@ -266,7 +266,7 @@ object GsPayloadCatalogue {
     GsPayloadVersion(
         id = 29,
         label = "v29",
-        note = "上游实现 + 特权任务钩子",
+        note = "兼容实现 + 特权任务钩子",
         status = GsPayloadStatus.Tested,
         mode = GsPayloadMode.Upstream,
         asset = "payload/timer_vivo29",
@@ -486,7 +486,7 @@ object GsPayloadCatalogue {
     GsPayloadVersion(
         id = 49,
         label = "v49",
-        note = "上游实现的最新修订",
+        note = "兼容实现的最新修订",
         status = GsPayloadStatus.Built,
         mode = GsPayloadMode.Upstream,
         asset = "payload/timer_vivo49",

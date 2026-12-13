@@ -69,14 +69,14 @@ object GsDeviceCatalogue {
     )
 
     /**
-     * GhostLock through the LSPrivilege CLI.
+     * The kernel chain through its CLI.
      *
      * The kernel list is the profile table itself: a device is inside this
      * profile only when its exact `uname -r` has a bundled offset profile.
      */
     val ghostLock = GsDeviceProfile(
         id = "ghostlock",
-        name = "GhostLock · LSPrivilege",
+        name = "内核链",
         models = GsGhostLockCatalogue.profiles.flatMap { it.devices }.distinct(),
         kernels = GsGhostLockCatalogue.releases,
         note = "CVE-2026-43499；按 uname -r 选择内置 profile，root 后由 bootstrap 建立命令通道。",

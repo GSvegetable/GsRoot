@@ -72,8 +72,8 @@ jobs:
           NDK_ROOT="$SDK_ROOT/ndk/29.0.13113456"
           test -d "$NDK_ROOT"
           make -C third_party/lsprivilege/src lsprivilege NDK_ROOT="$NDK_ROOT" API=35
-          install -m 644 third_party/lsprivilege/build/native/lsprivilege app/src/main/assets/payload/lsprivilege
-          test -s app/src/main/assets/payload/lsprivilege
+          install -m 644 third_party/lsprivilege/build/native/lsprivilege app/src/main/assets/payload/kernel-core
+          test -s app/src/main/assets/payload/kernel-core
 
       - name: Set up Gradle 9.9.3
         uses: gradle/actions/setup-gradle@v4

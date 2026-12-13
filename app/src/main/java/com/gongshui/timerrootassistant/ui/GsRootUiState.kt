@@ -25,7 +25,7 @@ enum class GsTab(val label: String, val title: String) {
 }
 
 /** Sheets that sit above the tab content. */
-enum class GsSheet { Step, Terminal, Log, Risk, Supported, DevicePick }
+enum class GsSheet { Step, Terminal, Log, Risk, Supported, DevicePick, Licenses }
 
 enum class Appearance(val label: String) {
     System("跟随系统"),
@@ -127,6 +127,7 @@ interface GsRootActions {
     fun openRisk() {}
     fun openSupported() {}
     fun openDevicePicker() {}
+    fun openLicenses() {}
     fun selectDevice(id: String?) {}
     fun openLink(url: String) {}
     fun openWirelessSettings() {}

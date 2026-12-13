@@ -101,7 +101,7 @@ object GsDeviceChoices {
         titles.forEach { title ->
             add(
                 Group(
-                    title = "GhostLock · " + title,
+                    title = "内核链 · " + title,
                     choices = byBrand.getValue(title).sortedBy { it.name },
                 ),
             )

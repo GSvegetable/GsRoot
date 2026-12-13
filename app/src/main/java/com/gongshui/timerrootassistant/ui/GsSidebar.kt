@@ -230,10 +230,10 @@ private val GsVersionGroups: List<GsVersionGroup> =
         GsVersionGroup(
             title = when (mode) {
                 GsPayloadMode.Protocol -> "自有链"
-                GsPayloadMode.Upstream -> "上游实现"
-                GsPayloadMode.KernelProfile -> "内核 profile"
+                GsPayloadMode.Upstream -> "兼容实现"
+                GsPayloadMode.KernelProfile -> "内核链"
             },
-            subtitle = "${versions.first().label} – ${versions.last().label} · ${versions.size} 个构建",
+            subtitle = if (versions.size == 1) "1 个构建" else "${versions.first().label} – ${versions.last().label} · ${versions.size} 个构建",
             versions = versions,
         )
     }

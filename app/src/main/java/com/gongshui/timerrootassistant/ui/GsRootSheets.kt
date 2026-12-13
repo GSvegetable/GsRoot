@@ -327,10 +327,9 @@ internal fun SupportedSheet(state: GsRootUiState, actions: GsRootActions) {
                 rows.forEachIndexed { index, entry ->
                     GlasmioListRow(
                         title = entry.device + (entry.build?.let { build -> " · " + build } ?: ""),
-                        subtitle = entry.family + " · " + entry.license +
+                        subtitle = entry.family +
                             if (entry.bundled) " · 已内置" else " · 未内置",
                         detail = if (entry.bundled) "可执行" else "未内置",
-                        onClick = { actions.openLink(entry.source) },
                         showTopSeparator = index != 0,
                     )
                 }
@@ -339,7 +338,7 @@ internal fun SupportedSheet(state: GsRootUiState, actions: GsRootActions) {
 
         Spacer(Modifier.height(18.dp))
         Text(
-            text = "“已内置”的档案可以在 App 内执行；“未内置”的只是登记了上游支持状态，执行链还没有打进这个 APK。执行只看内核：uname -r 命中内置 profile 即可，机型名不参与放行。",
+            text = "已内置的档案可以在 App 内执行；未内置的只是登记，执行链还没打进这个 APK。执行只看内核：uname -r 命中即可。",
             style = IosTypography.caption1,
             color = colors.secondaryContent,
         )
