@@ -37,6 +37,7 @@ import com.gongshui.timerrootassistant.adb.AdbPairingClient
 import com.gongshui.timerrootassistant.adb.AdbServerStarter
 import com.gongshui.timerrootassistant.adb.PreferenceAdbKeyStore
 import com.gongshui.timerrootassistant.root.GsDeviceCatalogue
+import com.gongshui.timerrootassistant.root.GsGhostLockCatalogue
 import com.gongshui.timerrootassistant.root.GsDeviceProfile
 import com.gongshui.timerrootassistant.root.GsSupportCatalogue
 import com.gongshui.timerrootassistant.root.GsSupportEntry
@@ -237,7 +238,10 @@ class MainActivity : ComponentActivity(), GsRootActions {
                     deviceModel = Build.MODEL,
                     deviceKernel = System.getProperty("os.version").orEmpty(),
                     supportSummary = GsSupportCatalogue.summary(),
-                    currentSupport = supportEntry?.let { "${it.level.label} · ${it.family}" } ?: "未收录",
+                    currentSupport = supportEntry?.let { "${it.level.label} · ${it.family}" }
+                        ?: GsGhostLockCatalogue.byKernel(System.getProperty("os.version").orEmpty())
+                            ?.let { "社区验证 · GhostLock · " + it.devices.joinToString(" / ") }
+                        ?: "未收录",
                     pairingPort = pairingPort,
                     pairingCode = pairingCode,
                     connectPort = connectPort,
