@@ -108,6 +108,15 @@ class RootController(private val context: Context) {
 
     /** Sends a line to the live root shell. */
     fun sendInput(line: String) {
+        // The GhostLock chain has no interactive shell on its own session: the
+        // exploit binary exits and the root child keeps the FIFO channel.  The
+        // terminal therefore has to go through that channel.
+        if (payloadVersion.mode == GsPayloadMode.KernelProfile) {
+            runRootCommand(line) { output ->
+                appendTerminal("\n\$ \$line\n" + output + "\n")
+            }
+            return
+        }
         val shell = exploitShell ?: return
         executor.execute {
             try {
