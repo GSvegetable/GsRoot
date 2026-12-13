@@ -493,6 +493,17 @@ class RootController(private val context: Context) {
     private fun fail(title: String, message: String) {
         appendReport("[结果]")
         appendReport("失败：$message")
+        // The interface is told at once.  The log of the device is fetched
+        // afterwards, on its own, because a half-open channel can hold that
+        // call for a minute, and the button said "执行中" for that whole
+        // minute.
+        post {
+            phase = Phase.FAILED
+            phaseTitle = title
+            phaseDetail = message
+            busy = false
+        }
+        post { appendTerminal("\n[gsroot] $message\n") }
         val log = try {
             deployShell?.run("tail -40 ${RootPayload.REMOTE_LOG} 2>/dev/null")?.output?.trim().orEmpty()
         } catch (_: Throwable) {
@@ -511,13 +522,6 @@ class RootController(private val context: Context) {
         exploitShell = null
         deploySession = null
         deployShell = null
-        post {
-            phase = Phase.FAILED
-            phaseTitle = title
-            phaseDetail = message
-            busy = false
-        }
-        post { appendTerminal("\n[gsroot] $message\n") }
     }
 
     private fun appendTerminal(text: String) {
