@@ -69,53 +69,77 @@ internal fun GsPageScaffold(
     // The blocks of the page are numbered again for every composition, so
     // they keep their order when the page hands over.
     stagger.restart()
-    Box(modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
-        Column(
-            modifier = Modifier
-                .widthIn(max = 600.dp)
-                .fillMaxSize()
-                .verticalScroll(rememberScrollState())
-                .windowInsetsPadding(WindowInsets.navigationBars)
-                .padding(padding)
-                .padding(bottom = gsPageBottomPadding()),
-        ) {
-            stagger.block {
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(top = GsPageTopGap),
-                ) {
+
+    // The title and the capsule are the page's navigation, not its content.
+    // A capsule that scrolls away is a navigation that disappears as soon as
+    // the page is longer than the window, so on a phone they stand still and
+    // only the text below them scrolls.  A tablet keeps the title scrolling:
+    // its capsule lives in the toolbar and its window is too short to spare
+    // the room.
+    val header: @Composable () -> Unit = {
+        stagger.block {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(top = GsPageTopGap),
+            ) {
+                Text(
+                    text = title,
+                    fontFamily = gsDisplayFont(),
+                    fontWeight = FontWeight.Black,
+                    fontSize = titleSize,
+                    letterSpacing = (-1.2).sp,
+                    // The line height follows the size of the title.  A fixed line
+                    // box would cut the wordmark in half on one page and
+                    // leave the other page loose.
+                    lineHeight = titleSize * 1.18f,
+                    color = colors.content,
+                )
+                if (!subtitle.isNullOrBlank()) {
+                    Spacer(Modifier.height(GsPageSubtitleGap))
                     Text(
-                        text = title,
-                        fontFamily = gsDisplayFont(),
-                        fontWeight = FontWeight.Black,
-                        fontSize = titleSize,
-                        letterSpacing = (-1.2).sp,
-                        // The line height follows the size of the title.  A fixed line
-                        // box would cut the wordmark in half on one page and
-                        // leave the other page loose.
-                        lineHeight = titleSize * 1.18f,
-                        color = colors.content,
+                        text = subtitle,
+                        style = IosTypography.caption1.copy(letterSpacing = 0.4.sp),
+                        color = colors.secondaryContent,
                     )
-                    if (!subtitle.isNullOrBlank()) {
-                        Spacer(Modifier.height(GsPageSubtitleGap))
-                        Text(
-                            text = subtitle,
-                            style = IosTypography.caption1.copy(letterSpacing = 0.4.sp),
-                            color = colors.secondaryContent,
-                        )
-                    }
                 }
             }
-            if (compact) {
-                // The capsule is navigation and not content.  It keeps its
-                // place and its bubble while the page hands over to the next
-                // one, so it is not faded with the text of the page.
-                Spacer(Modifier.height(GsPageCapsuleGap))
-                navigation()
+        }
+        if (compact) {
+            // The capsule keeps its place and its bubble while the page hands
+            // over to the next one, so it is not faded with the text of the
+            // page.
+            Spacer(Modifier.height(GsPageCapsuleGap))
+            navigation()
+        }
+    }
+
+    Box(modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
+        val frame = Modifier
+            .widthIn(max = 600.dp)
+            .fillMaxSize()
+            .windowInsetsPadding(WindowInsets.navigationBars)
+            .padding(padding)
+            .padding(bottom = gsPageBottomPadding())
+        if (compact) {
+            Column(frame) {
+                header()
+                Spacer(Modifier.height(GsPageContentGap))
+                Column(
+                    modifier = Modifier
+                        .weight(1f)
+                        .fillMaxWidth()
+                        .verticalScroll(rememberScrollState()),
+                ) {
+                    content()
+                }
             }
-            Spacer(Modifier.height(GsPageContentGap))
-            content()
+        } else {
+            Column(frame.verticalScroll(rememberScrollState())) {
+                header()
+                Spacer(Modifier.height(GsPageContentGap))
+                content()
+            }
         }
     }
 }
