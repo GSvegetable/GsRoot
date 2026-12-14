@@ -46,11 +46,6 @@ fun DeviceTab(
                 .padding(padding)
                 .padding(bottom = gsPageBottomPadding()),
         ) {
-            Text(
-                text = "只读信息，来自系统公开属性。",
-                style = IosTypography.subheadline,
-                color = colors.secondaryContent,
-            )
             Spacer(Modifier.height(22.dp))
 
             GlasmioSectionTitle("硬件")

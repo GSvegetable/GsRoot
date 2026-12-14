@@ -9,8 +9,6 @@ import androidx.compose.animation.scaleOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
-import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
@@ -38,9 +36,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
@@ -183,8 +179,6 @@ private fun BrandLockup(state: GsRootUiState) {
         modifier = Modifier.fillMaxWidth(),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        BrandSeal()
-        Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f)) {
             Text(
                 text = "GsRoot",
@@ -199,32 +193,6 @@ private fun BrandLockup(state: GsRootUiState) {
         }
         Spacer(Modifier.width(8.dp))
         VersionBadge(version = state.payloadVersion)
-    }
-}
-
-/** The launcher mark inside two hairline rings. */
-@Composable
-private fun BrandSeal() {
-    val colors = GlasmioTheme.colors
-    Box(Modifier.size(44.dp), contentAlignment = Alignment.Center) {
-        Canvas(Modifier.fillMaxSize()) {
-            val hair = 1.dp.toPx()
-            drawCircle(
-                color = colors.accent.copy(alpha = 0.55f),
-                radius = size.minDimension / 2 - hair,
-                style = Stroke(hair),
-            )
-            drawCircle(
-                color = colors.accent.copy(alpha = 0.25f),
-                radius = size.minDimension / 2 - 4.dp.toPx(),
-                style = Stroke(hair * 0.7f),
-            )
-        }
-        Image(
-            painter = painterResource(R.drawable.ic_launcher_foreground),
-            contentDescription = null,
-            modifier = Modifier.size(26.dp).clip(CircleShape),
-        )
     }
 }
 
