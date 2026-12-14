@@ -381,10 +381,18 @@ private fun TertiaryAction(
     actions: GsRootActions,
 ) {
     val colors = GlasmioTheme.colors
-    val (label, onClick) = when {
-        state.running -> "实时日志" to { actions.openLog() }
-        state.rootReady || state.failed -> "完整日志" to { actions.openLog() }
-        else -> "执行范围" to { actions.openRisk() }
+    val label: String
+    val onClick: () -> Unit
+    when {
+        state.running -> {
+            label = "实时日志"
+            onClick = { actions.openLog() }
+        }
+        state.rootReady || state.failed -> {
+            label = "完整日志"
+            onClick = { actions.openLog() }
+        }
+        else -> return
     }
     Text(
         text = label,

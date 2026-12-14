@@ -190,7 +190,6 @@ fun GsRootApp(
                             GsSheet.Step -> StepSheet(state = state, actions = actions)
                             GsSheet.Terminal -> TerminalSheet(state = state, actions = actions)
                             GsSheet.Log -> LogSheet(state = state)
-                            GsSheet.Risk -> RiskSheet(state = state, actions = actions)
                             GsSheet.Supported -> SupportedSheet(state = state, actions = actions)
                             GsSheet.DevicePick -> Unit
                             GsSheet.Licenses -> LicenseSheet()

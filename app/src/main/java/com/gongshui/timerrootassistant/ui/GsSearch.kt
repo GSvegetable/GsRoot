@@ -17,7 +17,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
@@ -42,7 +42,9 @@ import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.gongshui.timerrootassistant.root.GsDeviceChoices
 import com.gongshui.timerrootassistant.root.GsPayloadCatalogue
+import com.gongshui.timerrootassistant.root.GsSupportCatalogue
 import com.gongshui.timerrootassistant.root.label
 import com.kyant.capsule.ContinuousRoundedRectangle
 import com.kyant.shapes.Capsule
@@ -102,24 +104,29 @@ internal fun gsFuzzyScore(query: String, target: String): Int? {
     val haystack = target.lowercase()
     if (haystack.isEmpty()) return null
 
+    if (haystack == needle) return 1000
+    if (haystack.startsWith(needle)) return 900 - (haystack.length - needle.length).coerceAtMost(60)
+
     val whole = haystack.indexOf(needle)
     if (whole >= 0) {
-        // A hit at the front of the word beats one buried in the middle.
-        return 240 - whole + (40 - haystack.length.coerceAtMost(40))
+        // A hit near the front of the word beats one buried in the middle.
+        return 700 - whole.coerceAtMost(60) - (haystack.length - needle.length).coerceAtMost(30)
     }
 
-    var score = 100
+    // The characters in order, with gaps allowed: "p50" finds "Pixel 50".
+    var score = 320
     var at = 0
     var previous = -1
     for (character in needle) {
+        if (character.isWhitespace()) continue
         val found = haystack.indexOf(character, at)
         if (found < 0) return null
-        score += 6
-        if (previous >= 0 && found == previous + 1) score += 10
+        score += 8
+        if (previous >= 0 && found == previous + 1) score += 12
         previous = found
         at = found + 1
     }
-    return score + (40 - haystack.length.coerceAtMost(40))
+    return score - haystack.length.coerceAtMost(60)
 }
 
 /**
@@ -131,17 +138,25 @@ internal fun gsFuzzyScore(query: String, target: String): Int? {
 internal fun gsSearchRank(
     query: String,
     entries: List<GsSearchEntry>,
-    limit: Int = 40,
+    limit: Int = 60,
 ): List<GsSearchEntry> {
-    if (query.isBlank()) return emptyList()
+    // Each word must land somewhere, so a second word narrows the list instead
+    // of widening it: "pixel 内核" keeps only what carries both.
+    val tokens = query.trim().lowercase().split(' ', '\n', '\t', '、', ',')
+        .filter { it.isNotBlank() }
+    if (tokens.isEmpty()) return emptyList()
     return entries
         .mapNotNull { entry ->
-            val score = listOfNotNull(
-                gsFuzzyScore(query, entry.title),
-                gsFuzzyScore(query, entry.detail),
-                gsFuzzyScore(query, entry.keywords),
-            ).maxOrNull() ?: return@mapNotNull null
-            entry to score
+            var total = 0
+            for (token in tokens) {
+                val score = listOfNotNull(
+                    gsFuzzyScore(token, entry.title)?.let { it + 140 },
+                    gsFuzzyScore(token, entry.detail),
+                    gsFuzzyScore(token, entry.keywords),
+                ).maxOrNull() ?: return@mapNotNull null
+                total += score
+            }
+            entry to total
         }
         .sortedByDescending { it.second }
         .take(limit)
@@ -152,7 +167,10 @@ internal fun gsSearchRank(
  * Everything the search can reach.
  *
  * The index is rebuilt only when the page, the armed build or the device
- * facts change, so typing stays cheap.
+ * changes, so typing stays cheap while the list stays wide: the destinations,
+ * the four steps, every build of the catalogue, every device the picker knows,
+ * every device the support list names, the settings, the actions and the facts
+ * this phone publishes.
  */
 @Composable
 internal fun rememberGsSearchIndex(
@@ -162,113 +180,142 @@ internal fun rememberGsSearchIndex(
     state.tab,
     state.payloadVersion,
     state.deviceFacts,
+    state.deviceFactsExtra,
     state.setupStep,
     state.rootReady,
+    state.selectedDeviceId,
+    state.supportSummary,
 ) {
+    fun entry(
+        kind: GsSearchKind,
+        title: String,
+        detail: String = "",
+        keywords: String = "",
+        onPick: () -> Unit = {},
+    ) = GsSearchEntry(kind, title, detail, keywords, onPick)
+
     buildList {
         GsTab.entries.forEach { tab ->
             add(
-                GsSearchEntry(
-                    kind = GsSearchKind.Page,
-                    title = tab.title,
-                    detail = tab.label,
-                    keywords = tab.label,
-                    onPick = { actions.selectTab(tab) },
-                ),
+                entry(GsSearchKind.Page, tab.title, tab.label, "页面 ${tab.label}") {
+                    actions.selectTab(tab)
+                },
             )
         }
+
+        // The four preparation steps, each one opening its own sheet.
+        SetupStep.entries.forEachIndexed { index, step ->
+            add(
+                entry(
+                    GsSearchKind.Setting,
+                    step.title,
+                    "${step.pending} · ${step.action}",
+                    "准备 步骤 ${index + 1} ${step.pending} ${step.action}",
+                ) { actions.openStep(index) },
+            )
+        }
+
+        add(entry(GsSearchKind.Action, "获取 Root", "执行 ${GsPayloadCatalogue.CVE} 利用链", "开始 运行 exploit") { actions.startRoot() })
+        add(entry(GsSearchKind.Action, "打开终端", "uid=0 交互式 shell", "shell 命令 terminal") { actions.openTerminal() })
+        add(entry(GsSearchKind.Action, "实时日志", "利用链的原始输出", "日志 log") { actions.openLog() })
+        add(entry(GsSearchKind.Action, "分享诊断报告", "把当前报告交给其他应用", "分享 报告 report") { actions.shareReport() })
+        add(entry(GsSearchKind.Action, "状态强制刷新", "重新采集设备状态", "刷新 refresh") { actions.forceRefreshState() })
+        add(entry(GsSearchKind.Action, "检查现有 Root 通道", "只读检查，不修改系统", "su 通道 check") { actions.checkRootChannel() })
+        add(entry(GsSearchKind.Action, "重启设备", "结束内存态的临时 Root", "reboot 重启") { actions.rebootDevice() })
+        add(
+            entry(
+                GsSearchKind.Action,
+                "自动匹配设备",
+                "按本机机型与内核识别",
+                "机型 自动 设备 auto",
+            ) { actions.selectDevice(null) },
+        )
+        add(
+            entry(
+                GsSearchKind.Action,
+                "手动选择机型",
+                "从轨道里挑一条链",
+                "设备 机型号 picker",
+            ) { actions.openDevicePicker() },
+        )
+        add(
+            entry(
+                GsSearchKind.Action,
+                "授权查看更多",
+                "读取序列号等系统信息",
+                "权限 设备 详情 permission",
+            ) { actions.requestDeviceDetails() },
+        )
+
+        // Settings, including the version row and the two ways to the author.
+        add(entry(GsSearchKind.Setting, "版本", state.versionName, "版本号 version") { actions.selectTab(GsTab.Settings) })
+        add(entry(GsSearchKind.Setting, "支持设备", state.supportSummary, "机型 名录 support") { actions.openSupported() })
+        add(entry(GsSearchKind.Setting, "开源许可", "第三方组件", "许可 license 开源") { actions.openLicenses() })
+        add(entry(GsSearchKind.Setting, "联系开发者", "Twitter · Telegram", "联系 contact") { actions.selectTab(GsTab.Settings) })
+        add(entry(GsSearchKind.Action, "Twitter", "@gsyxyc", "X 联系 开发者") { actions.openLink("https://x.com/gsyxyc") })
+        add(entry(GsSearchKind.Action, "Telegram", "@gs66gs", "tg 电报 频道 联系 开发者") { actions.openLink("https://t.me/gs66gs") })
+
         GsPayloadCatalogue.versions.forEach { version ->
             add(
-                GsSearchEntry(
-                    kind = GsSearchKind.Version,
-                    title = version.label,
-                    detail = version.note,
-                    keywords = "${version.id} ${version.status.label} ${version.mode.label}",
-                    onPick = { actions.selectPayloadVersion(version) },
-                ),
+                entry(
+                    GsSearchKind.Version,
+                    version.label,
+                    version.note,
+                    "${version.id} ${version.status.label} ${version.mode.label} 载荷 构建",
+                ) { actions.selectPayloadVersion(version) },
             )
         }
-        add(
-            GsSearchEntry(
-                kind = GsSearchKind.Setting,
-                title = "外观",
-                detail = "跟随系统 · 浅色 · 深色",
-                onPick = { actions.selectTab(GsTab.Settings) },
-            ),
-        )
-        add(
-            GsSearchEntry(
-                kind = GsSearchKind.Setting,
-                title = "查看版本更新",
-                detail = "比较目录中的最新构建",
-                onPick = { actions.checkVersionUpdate() },
-            ),
-        )
-        add(
-            GsSearchEntry(
-                kind = GsSearchKind.Setting,
-                title = "状态强制刷新",
-                detail = "重新采集设备状态",
-                onPick = { actions.forceRefreshState() },
-            ),
-        )
-        add(
-            GsSearchEntry(
-                kind = GsSearchKind.Setting,
-                title = "检查现有 Root 通道",
-                detail = "只读检查，不修改系统",
-                onPick = { actions.checkRootChannel() },
-            ),
-        )
-        add(
-            GsSearchEntry(
-                kind = GsSearchKind.Setting,
-                title = "重启设备",
-                detail = "结束内存态的临时 Root",
-                onPick = { actions.rebootDevice() },
-            ),
-        )
-        add(
-            GsSearchEntry(
-                kind = GsSearchKind.Action,
-                title = "打开终端",
-                detail = "uid=0 交互式 shell",
-                onPick = { actions.openTerminal() },
-            ),
-        )
-        add(
-            GsSearchEntry(
-                kind = GsSearchKind.Action,
-                title = "实时日志",
-                detail = "利用链的原始输出",
-                onPick = { actions.openLog() },
-            ),
-        )
-        add(
-            GsSearchEntry(
-                kind = GsSearchKind.Action,
-                title = "执行范围",
-                detail = "运行前的影响说明",
-                onPick = { actions.openRisk() },
-            ),
-        )
-        add(
-            GsSearchEntry(
-                kind = GsSearchKind.Action,
-                title = "获取 Root",
-                detail = "执行 ${GsPayloadCatalogue.CVE} 利用链",
-                onPick = { actions.startRoot() },
-            ),
-        )
-        state.deviceFacts.forEach { fact ->
+
+        // Every device the picker offers, reachable by name, kernel or family.
+        GsDeviceChoices.groups.forEach { group ->
+            group.choices.forEach { choice ->
+                add(
+                    entry(
+                        GsSearchKind.Device,
+                        choice.name,
+                        GsDeviceChoices.kernelShort(choice),
+                        "${group.title} 机型 设备 选择",
+                    ) { actions.selectDevice(choice.id) },
+                )
+            }
+        }
+
+        // The support list names devices that have no build in this package.
+        GsSupportCatalogue.entries.forEach { device ->
             add(
-                GsSearchEntry(
-                    kind = GsSearchKind.Device,
-                    title = fact.first,
-                    detail = fact.second,
-                    onPick = { actions.selectTab(GsTab.Device) },
-                ),
+                entry(
+                    GsSearchKind.Device,
+                    device.device,
+                    "${device.family} · ${device.level.label}",
+                    "${device.build.orEmpty()} 机型 设备 支持",
+                ) { actions.openSupported() },
             )
+        }
+
+        listOf(
+            "内核链核心" to "Apache License 2.0",
+            "Glasmio 界面组件" to "Apache License 2.0",
+            "Metamorphous" to "SIL Open Font License 1.1",
+            "Cinzel Decorative" to "SIL Open Font License 1.1",
+        ).forEach { (name, license) ->
+            add(entry(GsSearchKind.Setting, name, license, "开源 许可 license") { actions.openLicenses() })
+        }
+
+        (state.deviceFacts + state.deviceFactsExtra).forEach { fact ->
+            add(
+                entry(GsSearchKind.Device, fact.first, fact.second, "设备 信息") {
+                    actions.selectTab(GsTab.Device)
+                },
+            )
+        }
+
+        listOf(
+            "身份" to "uid=0(root)",
+            "SELinux" to "permissive",
+            "Capability" to "仅 bounding set",
+            "有效期" to "重启后失效",
+        ).forEach { (name, value) ->
+            add(entry(GsSearchKind.Device, name, value, "root 状态") { actions.selectTab(GsTab.Root) })
         }
     }
 }
@@ -338,7 +385,7 @@ internal fun GsSearchOverlay(
                     Box(Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
                         if (search.query.isEmpty()) {
                             Text(
-                                text = "搜索版本、设置与设备信息",
+                                text = "搜索设备、版本、设置与操作",
                                 style = IosTypography.body,
                                 color = colors.tertiaryContent,
                                 maxLines = 1,
@@ -392,7 +439,7 @@ internal fun GsSearchOverlay(
                         contentPadding = PaddingValues(vertical = 6.dp),
                         modifier = Modifier.fillMaxWidth(),
                     ) {
-                        items(results, key = { it.kind.name + it.title }) { entry ->
+                        itemsIndexed(results) { _, entry ->
                             GsSearchRow(entry = entry, onPick = onPick)
                         }
                     }

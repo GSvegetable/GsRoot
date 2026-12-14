@@ -404,7 +404,7 @@ class MainActivity : ComponentActivity(), GsRootActions {
 
     private fun appVersionName(): String = runCatching {
         packageManager.getPackageInfo(packageName, 0).versionName
-    }.getOrNull() ?: "0.7.4"
+    }.getOrNull() ?: "0.8.0"
 
     private fun appendReportLine(line: String) {
         eventLog.append(line).append('\n')
@@ -544,10 +544,6 @@ class MainActivity : ComponentActivity(), GsRootActions {
 
     override fun openLog() {
         sheet = GsSheet.Log
-    }
-
-    override fun openRisk() {
-        sheet = GsSheet.Risk
     }
 
     // ----------------------------------------------------------- preparation
