@@ -137,8 +137,10 @@ jobs:
           PY
 
       - name: Fetch the CVE-2026-98260 payloads
+        # The payload catalogue lives in a private repository, so the download
+        # needs a token that can read it.
         env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          PAYLOAD_TOKEN: ${{ secrets.PAYLOAD_TOKEN }}
         shell: bash
         run: python3 scripts/fetch_payloads.py
 

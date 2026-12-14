@@ -38,11 +38,14 @@ def catalogue_entries():
 
 def fetch(name, expected):
     """Takes one payload from the first source that serves the expected bytes."""
-    token = os.environ.get("GITHUB_TOKEN", "")
+    # The payload repository stays private, so every source that can read a
+    # private repository gets the token the build keeps in its secrets. The
+    # CDN cannot read private repositories and needs no token.
+    token = os.environ.get("PAYLOAD_TOKEN") or os.environ.get("GITHUB_TOKEN", "")
     for template, headers in SOURCES:
         url = template.format(name=name)
         request_headers = dict(headers)
-        if token and "api.github.com" in url:
+        if token and ("api.github.com" in url or "raw.githubusercontent.com" in url):
             request_headers["Authorization"] = "Bearer " + token
         try:
             request = urllib.request.Request(url, headers=request_headers)
