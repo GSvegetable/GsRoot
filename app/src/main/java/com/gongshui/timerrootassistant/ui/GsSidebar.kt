@@ -75,7 +75,7 @@ internal fun GsSidebar(
             .navigationBarsPadding()
             .padding(horizontal = 10.dp),
     ) {
-        GsSidebarHeader(state = state)
+        GsSidebarHeader()
         LazyColumn(Modifier.weight(1f)) {
             items(GsTab.entries, key = { it.name }) { tab ->
                 GlasmioSidebarRow(
@@ -113,9 +113,8 @@ internal fun GsSidebar(
  * The head of the column: what is being exploited, and which build is armed.
  */
 @Composable
-private fun GsSidebarHeader(state: GsRootUiState) {
+private fun GsSidebarHeader() {
     val colors = GlasmioTheme.colors
-    val version = state.payloadVersion
     Column(
         Modifier
             .fillMaxWidth()
@@ -130,60 +129,7 @@ private fun GsSidebarHeader(state: GsRootUiState) {
             color = colors.content,
             maxLines = 1,
         )
-        Spacer(Modifier.height(4.dp))
-        val support = if (state.supportedChains > 0) {
-            "${state.currentSupport} · ${state.supportedChains} 个构建"
-        } else {
-            state.currentSupport
-        }
-        Text(
-            text = "支持：$support",
-            style = IosTypography.caption1,
-            color = if (state.supportedChains > 0) colors.accent else colors.secondaryContent,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-        )
-        Spacer(Modifier.height(12.dp))
-        Column(
-            Modifier
-                .fillMaxWidth()
-                .clip(RoundedCornerShape(16.dp))
-                .background(colors.content.copy(alpha = 0.055f))
-                .padding(horizontal = 12.dp, vertical = 10.dp),
-        ) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(
-                    text = version.label,
-                    style = IosTypography.headline.copy(fontWeight = FontWeight.Bold),
-                    color = colors.content,
-                    maxLines = 1,
-                )
-                Spacer(Modifier.width(8.dp))
-                Text(
-                    text = version.status.label,
-                    style = IosTypography.caption2,
-                    color = if (version.status == GsPayloadStatus.Verified) {
-                        colors.accent
-                    } else {
-                        colors.secondaryContent
-                    },
-                )
-            }
-            Spacer(Modifier.height(2.dp))
-            Text(
-                text = version.mode.label,
-                style = IosTypography.caption1,
-                color = colors.secondaryContent,
-                maxLines = 1,
-            )
-            Text(
-                text = version.note,
-                style = IosTypography.caption1,
-                color = colors.secondaryContent,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-        }
+        Spacer(Modifier.height(10.dp))
     }
 }
 

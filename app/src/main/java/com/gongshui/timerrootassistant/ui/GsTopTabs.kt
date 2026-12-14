@@ -446,21 +446,13 @@ fun <T> GsTopTabs(
                 }
             }
             if (onSearchClick != null) {
-                // The search action sits at the trailing edge, behind a hairline.
+                // The search action sits at the trailing edge.
                 Box(
                     Modifier
                         .width(with(density) { searchWidthPx.toDp() })
                         .fillMaxHeight(),
                     contentAlignment = Alignment.Center,
                 ) {
-                    Canvas(
-                        Modifier
-                            .fillMaxHeight()
-                            .width(1.dp)
-                            .align(Alignment.CenterStart),
-                    ) {
-                        drawRect(colors.separator)
-                    }
                     Box(
                         Modifier
                             .size(38.dp)

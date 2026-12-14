@@ -161,7 +161,6 @@ fun GsRootApp(
                             state = state,
                             actions = actions,
                             padding = padding,
-                            sweep = sweep,
                         )
                         if (adaptive.sidebarExpanded) {
                             // The column is drawn above this scrim.  A tap on the
@@ -195,6 +194,7 @@ fun GsRootApp(
                             GsSheet.Supported -> SupportedSheet(state = state, actions = actions)
                             GsSheet.DevicePick -> Unit
                             GsSheet.Licenses -> LicenseSheet()
+                            GsSheet.Version -> VersionSheet(state = state, actions = actions)
                         }
                     }
                 }

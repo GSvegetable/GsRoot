@@ -110,6 +110,10 @@ class MainActivity : ComponentActivity(), GsRootActions {
     private var supportEntry by mutableStateOf<GsSupportEntry?>(null)
     private var adbPort by mutableStateOf<Int?>(null)
     private var shizukuStatus by mutableStateOf("无线配对：尚未检测")
+    /** The extra facts the system publishes only to a permitted app. */
+    private var deviceFactsExtra by mutableStateOf<List<Pair<String, String>>>(emptyList())
+    /** True once the user grants the permission that unlocks them. */
+    private var deviceDetailsGranted by mutableStateOf(false)
 
     private val permissionRequestCode = 1001
 
@@ -124,6 +128,13 @@ class MainActivity : ComponentActivity(), GsRootActions {
         ActivityResultContracts.RequestPermission(),
     ) { granted ->
         if (granted) PairingNotification.post(this)
+    }
+
+    /** The system dialog that unlocks the serial and the other guarded facts. */
+    private val deviceDetailPermission = registerForActivityResult(
+        ActivityResultContracts.RequestPermission(),
+    ) {
+        refreshDeviceDetails()
     }
 
     /**
@@ -232,6 +243,7 @@ class MainActivity : ComponentActivity(), GsRootActions {
         Shizuku.addRequestPermissionResultListener(permissionResultListener)
         refreshShizukuStatus()
         runDiagnostics()
+        refreshDeviceDetails()
     }
 
     /** The snapshot the interface draws itself from. */
@@ -252,6 +264,8 @@ class MainActivity : ComponentActivity(), GsRootActions {
         terminalText = rootController.terminalText,
         reportText = reportText,
         deviceFacts = deviceFacts,
+        deviceFactsExtra = deviceFactsExtra,
+        deviceDetailsGranted = deviceDetailsGranted,
         deviceProfile = deviceLabel(),
         supportedChains = deviceProfile?.versions?.size ?: 0,
         deviceModel = Build.MODEL,
@@ -491,6 +505,10 @@ class MainActivity : ComponentActivity(), GsRootActions {
         sheet = GsSheet.Licenses
     }
 
+    override fun openVersion() {
+        sheet = GsSheet.Version
+    }
+
     override fun selectDevice(id: String?) {
         selectedDeviceId = id
         prefs.edit().putString("selected_device", id ?: "").apply()
@@ -695,6 +713,36 @@ class MainActivity : ComponentActivity(), GsRootActions {
         }
     }
 
+    override fun requestDeviceDetails() {
+        if (hasDeviceDetailPermission()) {
+            refreshDeviceDetails()
+            showToast("已读取更详细的信息")
+            return
+        }
+        deviceDetailPermission.launch(Manifest.permission.READ_PHONE_STATE)
+    }
+
+    private fun hasDeviceDetailPermission(): Boolean =
+        checkSelfPermission(Manifest.permission.READ_PHONE_STATE) == PackageManager.PERMISSION_GRANTED
+
+    /** Reads the guarded facts, and forgets them again without the grant. */
+    private fun refreshDeviceDetails() {
+        deviceDetailsGranted = hasDeviceDetailPermission()
+        deviceFactsExtra = if (!deviceDetailsGranted) {
+            emptyList()
+        } else {
+            listOf(
+                "序列号" to runCatching { Build.getSerial() }.getOrNull().orEmpty()
+                    .ifBlank { "不可用" },
+                "芯片" to listOf(Build.SOC_MANUFACTURER, Build.SOC_MODEL)
+                    .filter { it.isNotBlank() }
+                    .joinToString(" ")
+                    .ifBlank { "不可用" },
+                "架构" to Build.SUPPORTED_ABIS.joinToString(", "),
+            )
+        }
+    }
+
     // ------------------------------------------------------------- root flow
 
     override fun startRoot() {
@@ -822,6 +870,7 @@ class MainActivity : ComponentActivity(), GsRootActions {
     override fun forceRefreshState() {
         runDiagnostics()
         refreshShizukuStatus()
+        refreshDeviceDetails()
         // The wave is the feedback; the note lands once the wave has passed.
         toastHandler.postDelayed({ showToast("状态已刷新") }, 760)
     }

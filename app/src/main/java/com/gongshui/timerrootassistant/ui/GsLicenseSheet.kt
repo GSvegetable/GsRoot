@@ -31,7 +31,7 @@ internal fun LicenseSheet() {
             .padding(bottom = 28.dp),
     ) {
         Text(
-            text = "GsRoot 使用的开源组件。许可全文随安装包分发，见 assets/licenses/。",
+            text = "GsRoot 使用的开源组件。",
             style = IosTypography.subheadline,
             color = colors.secondaryContent,
         )

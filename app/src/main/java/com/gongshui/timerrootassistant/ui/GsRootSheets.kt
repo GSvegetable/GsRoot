@@ -30,8 +30,10 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.gongshui.timerrootassistant.root.GsDeviceChoices
+import com.gongshui.timerrootassistant.root.GsPayloadCatalogue
 import com.gongshui.timerrootassistant.root.GsSupportCatalogue
 import com.gongshui.timerrootassistant.root.GsSupportLevel
+import com.gongshui.timerrootassistant.root.label
 import com.kyant.capsule.ContinuousRoundedRectangle
 import io.github.neoruaa.glasmio.core.GlasmioTheme
 import io.github.neoruaa.glasmio.core.IosTypography
@@ -361,6 +363,53 @@ internal fun RiskSheet(state: GsRootUiState, actions: GsRootActions) {
             GlasmioListRow(title = "失败后果", detail = "需重启清理，勿连续执行")
         }
         GlasmioGroupedTableFooter("本应用不修改分区、boot 镜像或启动设置。")
+    }
+}
+
+/** The app's own version, and the answers that hang off it. */
+@Composable
+internal fun VersionSheet(state: GsRootUiState, actions: GsRootActions) {
+    val colors = GlasmioTheme.colors
+    val latest = GsPayloadCatalogue.versions.lastOrNull()
+    val status = when {
+        latest == null -> "目录中没有可用的构建"
+        latest.id == state.payloadVersion.id -> "已是最新构建（${latest.label}）"
+        else -> "目录中有更新的构建 ${latest.label}"
+    }
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 20.dp)
+            .padding(bottom = 28.dp),
+    ) {
+        GlasmioSectionTitle("版本")
+        GlasmioGroupedList(Modifier.fillMaxWidth()) {
+            GlasmioListRow(title = "当前版本", detail = state.versionName, showTopSeparator = false)
+            GlasmioListRow(title = "更新状态", detail = status)
+        }
+        Spacer(Modifier.height(20.dp))
+        GlasmioSectionTitle("更多")
+        GlasmioGroupedList(Modifier.fillMaxWidth()) {
+            GlasmioListRow(
+                title = "支持设备",
+                detail = state.supportSummary,
+                onClick = { actions.openSupported() },
+                showTopSeparator = false,
+                showDisclosure = true,
+            )
+            GlasmioListRow(
+                title = "开源许可",
+                detail = "第三方组件",
+                onClick = { actions.openLicenses() },
+                showDisclosure = true,
+            )
+        }
+        Spacer(Modifier.height(14.dp))
+        Text(
+            text = "本次使用的载荷：${state.payloadVersion.label}",
+            style = IosTypography.caption1,
+            color = colors.secondaryContent,
+        )
     }
 }
 

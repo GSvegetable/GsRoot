@@ -38,7 +38,6 @@ internal fun GsPage(
     state: GsRootUiState,
     actions: GsRootActions,
     padding: PaddingValues,
-    sweep: GsSweepState,
 ) {
     GlasmioBackdropHost(
         modifier = Modifier.fillMaxSize(),
@@ -78,7 +77,6 @@ internal fun GsPage(
                                 state = state,
                                 actions = actions,
                                 padding = padding,
-                                sweep = sweep,
                             )
                         }
                     }
@@ -87,7 +85,9 @@ internal fun GsPage(
                             text = state.toast,
                             modifier = Modifier
                                 .align(Alignment.TopCenter)
-                                .padding(top = GsTopBarTopInset + 52.dp),
+                                // Below the capsule, with room to read it: a popup
+                                // that touches the navigation bar is hard to see.
+                                .padding(top = GsTopBarTopInset + GsTopTabDefaults.Height + 18.dp),
                         )
                     }
                 }

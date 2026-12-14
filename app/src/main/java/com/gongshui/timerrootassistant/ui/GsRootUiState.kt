@@ -25,7 +25,7 @@ enum class GsTab(val label: String, val title: String) {
 }
 
 /** Sheets that sit above the tab content. */
-enum class GsSheet { Step, Terminal, Log, Risk, Supported, DevicePick, Licenses }
+enum class GsSheet { Step, Terminal, Log, Risk, Supported, DevicePick, Licenses, Version }
 
 enum class Appearance(val label: String) {
     System("跟随系统"),
@@ -64,6 +64,10 @@ data class GsRootUiState(
     val terminalText: String = "",
     val reportText: String = "",
     val deviceFacts: List<Pair<String, String>> = emptyList(),
+    /** The rest of the device, shown once the system permission is granted. */
+    val deviceFactsExtra: List<Pair<String, String>> = emptyList(),
+    /** The user granted the permission that unlocks the extra facts. */
+    val deviceDetailsGranted: Boolean = false,
     /** The device profile the app matched, or 未适配. */
     val deviceProfile: String = "未适配",
     /** How many builds that profile carries. */
@@ -122,6 +126,7 @@ data class GsRootUiState(
             GsSheet.Supported -> "支持设备"
             GsSheet.DevicePick -> "选择设备"
             GsSheet.Licenses -> "开源许可"
+            GsSheet.Version -> "版本"
             null -> ""
         }
 }
@@ -141,6 +146,8 @@ interface GsRootActions {
     fun openSupported() {}
     fun openDevicePicker() {}
     fun openLicenses() {}
+    fun openVersion() {}
+    fun requestDeviceDetails() {}
     fun selectDevice(id: String?) {}
     fun openLink(url: String) {}
     fun openWirelessSettings() {}

@@ -196,15 +196,6 @@ private fun BrandLockup(state: GsRootUiState) {
                 ),
                 color = colors.content,
             )
-            Text(
-                text = "TEMPORARY ROOT · 1888",
-                style = TextStyle(
-                    fontFamily = FontFamily(Font(R.font.gs_cinzel)),
-                    fontSize = 8.sp,
-                    letterSpacing = 2.4.sp,
-                ),
-                color = colors.secondaryContent.copy(alpha = 0.75f),
-            )
         }
         Spacer(Modifier.width(8.dp))
         VersionBadge(version = state.payloadVersion)

@@ -246,6 +246,24 @@ object GsIcons {
         lineTo(17.5f, 9.5f)
     }
 
+    /** The mark of X. */
+    val X: ImageVector = glyph("X") {
+        moveTo(5f, 5f)
+        lineTo(19f, 19f)
+        moveTo(19f, 5f)
+        lineTo(5f, 19f)
+    }
+
+    /** The paper plane of Telegram. */
+    val Telegram: ImageVector = glyph("Telegram") {
+        moveTo(20.8f, 4.4f)
+        lineTo(3.6f, 11.1f)
+        lineTo(10.6f, 13.5f)
+        lineTo(20.8f, 4.4f)
+        lineTo(17.5f, 19.6f)
+        lineTo(10.6f, 13.5f)
+    }
+
     val Sun: ImageVector = glyph("Sun") {
         circle(12f, 12f, 4f)
         moveTo(12f, 3f)

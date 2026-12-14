@@ -21,13 +21,10 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
-import com.gongshui.timerrootassistant.root.GsPayloadCatalogue
-import com.gongshui.timerrootassistant.root.label
 import io.github.neoruaa.glasmio.core.GlasmioTheme
 import io.github.neoruaa.glasmio.core.IosTypography
 import io.github.neoruaa.glasmio.ui.GlasmioButton
 import io.github.neoruaa.glasmio.ui.GlasmioGroupedList
-import io.github.neoruaa.glasmio.ui.GlasmioGroupedTableFooter
 import io.github.neoruaa.glasmio.ui.GlasmioListRow
 import io.github.neoruaa.glasmio.ui.GlasmioSectionTitle
 
@@ -67,6 +64,36 @@ fun DeviceTab(
                 }
             }
 
+            if (state.deviceDetailsGranted) {
+                if (state.deviceFactsExtra.isNotEmpty()) {
+                    Spacer(Modifier.height(24.dp))
+                    GlasmioSectionTitle("系统授权信息")
+                    GlasmioGroupedList(Modifier.fillMaxWidth()) {
+                        state.deviceFactsExtra.forEachIndexed { index, fact ->
+                            GlasmioListRow(
+                                title = fact.first,
+                                detail = fact.second,
+                                showTopSeparator = index != 0,
+                            )
+                        }
+                    }
+                }
+            } else {
+                Spacer(Modifier.height(18.dp))
+                GlasmioButton(
+                    onClick = { actions.requestDeviceDetails() },
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Text(text = "授权查看更多", style = IosTypography.headline, color = colors.accent)
+                }
+                Spacer(Modifier.height(10.dp))
+                Text(
+                    text = "授权后系统会弹窗一次，确认后可读取序列号等更多信息。",
+                    style = IosTypography.caption1,
+                    color = colors.secondaryContent,
+                )
+            }
+
             Spacer(Modifier.height(24.dp))
             GlasmioSectionTitle("诊断报告")
             MonoBlock(text = state.reportText.ifBlank { "尚未生成报告。" }, maxHeight = 320.dp)
@@ -78,13 +105,12 @@ fun DeviceTab(
     }
 }
 
-/** Appearance, about, and the two device actions that are not the main flow. */
+/** The version, and the two ways to reach the developer. */
 @Composable
 internal fun SettingsTab(
     state: GsRootUiState,
     actions: GsRootActions,
     padding: PaddingValues,
-    sweep: GsSweepState,
 ) {
     val colors = GlasmioTheme.colors
     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
@@ -99,91 +125,50 @@ internal fun SettingsTab(
         ) {
             Spacer(Modifier.height(22.dp))
 
-            GlasmioSectionTitle("外观")
-            GlasmioGroupedList(Modifier.fillMaxWidth()) {
-                Appearance.entries.forEachIndexed { index, option ->
-                    val selected = state.appearance == option
-                    GlasmioListRow(
-                        title = option.label,
-                        trailing = {
-                            if (selected) {
-                                Icon(
-                                    imageVector = GsIcons.Check,
-                                    contentDescription = null,
-                                    tint = colors.accent,
-                                    modifier = Modifier.size(18.dp),
-                                )
-                            }
-                        },
-                        onClick = { actions.setAppearance(option) },
-                        showTopSeparator = index != 0,
-                    )
-                }
-            }
-
-            Spacer(Modifier.height(24.dp))
             GlasmioSectionTitle("关于")
             GlasmioGroupedList(Modifier.fillMaxWidth()) {
-                GlasmioListRow(title = "版本", detail = state.versionName, showTopSeparator = false)
-                GlasmioListRow(title = "利用载荷", detail = "timer_vivo19")
                 GlasmioListRow(
-                    title = "设备档案",
-                    detail = state.currentSupport,
-                )
-                GlasmioListRow(
-                    title = "支持设备",
-                    detail = state.supportSummary,
-                    onClick = { actions.openSupported() },
-                )
-                GlasmioListRow(
-                    title = "开源许可",
-                    detail = "第三方组件",
-                    onClick = { actions.openLicenses() },
-                )
-                GlasmioListRow(
-                    title = "查看版本更新",
-                    detail = "比较目录中的最新构建",
-                    onClick = { actions.checkVersionUpdate() },
-                )
-            }
-            GlasmioGroupedTableFooter("载荷与 profile 的 md5 由 CI 与设备端各校验一次。")
-
-            Spacer(Modifier.height(24.dp))
-            GlasmioSectionTitle("载荷")
-            GlasmioGroupedList(Modifier.fillMaxWidth()) {
-                GlasmioListRow(
-                    title = state.payloadVersion.label,
-                    detail = state.payloadVersion.note,
+                    title = "版本",
+                    detail = state.versionName,
+                    onClick = { actions.openVersion() },
                     showTopSeparator = false,
+                    showDisclosure = true,
                 )
-                GlasmioListRow(title = "分类", detail = GsPayloadCatalogue.CVE)
-                GlasmioListRow(title = "状态", detail = state.payloadVersion.status.label)
             }
 
             Spacer(Modifier.height(24.dp))
-            GlasmioSectionTitle("设备")
+            GlasmioSectionTitle("联系开发者")
             GlasmioGroupedList(Modifier.fillMaxWidth()) {
                 GlasmioListRow(
-                    title = "状态强制刷新",
-                    detail = "重新采集设备状态",
-                    onClick = {
-                        sweep.trigger()
-                        actions.forceRefreshState()
+                    title = "Twitter",
+                    subtitle = "@gsyxyc",
+                    leading = {
+                        Icon(
+                            imageVector = GsIcons.X,
+                            contentDescription = null,
+                            tint = colors.accent,
+                            modifier = Modifier.size(17.dp),
+                        )
                     },
+                    onClick = { actions.openLink("https://x.com/gsyxyc") },
                     showTopSeparator = false,
+                    showDisclosure = true,
                 )
                 GlasmioListRow(
-                    title = "检查现有 Root 通道",
-                    detail = "只读",
-                    onClick = { actions.checkRootChannel() },
-                )
-                GlasmioListRow(
-                    title = "重启设备",
-                    titleColor = colors.destructive,
-                    onClick = { actions.rebootDevice() },
+                    title = "Telegram",
+                    subtitle = "@gs66gs",
+                    leading = {
+                        Icon(
+                            imageVector = GsIcons.Telegram,
+                            contentDescription = null,
+                            tint = colors.accent,
+                            modifier = Modifier.size(17.dp),
+                        )
+                    },
+                    onClick = { actions.openLink("https://t.me/gs66gs") },
+                    showDisclosure = true,
                 )
             }
-            GlasmioGroupedTableFooter("临时 Root 只存在于内存，重启即失效。")
         }
     }
 }

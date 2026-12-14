@@ -9,8 +9,9 @@
         <item name="android:windowLightNavigationBar">true</item>
         <item name="android:windowActionModeOverlay">true</item>
         <item name="android:colorAccent">#234A78</item>
-        <item name="android:windowSplashScreenBackground">#F2F2F7</item>
-        <item name="android:windowSplashScreenIconBackgroundColor">#F2F2F7</item>
-        <item name="android:windowSplashScreenAnimationDuration">180</item>
+        <item name="android:windowSplashScreenBackground">#0B0B0B</item>
+        <item name="android:windowSplashScreenAnimatedIcon">@drawable/gs_splash_icon_none</item>
+        <item name="android:windowSplashScreenIconBackgroundColor">#0B0B0B</item>
+        <item name="android:windowSplashScreenAnimationDuration">0</item>
     </style>
 </resources>
