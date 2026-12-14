@@ -401,7 +401,9 @@ fun <T> GsTopTabs(
                 navigationMaterial = appearance.usesBackdrop, innerShadows = innerShadows,
                 isDark = colors.isDark, appearance = appearance, materialContext = materialContext,
                 material = NavigationGlassMaterial.RegularLarge,
-                shadowMaterial = NavigationGlassMaterial.RegularSmall,
+                // A larger shadow profile lifts the capsule off the page; the
+                // optical material below stays the same.
+                shadowMaterial = NavigationGlassMaterial.RegularMedium,
                 pressProgressState = animation.pressProgressState,
                 layerBlock = { scaleX = panelScale(); scaleY = panelScale() },
             ).then(highlight.modifier))
