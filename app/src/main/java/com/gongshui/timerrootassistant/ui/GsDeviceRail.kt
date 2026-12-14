@@ -7,8 +7,11 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.gestures.awaitEachGesture
-import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.Orientation
+import androidx.compose.foundation.gestures.ScrollableDefaults
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.gestures.rememberScrollableState
+import androidx.compose.foundation.gestures.scrollable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
@@ -34,16 +37,15 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
-import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.input.pointer.util.VelocityTracker
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
@@ -61,7 +63,6 @@ import kotlinx.coroutines.launch
 import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.cos
-import kotlin.math.exp
 import kotlin.math.max
 import kotlin.math.roundToInt
 import kotlin.math.sin
@@ -99,14 +100,21 @@ private val Steel = Color(0xFF6E93BC)
 /** The reference's arc: cards ride a circle whose radius comes from the curve. */
 private const val Curve = 0.18f
 
+/** How far one card of the entrance is held behind the one above it. */
+private const val EntranceStagger = 0.035f
+
 /**
  * The device space.
  *
- * Two overlapping rails of cards, each one sent by its own drag, no panel and
+ * Two overlapping rails of cards, each one moved by its own drag, no panel and
  * no chrome around them: the cards are the only surface.  Cards stack 72dp
  * apart on a 112dp card, so a card's upper band is always covered by the card
  * below it; everything worth reading lives in the top 60dp, and the number in
  * the lower band is only seen when a card is at the focus line.
+ *
+ * The movement belongs to the platform: each half is a scrollable that takes
+ * the drag and the fling with the system's own physics, so a gesture never
+ * lags behind the finger and a throw keeps the speed it was given.
  */
 @Composable
 internal fun DeviceRailPanel(
@@ -120,7 +128,7 @@ internal fun DeviceRailPanel(
     LaunchedEffect(Unit) {
         entrance.animateTo(
             targetValue = 1f,
-            animationSpec = spring(dampingRatio = 0.56f, stiffness = 240f),
+            animationSpec = spring(dampingRatio = 0.9f, stiffness = 320f),
         )
     }
 
@@ -207,55 +215,19 @@ private fun RailSpace(
 
     var leftOffset by remember { mutableFloatStateOf(0f) }
     var rightOffset by remember { mutableFloatStateOf(0f) }
-    var leftTarget by remember { mutableFloatStateOf(0f) }
-    var rightTarget by remember { mutableFloatStateOf(0f) }
-    var leftVelocity by remember { mutableFloatStateOf(0f) }
-    var rightVelocity by remember { mutableFloatStateOf(0f) }
-    var leftSpeed by remember { mutableFloatStateOf(0f) }
-    var rightSpeed by remember { mutableFloatStateOf(0f) }
-    var leftPointer by remember { mutableFloatStateOf(Float.NaN) }
-    var rightPointer by remember { mutableFloatStateOf(Float.NaN) }
-    var dragSide by remember { mutableStateOf(-1) }
     var started by remember { mutableStateOf(false) }
 
-    LaunchedEffect(Unit) {
-        var last = 0L
-        while (true) {
-            withFrameNanos { now ->
-                if (last != 0L) {
-                    val dt = ((now - last) / 1_000_000_000.0)
-                        .toFloat()
-                        .coerceIn(0.001f, 0.05f)
-                    val follow = 1f - exp(-16f * dt)
-                    if (dragSide == 0) {
-                        val previous = leftOffset
-                        leftOffset += (leftTarget - leftOffset) * follow
-                        leftSpeed = ((leftOffset - previous) / dt).coerceIn(-3600f, 3600f)
-                    } else if (abs(leftVelocity) > 0.5f) {
-                        leftOffset += leftVelocity * dt
-                        leftVelocity *= exp(-1.1f * dt)
-                        leftSpeed = leftVelocity
-                    } else {
-                        leftVelocity = 0f
-                        leftSpeed = 0f
-                    }
-                    if (dragSide == 1) {
-                        val previous = rightOffset
-                        rightOffset += (rightTarget - rightOffset) * follow
-                        rightSpeed = ((rightOffset - previous) / dt).coerceIn(-3600f, 3600f)
-                    } else if (abs(rightVelocity) > 0.5f) {
-                        rightOffset += rightVelocity * dt
-                        rightVelocity *= exp(-1.1f * dt)
-                        rightSpeed = rightVelocity
-                    } else {
-                        rightVelocity = 0f
-                        rightSpeed = 0f
-                    }
-                }
-                last = now
-            }
-        }
+    // The platform supplies the friction: the same curve a list uses, so a
+    // throw travels as far as it looks like it should.
+    val leftScroll = rememberScrollableState { delta ->
+        leftOffset += delta
+        delta
     }
+    val rightScroll = rememberScrollableState { delta ->
+        rightOffset += delta
+        delta
+    }
+    val fling = ScrollableDefaults.flingBehavior()
 
     BoxWithConstraints(modifier) {
         val areaW = with(density) { maxWidth.toPx() }
@@ -264,7 +236,7 @@ private fun RailSpace(
         val cardH = with(density) { 112.dp.toPx() }
         val step = with(density) { 72.dp.toPx() }
         val gap = with(density) { (-24).dp.toPx() }
-        val dropUnit = with(density) { 160.dp.toPx() }
+        val dropUnit = with(density) { 140.dp.toPx() }
         val leftHeight = max(1f, leftCards.size * step)
         val rightHeight = max(1f, rightCards.size * step)
         val focusY = areaH * 0.42f
@@ -278,95 +250,29 @@ private fun RailSpace(
             leftX = (areaW - (cardW * 2f + gap)) / 2f,
             rightX = (areaW - (cardW * 2f + gap)) / 2f + cardW + gap,
         )
-        val splitX = (metrics.leftX + metrics.rightX) / 2f + cardW / 2f
 
         LaunchedEffect(metrics.focusY, leftHeight, rightHeight) {
             if (!started) {
-                val start = cardH / 2f - metrics.focusY
-                leftOffset = start
-                rightOffset = start
-                leftTarget = start
-                rightTarget = start
+                // The first card of each rail starts on the focus line.
+                leftOffset = cardH / 2f - metrics.focusY
+                rightOffset = cardH / 2f - metrics.focusY
                 started = true
             }
         }
 
-        fun hitTest(x: Float, y: Float): RailCard? {
-            val right = findCard(rightCards, rightOffset, metrics, metrics.rightX, 0.96f, x, y)
-            if (right != null) return right
-            return findCard(leftCards, leftOffset, metrics, metrics.leftX, 1.06f, x, y)
+        fun chooseAt(rail: Int, x: Float, y: Float) {
+            val cardsOfRail = if (rail == 0) leftCards else rightCards
+            val offset = if (rail == 0) leftOffset else rightOffset
+            val railX = if (rail == 0) metrics.leftX else metrics.rightX
+            val railScale = if (rail == 0) 1.06f else 0.96f
+            findCard(cardsOfRail, offset, metrics, railX, railScale, x, y)
+                ?.let { onChoose(it.choice.id) }
         }
 
-        Box(
-            Modifier
-                .fillMaxSize()
-                .clipToBounds()
-                .pointerInput(metrics, leftCards, rightCards, splitX) {
-                    awaitEachGesture {
-                        val down = awaitFirstDown(requireUnconsumed = false)
-                        val side = if (down.position.x < splitX) 0 else 1
-                        dragSide = side
-                        leftPointer = Float.NaN
-                        rightPointer = Float.NaN
-                        if (side == 0) {
-                            leftVelocity = 0f
-                            leftTarget = leftOffset
-                            leftPointer = down.position.y
-                        } else {
-                            rightVelocity = 0f
-                            rightTarget = rightOffset
-                            rightPointer = down.position.y
-                        }
-                        val tracker = VelocityTracker()
-                        tracker.addPosition(down.uptimeMillis, down.position)
-                        var dragging = false
-                        var lastY = down.position.y
-                        var total = 0f
-                        while (true) {
-                            val event = awaitPointerEvent()
-                            val change = event.changes.firstOrNull { it.id == down.id }
-                            if (change == null || !change.pressed) break
-                            val dy = change.position.y - lastY
-                            lastY = change.position.y
-                            total += dy
-                            tracker.addPosition(change.uptimeMillis, change.position)
-                            if (!dragging && abs(total) > viewConfiguration.touchSlop) {
-                                dragging = true
-                            }
-                            if (dragging) {
-                                if (side == 0) {
-                                    leftTarget -= dy
-                                    leftPointer = change.position.y
-                                } else {
-                                    rightTarget -= dy
-                                    rightPointer = change.position.y
-                                }
-                                change.consume()
-                            }
-                        }
-                        val velocity = tracker.calculateVelocity().y
-                        if (dragging) {
-                            if (side == 0) {
-                                leftVelocity = -velocity
-                            } else {
-                                rightVelocity = -velocity
-                            }
-                        } else {
-                            hitTest(down.position.x, down.position.y)?.let { card ->
-                                onChoose(card.choice.id)
-                            }
-                        }
-                        dragSide = -1
-                        leftPointer = Float.NaN
-                        rightPointer = Float.NaN
-                    }
-                },
-        ) {
+        Box(Modifier.fillMaxSize().clipToBounds()) {
             RailLayer(
                 cards = leftCards,
                 offset = { leftOffset },
-                speed = { leftSpeed },
-                pointer = { leftPointer },
                 entrance = { entrance.value },
                 dropUnit = dropUnit,
                 metrics = metrics,
@@ -377,8 +283,6 @@ private fun RailSpace(
             RailLayer(
                 cards = rightCards,
                 offset = { rightOffset },
-                speed = { rightSpeed },
-                pointer = { rightPointer },
                 entrance = { entrance.value },
                 dropUnit = dropUnit,
                 metrics = metrics,
@@ -386,6 +290,29 @@ private fun RailSpace(
                 railScale = 0.96f,
                 selectedId = state.selectedDeviceId,
             )
+
+            Row(Modifier.fillMaxSize()) {
+                Box(
+                    Modifier
+                        .weight(1f)
+                        .fillMaxHeight()
+                        .pointerInput(leftCards, metrics) {
+                            detectTapGestures { point -> chooseAt(0, point.x, point.y) }
+                        }
+                        .scrollable(leftScroll, Orientation.Vertical, flingBehavior = fling),
+                )
+                Box(
+                    Modifier
+                        .weight(1f)
+                        .fillMaxHeight()
+                        .pointerInput(rightCards, metrics) {
+                            detectTapGestures { point ->
+                                chooseAt(1, point.x + size.width, point.y)
+                            }
+                        }
+                        .scrollable(rightScroll, Orientation.Vertical, flingBehavior = fling),
+                )
+            }
         }
     }
 }
@@ -394,8 +321,6 @@ private fun RailSpace(
 private fun RailLayer(
     cards: List<RailCard>,
     offset: () -> Float,
-    speed: () -> Float,
-    pointer: () -> Float,
     entrance: () -> Float,
     dropUnit: Float,
     metrics: RailMetrics,
@@ -407,7 +332,6 @@ private fun RailLayer(
     val cardWidth = with(density) { metrics.cardW.toDp() }
     val cardHeight = with(density) { metrics.cardH.toDp() }
     val height = max(1f, cards.size * metrics.step)
-    val stretchUnit = with(density) { 70.dp.toPx() }
 
     Box(Modifier.fillMaxSize()) {
         cards.forEach { card ->
@@ -421,15 +345,15 @@ private fun RailLayer(
                         val baseY = card.row * metrics.step - wrapped
                         val copy = ((metrics.focusY - (baseY + metrics.cardH / 2f)) / height)
                             .roundToInt()
-                        val drop = (1f - entrance()) * -dropUnit
+                        // Each card follows the one above it out of the bottom
+                        // edge, so the rail arrives as a run of cards, not a slab.
+                        val held = (card.row * EntranceStagger).coerceAtMost(0.36f)
+                        val own = ((entrance() - held) / (1f - held)).coerceIn(0f, 1f)
+                        val eased = 1f - (1f - own) * (1f - own) * (1f - own)
+                        val drop = (1f - eased) * -dropUnit
                         val base = baseY + copy * height + drop
                         val center = base + metrics.cardH / 2f
-                        val anchor = pointer()
-                        val anchorY = if (anchor.isNaN()) center else anchor
-                        val stretchD = ((center - anchorY) / metrics.maxDist).coerceIn(-1f, 1f)
-                        val stretch = (speed() / 3300f).coerceIn(-1.2f, 1.2f) *
-                            stretchUnit * stretchD * abs(stretchD)
-                        val s = center + stretch - metrics.focusY
+                        val s = center - metrics.focusY
                         val norm = (abs(s) / metrics.maxDist).coerceIn(0f, 1f)
                         val smooth = cos(norm * PI.toFloat() / 2f)
                         val theta = s / metrics.radius
@@ -443,7 +367,7 @@ private fun RailLayer(
                         translationY = y
                         scaleX = scale
                         scaleY = scale
-                        alpha = fade
+                        alpha = fade * own
                         transformOrigin = TransformOrigin(0.5f, 0.5f)
                     },
             ) {
@@ -469,6 +393,12 @@ private fun RailCardFace(
     Column(
         Modifier
             .fillMaxSize()
+            // The shadow is what separates one card from the card it covers.
+            .shadow(
+                elevation = if (selected) 14.dp else 8.dp,
+                shape = CardRadius,
+                clip = false,
+            )
             .clip(CardRadius)
             .background(background)
             .then(
