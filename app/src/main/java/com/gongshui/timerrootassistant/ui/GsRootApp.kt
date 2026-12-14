@@ -19,6 +19,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.onGloballyPositioned
@@ -57,6 +58,8 @@ fun GsRootApp(
         val navigationBackdrop = rememberLayerBackdrop()
         val menuAnchor = rememberGlasmioMenuAnchorState()
         val overflow = remember { GsOverflowState() }
+        val appearanceMenu = remember { GsAppearanceMenuState() }
+        var appearanceBounds by remember { mutableStateOf<Rect?>(null) }
         val search = remember { GsSearchState() }
         val sweep = remember { GsSweepState() }
         var committedTab by remember { mutableStateOf(state.tab) }
@@ -126,6 +129,8 @@ fun GsRootApp(
                                 compact = compact,
                                 onToggleAppearance = toggleAppearance,
                                 onAppearanceOrigin = { appearanceOrigin = it },
+                                onOpenAppearanceMenu = { appearanceMenu.expanded = true },
+                                onAppearanceBounds = { appearanceBounds = it },
                             )
                         }
                     },
@@ -197,6 +202,13 @@ fun GsRootApp(
                     }
                 }
 
+                GsAppearanceMenu(
+                    state = appearanceMenu,
+                    current = state.appearance,
+                    actions = actions,
+                    bounds = appearanceBounds,
+                )
+
                 val confirm = state.confirm
                 if (confirm != null) {
                     GsConfirmPane(
@@ -221,6 +233,8 @@ fun GsRootApp(
                             overflow = overflow,
                             onToggleAppearance = toggleAppearance,
                             onAppearanceOrigin = { appearanceOrigin = it },
+                            onOpenAppearanceMenu = { appearanceMenu.expanded = true },
+                            onAppearanceBounds = { appearanceBounds = it },
                         )
                     }
                 } else {

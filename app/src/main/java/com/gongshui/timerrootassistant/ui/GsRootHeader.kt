@@ -1,10 +1,14 @@
 package com.gongshui.timerrootassistant.ui
 
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.Icon
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.boundsInWindow
@@ -29,6 +33,9 @@ internal fun gsHeaderSpec(
     compact: Boolean,
     onToggleAppearance: () -> Unit,
     onAppearanceOrigin: (Offset) -> Unit,
+    /** A hold on the appearance switch opens the three way menu. */
+    onOpenAppearanceMenu: () -> Unit,
+    onAppearanceBounds: (Rect) -> Unit,
 ): GlasmioHeaderSpec {
     // On a phone the two round controls live at the bottom edge, so the toolbar
     // holds nothing but the capsule and the space it needs.
@@ -47,12 +54,19 @@ internal fun gsHeaderSpec(
                         contentDescription = appearanceActionLabel(state.isDark),
                         onClick = onToggleAppearance,
                     ) {
-                        GsAppearanceGlyph(
-                            isDark = state.isDark,
-                            modifier = Modifier.onGloballyPositioned {
-                                onAppearanceOrigin(it.boundsInWindow().center)
-                            },
-                        )
+                        Box(
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .gsLongPress(onOpenAppearanceMenu)
+                                .onGloballyPositioned { coordinates ->
+                                    val bounds = coordinates.boundsInWindow()
+                                    onAppearanceOrigin(bounds.center)
+                                    onAppearanceBounds(bounds)
+                                },
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            GsAppearanceGlyph(isDark = state.isDark)
+                        }
                     },
                 ),
             ),

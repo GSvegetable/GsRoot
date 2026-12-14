@@ -404,7 +404,7 @@ class MainActivity : ComponentActivity(), GsRootActions {
 
     private fun appVersionName(): String = runCatching {
         packageManager.getPackageInfo(packageName, 0).versionName
-    }.getOrNull() ?: "0.8.1"
+    }.getOrNull() ?: "0.9.0"
 
     private fun appendReportLine(line: String) {
         eventLog.append(line).append('\n')

@@ -1,7 +1,9 @@
 package com.gongshui.timerrootassistant.ui
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.Icon
@@ -9,6 +11,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.unit.dp
@@ -34,6 +37,8 @@ internal fun GsBottomControls(
     overflow: GsOverflowState,
     onToggleAppearance: () -> Unit,
     onAppearanceOrigin: (Offset) -> Unit,
+    onOpenAppearanceMenu: () -> Unit,
+    onAppearanceBounds: (Rect) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     Row(
@@ -42,12 +47,19 @@ internal fun GsBottomControls(
         horizontalArrangement = Arrangement.SpaceBetween,
     ) {
         GlasmioIconButton(onClick = onToggleAppearance) {
-            GsAppearanceGlyph(
-                isDark = state.isDark,
-                modifier = Modifier.onGloballyPositioned {
-                    onAppearanceOrigin(it.boundsInWindow().center)
-                },
-            )
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .gsLongPress(onOpenAppearanceMenu)
+                    .onGloballyPositioned { coordinates ->
+                        val bounds = coordinates.boundsInWindow()
+                        onAppearanceOrigin(bounds.center)
+                        onAppearanceBounds(bounds)
+                    },
+                contentAlignment = Alignment.Center,
+            ) {
+                GsAppearanceGlyph(isDark = state.isDark)
+            }
         }
         GlasmioMenu(
             expanded = overflow.expanded,
