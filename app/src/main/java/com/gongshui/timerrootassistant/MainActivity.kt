@@ -328,6 +328,9 @@ class MainActivity : ComponentActivity(), GsRootActions {
 
     override fun onResume() {
         super.onResume()
+        // A system page can bring the bars back on its way out; take them away
+        // again so the window keeps the whole screen.
+        applyImmersiveLayout()
         refreshShizukuStatus()
     }
 
@@ -337,8 +340,12 @@ class MainActivity : ComponentActivity(), GsRootActions {
      * repeatedly hiding bars after focus/resume causes extra inset dispatches.
      */
     private fun applyImmersiveLayout() {
-        WindowInsetsControllerCompat(window, window.decorView).systemBarsBehavior =
+        val controller = WindowInsetsControllerCompat(window, window.decorView)
+        controller.systemBarsBehavior =
             WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+        // A game does not show the clock and the battery: both bars stay away
+        // and come back only while a finger swipes in from the edge.
+        controller.hide(WindowInsetsCompat.Type.systemBars())
     }
 
     /**
@@ -404,7 +411,7 @@ class MainActivity : ComponentActivity(), GsRootActions {
 
     private fun appVersionName(): String = runCatching {
         packageManager.getPackageInfo(packageName, 0).versionName
-    }.getOrNull() ?: "0.9.0"
+    }.getOrNull() ?: "0.9.1"
 
     private fun appendReportLine(line: String) {
         eventLog.append(line).append('\n')
