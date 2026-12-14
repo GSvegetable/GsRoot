@@ -309,6 +309,57 @@ internal fun rememberGsSearchIndex(
             )
         }
 
+        // Looking for the switches and the way the page behaves, not just its
+        // destinations: the appearance, the hidden system bars, the two rails.
+        add(
+            entry(
+                GsSearchKind.Setting,
+                "外观",
+                state.appearance.label,
+                "主题 深浅色 昼夜 夜间 日间 跟随系统 appearance theme dark light",
+            ) { actions.toggleAppearance() },
+        )
+        add(
+            entry(
+                GsSearchKind.Setting,
+                "隐藏系统状态栏",
+                "顶部状态栏不再出现，整页全屏",
+                "状态栏 导航栏 全屏 沉浸 游戏 system bar status bar fullscreen",
+            ) { actions.selectTab(GsTab.Settings) },
+        )
+        add(
+            entry(
+                GsSearchKind.Setting,
+                "机型轨道",
+                "两条轨道上下滑动挑选机型",
+                "轨道 卡片 机型 选择 rail picker 滑动",
+            ) { actions.openDevicePicker() },
+        )
+        add(
+            entry(
+                GsSearchKind.Setting,
+                "执行范围",
+                "按机型与内核校验后才执行利用",
+                "范围 校验 内核 适配 scope kernel",
+            ) { actions.selectTab(GsTab.Root) },
+        )
+        add(
+            entry(
+                GsSearchKind.Setting,
+                "启动动画",
+                "打开应用时立即播放",
+                "启动 splash 开机 动画 launch",
+            ) { actions.selectTab(GsTab.Root) },
+        )
+        add(
+            entry(
+                GsSearchKind.Setting,
+                "搜索",
+                "模糊搜索页面、设备、版本与操作",
+                "搜索 search 查找 fuzzy",
+            ) { actions.selectTab(GsTab.Root) },
+        )
+
         listOf(
             "身份" to "uid=0(root)",
             "SELinux" to "permissive",
@@ -339,8 +390,20 @@ internal fun GsSearchOverlay(
     val focus = remember { FocusRequester() }
     val keyboard = LocalSoftwareKeyboardController.current
     val results = remember(search.query, entries) { gsSearchRank(search.query, entries) }
+    // An empty field still offers a place to go, so the surface never looks dead.
+    val shown = remember(search.query, results, entries) {
+        if (search.query.isBlank()) {
+            entries.filter { it.kind == GsSearchKind.Action || it.kind == GsSearchKind.Page }.take(8)
+        } else {
+            results
+        }
+    }
 
-    LaunchedEffect(Unit) { focus.requestFocus() }
+    LaunchedEffect(Unit) {
+        focus.requestFocus()
+        kotlinx.coroutines.delay(160)
+        keyboard?.show()
+    }
     BackHandler {
         keyboard?.hide()
         onDismiss()
@@ -426,7 +489,17 @@ internal fun GsSearchOverlay(
                 }
             }
 
-            if (results.isNotEmpty()) {
+            if (search.query.isNotBlank() && results.isEmpty()) {
+                Spacer(Modifier.height(10.dp))
+                Text(
+                    text = "没有找到与「${search.query}」相关的页面、设备、版本或操作",
+                    style = IosTypography.caption1,
+                    color = colors.secondaryContent,
+                    modifier = Modifier.padding(horizontal = 22.dp),
+                )
+            }
+
+            if (shown.isNotEmpty()) {
                 Spacer(Modifier.height(10.dp))
                 GlassSurface(
                     modifier = Modifier
@@ -439,7 +512,7 @@ internal fun GsSearchOverlay(
                         contentPadding = PaddingValues(vertical = 6.dp),
                         modifier = Modifier.fillMaxWidth(),
                     ) {
-                        itemsIndexed(results) { _, entry ->
+                        itemsIndexed(shown) { _, entry ->
                             GsSearchRow(entry = entry, onPick = onPick)
                         }
                     }

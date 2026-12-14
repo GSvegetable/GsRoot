@@ -6,12 +6,15 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Icon
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.unit.dp
@@ -46,19 +49,29 @@ internal fun GsBottomControls(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.SpaceBetween,
     ) {
-        GlasmioIconButton(onClick = onToggleAppearance) {
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .gsLongPress(onOpenAppearanceMenu)
-                    .onGloballyPositioned { coordinates ->
-                        val bounds = coordinates.boundsInWindow()
-                        onAppearanceOrigin(bounds.center)
-                        onAppearanceBounds(bounds)
-                    },
-                contentAlignment = Alignment.Center,
-            ) {
-                GsAppearanceGlyph(isDark = state.isDark)
+        Box(
+            modifier = Modifier.shadow(
+                elevation = 18.dp,
+                shape = CircleShape,
+                clip = false,
+                ambientColor = Color.Black.copy(alpha = 0.4f),
+                spotColor = Color.Black.copy(alpha = 0.55f),
+            ),
+        ) {
+            GlasmioIconButton(onClick = onToggleAppearance) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .gsLongPress(onOpenAppearanceMenu)
+                        .onGloballyPositioned { coordinates ->
+                            val bounds = coordinates.boundsInWindow()
+                            onAppearanceOrigin(bounds.center)
+                            onAppearanceBounds(bounds)
+                        },
+                    contentAlignment = Alignment.Center,
+                ) {
+                    GsAppearanceGlyph(isDark = state.isDark)
+                }
             }
         }
         GlasmioMenu(
@@ -69,13 +82,23 @@ internal fun GsBottomControls(
             // The liquid morph: the sheet grows out of the button that opened it.
             morphFromAnchor = true,
             anchor = { openMenu ->
-                GlasmioIconButton(onClick = openMenu) {
-                    Icon(
-                        imageVector = GsIcons.More,
-                        contentDescription = "更多操作",
-                        tint = GlasmioTheme.colors.content,
-                        modifier = Modifier.size(19.dp),
-                    )
+                Box(
+                    modifier = Modifier.shadow(
+                        elevation = 18.dp,
+                        shape = CircleShape,
+                        clip = false,
+                        ambientColor = Color.Black.copy(alpha = 0.4f),
+                        spotColor = Color.Black.copy(alpha = 0.55f),
+                    ),
+                ) {
+                    GlasmioIconButton(onClick = openMenu) {
+                        Icon(
+                            imageVector = GsIcons.More,
+                            contentDescription = "更多操作",
+                            tint = GlasmioTheme.colors.content,
+                            modifier = Modifier.size(19.dp),
+                        )
+                    }
                 }
             },
         ) { backdrop, close ->

@@ -138,16 +138,14 @@ internal fun SettingsTab(
                 GlasmioListRow(
                     title = "版本",
                     detail = state.versionName,
-                    onClick = { showVersion = !showVersion },
+                    onClick = { },
                     showTopSeparator = false,
-                    showDisclosure = true,
+                    showDisclosure = false,
                 )
-                if (showVersion) {
-                    GlasmioListRow(title = "更新状态", detail = updateState)
-                    GlasmioListRow(title = "当前载荷", detail = state.payloadVersion.label)
-                }
+                GlasmioListRow(title = "更新状态", detail = updateState)
+                GlasmioListRow(title = "当前载荷", detail = state.payloadVersion.label)
             }
-            if (showVersion) {
+            run {
                 Spacer(Modifier.height(12.dp))
                 GlasmioGroupedList(Modifier.fillMaxWidth()) {
                     GlasmioListRow(

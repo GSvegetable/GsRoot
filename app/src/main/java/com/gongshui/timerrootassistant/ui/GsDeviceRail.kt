@@ -10,6 +10,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.Orientation
 import androidx.compose.foundation.gestures.ScrollableDefaults
 import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.gestures.rememberScrollableState
 import androidx.compose.foundation.gestures.scrollable
 import androidx.compose.foundation.layout.Box
@@ -97,11 +98,19 @@ private val SlateEdge = Color(0xFF161C21)
 private val SlateInk = Color(0xFFE9EEF2)
 private val Steel = Color(0xFF6E93BC)
 
+/** The overshoot of a card arriving: it passes its place, then comes back. */
+private fun easeOutBack(t: Float): Float {
+    val c1 = 1.1f
+    val c3 = c1 + 1f
+    val p = t - 1f
+    return 1f + c3 * p * p * p + c1 * p * p
+}
+
 /** The reference's arc: cards ride a circle whose radius comes from the curve. */
 private const val Curve = 0.18f
 
 /** How far one card of the entrance is held behind the one above it. */
-private const val EntranceStagger = 0.035f
+private const val EntranceStagger = 0.018f
 
 /**
  * The device space.
@@ -128,7 +137,9 @@ internal fun DeviceRailPanel(
     LaunchedEffect(Unit) {
         entrance.animateTo(
             targetValue = 1f,
-            animationSpec = spring(dampingRatio = 0.9f, stiffness = 320f),
+            // A little overshoot: the rail settles into place instead of
+            // arriving with a dead stop.
+            animationSpec = spring(dampingRatio = 0.72f, stiffness = 300f),
         )
     }
 
@@ -213,21 +224,10 @@ private fun RailSpace(
             .mapIndexed { row, pair -> RailCard(pair.first, pair.second, 1, row, (row * 2 + 2).toString().padStart(2, '0')) }
     }
 
-    var leftOffset by remember { mutableFloatStateOf(0f) }
-    var rightOffset by remember { mutableFloatStateOf(0f) }
+    val leftRail = remember { Animatable(0f) }
+    val rightRail = remember { Animatable(0f) }
+    val scope = rememberCoroutineScope()
     var started by remember { mutableStateOf(false) }
-
-    // The platform supplies the friction: the same curve a list uses, so a
-    // throw travels as far as it looks like it should.
-    val leftScroll = rememberScrollableState { delta ->
-        leftOffset += delta
-        delta
-    }
-    val rightScroll = rememberScrollableState { delta ->
-        rightOffset += delta
-        delta
-    }
-    val fling = ScrollableDefaults.flingBehavior()
 
     BoxWithConstraints(modifier) {
         val areaW = with(density) { maxWidth.toPx() }
@@ -254,15 +254,33 @@ private fun RailSpace(
         LaunchedEffect(metrics.focusY, leftHeight, rightHeight) {
             if (!started) {
                 // The first card of each rail starts on the focus line.
-                leftOffset = cardH / 2f - metrics.focusY
-                rightOffset = cardH / 2f - metrics.focusY
+                leftRail.snapTo(cardH / 2f - metrics.focusY)
+                rightRail.snapTo(cardH / 2f - metrics.focusY)
                 started = true
+            }
+        }
+
+        // A throw is projected forward, then pulled onto the nearest step by a
+        // spring, so a rail always stops with a card on the focus line and the
+        // arrival carries its own rebound.
+        fun settle(rail: Animatable<Float, androidx.compose.animation.core.AnimationVector1D>, velocity: Float) {
+            val predicted = rail.value + (velocity * 0.16f).coerceIn(-step * 6f, step * 6f)
+            val target = (predicted / step).roundToInt() * step
+            scope.launch {
+                rail.animateTo(
+                    targetValue = target,
+                    animationSpec = spring(
+                        dampingRatio = 0.74f,
+                        stiffness = 230f,
+                        visibilityThreshold = 0.4f,
+                    ),
+                )
             }
         }
 
         fun chooseAt(rail: Int, x: Float, y: Float) {
             val cardsOfRail = if (rail == 0) leftCards else rightCards
-            val offset = if (rail == 0) leftOffset else rightOffset
+            val offset = if (rail == 0) leftRail.value else rightRail.value
             val railX = if (rail == 0) metrics.leftX else metrics.rightX
             val railScale = if (rail == 0) 1.06f else 0.96f
             findCard(cardsOfRail, offset, metrics, railX, railScale, x, y)
@@ -272,7 +290,7 @@ private fun RailSpace(
         Box(Modifier.fillMaxSize().clipToBounds()) {
             RailLayer(
                 cards = leftCards,
-                offset = { leftOffset },
+                offset = { leftRail.value },
                 entrance = { entrance.value },
                 dropUnit = dropUnit,
                 metrics = metrics,
@@ -282,7 +300,7 @@ private fun RailSpace(
             )
             RailLayer(
                 cards = rightCards,
-                offset = { rightOffset },
+                offset = { rightRail.value },
                 entrance = { entrance.value },
                 dropUnit = dropUnit,
                 metrics = metrics,
@@ -299,7 +317,27 @@ private fun RailSpace(
                         .pointerInput(leftCards, metrics) {
                             detectTapGestures { point -> chooseAt(0, point.x, point.y) }
                         }
-                        .scrollable(leftScroll, Orientation.Vertical, flingBehavior = fling),
+                        .pointerInput(leftCards, metrics) {
+                            var velocity = 0f
+                            var last = 0L
+                            detectVerticalDragGestures(
+                                onDragStart = {
+                                    velocity = 0f
+                                    last = 0L
+                                },
+                                onDragEnd = { settle(leftRail, velocity) },
+                                onDragCancel = { settle(leftRail, 0f) },
+                            ) { change, dragAmount ->
+                                val now = change.uptimeMillis
+                                if (last != 0L) {
+                                    val dt = (now - last).coerceAtLeast(1L)
+                                    velocity = velocity * 0.7f + (dragAmount / dt * 1000f) * 0.3f
+                                }
+                                last = now
+                                change.consume()
+                                scope.launch { leftRail.snapTo(leftRail.value + dragAmount) }
+                            }
+                        },
                 )
                 Box(
                     Modifier
@@ -310,7 +348,27 @@ private fun RailSpace(
                                 chooseAt(1, point.x + size.width, point.y)
                             }
                         }
-                        .scrollable(rightScroll, Orientation.Vertical, flingBehavior = fling),
+                        .pointerInput(rightCards, metrics) {
+                            var velocity = 0f
+                            var last = 0L
+                            detectVerticalDragGestures(
+                                onDragStart = {
+                                    velocity = 0f
+                                    last = 0L
+                                },
+                                onDragEnd = { settle(rightRail, velocity) },
+                                onDragCancel = { settle(rightRail, 0f) },
+                            ) { change, dragAmount ->
+                                val now = change.uptimeMillis
+                                if (last != 0L) {
+                                    val dt = (now - last).coerceAtLeast(1L)
+                                    velocity = velocity * 0.7f + (dragAmount / dt * 1000f) * 0.3f
+                                }
+                                last = now
+                                change.consume()
+                                scope.launch { rightRail.snapTo(rightRail.value + dragAmount) }
+                            }
+                        },
                 )
             }
         }
@@ -347,10 +405,12 @@ private fun RailLayer(
                             .roundToInt()
                         // Each card follows the one above it out of the bottom
                         // edge, so the rail arrives as a run of cards, not a slab.
-                        val held = (card.row * EntranceStagger).coerceAtMost(0.36f)
+                        val held = (card.row * EntranceStagger).coerceAtMost(0.24f)
                         val own = ((entrance() - held) / (1f - held)).coerceIn(0f, 1f)
-                        val eased = 1f - (1f - own) * (1f - own) * (1f - own)
-                        val drop = (1f - eased) * -dropUnit
+                        val eased = easeOutBack(own)
+                        // The cards rise from just under the focus line, so the
+                        // rail reads as one movement instead of a fall from above.
+                        val drop = (1f - eased) * dropUnit
                         val base = baseY + copy * height + drop
                         val center = base + metrics.cardH / 2f
                         val s = center - metrics.focusY
@@ -362,7 +422,7 @@ private fun RailLayer(
                         val y = metrics.focusY + metrics.radius * sin(thetaC) - metrics.cardH / 2f
                         val out = max(0f, abs(theta) - PI.toFloat())
                         val fade = if (out < 0.001f) 1f else (1f - out * 2f).coerceIn(0f, 1f)
-                        val scale = (0.88f + 0.16f * smooth) * railScale
+                        val scale = (0.88f + 0.16f * smooth) * railScale * (0.92f + 0.08f * eased)
                         translationX = railX + dx
                         translationY = y
                         scaleX = scale
@@ -395,9 +455,11 @@ private fun RailCardFace(
             .fillMaxSize()
             // The shadow is what separates one card from the card it covers.
             .shadow(
-                elevation = if (selected) 14.dp else 8.dp,
+                elevation = if (selected) 22.dp else 13.dp,
                 shape = CardRadius,
                 clip = false,
+                ambientColor = Color.Black.copy(alpha = 0.45f),
+                spotColor = Color.Black.copy(alpha = 0.6f),
             )
             .clip(CardRadius)
             .background(background)

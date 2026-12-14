@@ -64,7 +64,9 @@ class GsSplashView(context: Context) : FrameLayout(context) {
         started = true
         post {
             ValueAnimator.ofFloat(0f, 1.8f).apply {
-                duration = 1800
+                // The piece plays faster than it used to: the wait before anything
+                // appears was the part that felt like a black screen.
+                duration = 1150
                 interpolator = LinearInterpolator()
                 addUpdateListener {
                     time = it.animatedValue as Float
@@ -110,7 +112,7 @@ class GsSplashView(context: Context) : FrameLayout(context) {
         canvas.scale(s * z, s * z)
         canvas.translate(-553f, -512f)
 
-        stroke.alpha = (255 * smooth(p(0.85f, 1.15f))).toInt()
+        stroke.alpha = (255 * smooth(p(0.04f, 0.46f))).toInt()
         for (path in letters) canvas.drawPath(path, stroke)
 
         if (k > 0f) {
