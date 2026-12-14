@@ -16,6 +16,7 @@ import android.os.SystemClock
 import android.view.ViewTreeObserver
 import android.view.PixelCopy
 import android.content.IntentFilter
+import android.content.SharedPreferences
 import android.provider.Settings
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -112,6 +113,12 @@ class MainActivity : ComponentActivity(), GsRootActions {
 
     private val permissionRequestCode = 1001
 
+    /** The system page shows exactly six digits. */
+    private val pairingCodePattern = Regex("[0-9]{6}")
+
+    private val prefs: SharedPreferences
+        get() = getSharedPreferences(PREFS_NAME, MODE_PRIVATE)
+
     /** The notification the pairing offer needs; the answer only decides the offer. */
     private val notificationPermission = registerForActivityResult(
         ActivityResultContracts.RequestPermission(),
@@ -150,8 +157,8 @@ class MainActivity : ComponentActivity(), GsRootActions {
                         else
                             "服务授权：用户未允许，未执行任何特权操作。",
                     )
-                    if (grantResult == PackageManager.PERMISSION_GRANTED && setupStep < SetupStep.Ready) {
-                        setupStep = SetupStep.Ready
+                    if (grantResult == PackageManager.PERMISSION_GRANTED && setupStep < SetupStep.READY) {
+                        setupStep = SetupStep.READY
                     }
                     sheet = null
                     refreshShizukuStatus()
@@ -165,10 +172,9 @@ class MainActivity : ComponentActivity(), GsRootActions {
         // appearance).  The snapshot is rebuilt below; what happened before
         // the rebuild is carried over.
         savedInstanceState?.getString(STATE_EVENT_LOG)?.let { eventLog.append(it) }
-        val stored = getSharedPreferences(PREFS_NAME, MODE_PRIVATE)
-            .getString("appearance", Appearance.System.name)
-        appearanceMode = runCatching { Appearance.valueOf(stored ?: Appearance.System.name) }
-            .getOrDefault(Appearance.System)
+        appearanceMode = prefs.getString("appearance", null)
+            ?.let { stored -> runCatching { Appearance.valueOf(stored) }.getOrNull() }
+            ?: Appearance.System
         ContextCompat.registerReceiver(
             this,
             pairingReceiver,
@@ -183,17 +189,8 @@ class MainActivity : ComponentActivity(), GsRootActions {
         // supported device.
         // A hand-picked device overrides the automatic match; the chain still
         // checks the kernel before it runs anything.
-        selectedDeviceId = getSharedPreferences(PREFS_NAME, MODE_PRIVATE)
-            .getString("selected_device", "")?.takeIf { it.isNotBlank() }
-        deviceProfile = GsDeviceChoices.byId(selectedDeviceId)
-            ?.let { GsDeviceCatalogue.byId(it.profileId) }
-            ?: GsDeviceCatalogue.match(
-                model = Build.MODEL,
-                device = Build.DEVICE,
-                product = Build.PRODUCT,
-                fingerprint = Build.FINGERPRINT,
-                kernel = System.getProperty("os.version").orEmpty(),
-            )
+        selectedDeviceId = prefs.getString("selected_device", "")?.takeIf { it.isNotBlank() }
+        deviceProfile = matchDeviceProfile()
         rootController.setDeviceProfile(deviceProfile)
         supportEntry = GsSupportCatalogue.match(
             model = Build.MODEL,
@@ -202,13 +199,12 @@ class MainActivity : ComponentActivity(), GsRootActions {
             buildId = Build.ID,
             kernel = System.getProperty("os.version").orEmpty(),
         )
-        val storedPayload = getSharedPreferences(PREFS_NAME, MODE_PRIVATE)
-            .getInt("payload_version", GsPayloadCatalogue.VERIFIED_ID)
-        val resolvedPayload = deviceProfile?.versions?.firstOrNull { it.id == storedPayload }
-            ?: deviceProfile?.verified
-            ?: GsPayloadCatalogue.byId(storedPayload)
-        payloadVersionId = resolvedPayload.id
-        rootController.setPayloadVersion(resolvedPayload)
+        val payload = resolvePayloadVersion(
+            profile = deviceProfile,
+            wanted = prefs.getInt("payload_version", GsPayloadCatalogue.VERIFIED_ID),
+        )
+        payloadVersionId = payload.id
+        rootController.setPayloadVersion(payload)
         // A tool that is used with one hand does not need the system clock in
         // the way; the window takes the whole screen the way a game does.
         WindowCompat.setDecorFitsSystemWindows(window, false)
@@ -225,42 +221,7 @@ class MainActivity : ComponentActivity(), GsRootActions {
                 Appearance.Dark -> true
             }
             GsRootApp(
-                state = GsRootUiState(
-                    isDark = isDark,
-                    appearance = appearanceMode,
-                    versionName = appVersionName(),
-                    tab = tab,
-                    payloadVersion = GsPayloadCatalogue.byId(payloadVersionId),
-                    sheet = sheet,
-                    sheetStep = sheetStep,
-                    setupStep = setupStep,
-                    rootPhase = rootController.phase,
-                    rootTitle = rootController.phaseTitle,
-                    rootDetail = rootController.phaseDetail,
-                    rootReady = rootController.rootReady,
-                    needsReboot = rootController.needsReboot,
-                    terminalText = rootController.terminalText,
-                    reportText = reportText,
-                    deviceFacts = deviceFacts,
-                    deviceProfile = deviceProfile?.let { profile ->
-                        GsDeviceChoices.byId(selectedDeviceId)?.let { profile.name + " · " + it.name } ?: profile.name
-                    } ?: "未适配",
-                    supportedChains = deviceProfile?.versions?.size ?: 0,
-                    deviceModel = Build.MODEL,
-                    deviceKernel = System.getProperty("os.version").orEmpty(),
-                    supportSummary = GsSupportCatalogue.summary(),
-                    currentSupport = supportEntry?.let { "${it.level.label} · ${it.family}" }
-                        ?: GsGhostLockCatalogue.byKernel(System.getProperty("os.version").orEmpty())
-                            ?.let { "已内置 · 内核链 · " + it.devices.joinToString(" / ") }
-                        ?: "未收录",
-                    selectedDeviceId = selectedDeviceId,
-                    deviceAuto = selectedDeviceId == null,
-                    pairingPort = pairingPort,
-                    pairingCode = pairingCode,
-                    connectPort = connectPort,
-                    toast = toast,
-                    confirm = confirm,
-                ),
+                state = uiState(isDark = isDark),
                 actions = this,
                 captureThemeSnapshot = { onReady -> captureWindow(onReady) },
             )
@@ -272,6 +233,76 @@ class MainActivity : ComponentActivity(), GsRootActions {
         refreshShizukuStatus()
         runDiagnostics()
     }
+
+    /** The snapshot the interface draws itself from. */
+    private fun uiState(isDark: Boolean): GsRootUiState = GsRootUiState(
+        isDark = isDark,
+        appearance = appearanceMode,
+        versionName = appVersionName(),
+        tab = tab,
+        payloadVersion = GsPayloadCatalogue.byId(payloadVersionId),
+        sheet = sheet,
+        sheetStep = sheetStep,
+        setupStep = setupStep,
+        rootPhase = rootController.phase,
+        rootTitle = rootController.phaseTitle,
+        rootDetail = rootController.phaseDetail,
+        rootReady = rootController.rootReady,
+        needsReboot = rootController.needsReboot,
+        terminalText = rootController.terminalText,
+        reportText = reportText,
+        deviceFacts = deviceFacts,
+        deviceProfile = deviceLabel(),
+        supportedChains = deviceProfile?.versions?.size ?: 0,
+        deviceModel = Build.MODEL,
+        deviceKernel = System.getProperty("os.version").orEmpty(),
+        supportSummary = GsSupportCatalogue.summary(),
+        currentSupport = currentSupportLabel(),
+        selectedDeviceId = selectedDeviceId,
+        deviceAuto = selectedDeviceId == null,
+        pairingPort = pairingPort,
+        pairingCode = pairingCode,
+        connectPort = connectPort,
+        toast = toast,
+        confirm = confirm,
+    )
+
+    /** The profile name, with the hand-picked device beside it when there is one. */
+    private fun deviceLabel(): String = deviceProfile?.let { profile ->
+        GsDeviceChoices.byId(selectedDeviceId)?.let { "${profile.name} · ${it.name}" }
+            ?: profile.name
+    } ?: "未适配"
+
+    /** What the app knows about this device, or that it knows nothing. */
+    private fun currentSupportLabel(): String =
+        supportEntry?.let { "${it.level.label} · ${it.family}" }
+            ?: GsGhostLockCatalogue.byKernel(System.getProperty("os.version").orEmpty())
+                ?.let { "已内置 · 内核链 · ${it.devices.joinToString(" / ")}" }
+            ?: "未收录"
+
+    /**
+     * The profile for the hand-picked device, or the one this device matches
+     * by itself. The two callers resolve it the same way.
+     */
+    private fun matchDeviceProfile(): GsDeviceProfile? =
+        GsDeviceChoices.byId(selectedDeviceId)
+            ?.let { GsDeviceCatalogue.byId(it.profileId) }
+            ?: GsDeviceCatalogue.match(
+                model = Build.MODEL,
+                device = Build.DEVICE,
+                product = Build.PRODUCT,
+                fingerprint = Build.FINGERPRINT,
+                kernel = System.getProperty("os.version").orEmpty(),
+            )
+
+    /**
+     * The build a profile carries for this id, the profile's verified build, or
+     * the catalogue entry when no profile matched.
+     */
+    private fun resolvePayloadVersion(profile: GsDeviceProfile?, wanted: Int): GsPayloadVersion =
+        profile?.versions?.firstOrNull { it.id == wanted }
+            ?: profile?.verified
+            ?: GsPayloadCatalogue.byId(wanted)
 
     override fun onResume() {
         super.onResume()
@@ -357,8 +388,8 @@ class MainActivity : ComponentActivity(), GsRootActions {
         eventLog.append(line).append('\n')
         // A long session must not carry an unbounded log around; the oldest
         // lines go first, and never in the middle of one.
-        if (eventLog.length > MaxEventLogChars) {
-            val cut = eventLog.indexOf("\n", eventLog.length - MaxEventLogChars)
+        if (eventLog.length > MAX_EVENT_LOG_CHARS) {
+            val cut = eventLog.indexOf("\n", eventLog.length - MAX_EVENT_LOG_CHARS)
             if (cut >= 0) eventLog.delete(0, cut + 1)
         }
         publishReport()
@@ -385,14 +416,14 @@ class MainActivity : ComponentActivity(), GsRootActions {
     private val clearToast = Runnable { toast = null }
 
     private fun loadAdbPort(): Int? {
-        val stored = getSharedPreferences(PREFS_NAME, MODE_PRIVATE).getInt("adb_port", -1)
+        val stored = prefs.getInt("adb_port", -1)
         return if (stored in 1..65535) stored else null
     }
 
     private fun rememberAdbPort(port: Int) {
         adbPort = port
         rootController.setPort(port)
-        getSharedPreferences(PREFS_NAME, MODE_PRIVATE).edit().putInt("adb_port", port).apply()
+        prefs.edit().putInt("adb_port", port).apply()
     }
 
     private fun advanceTo(step: Int) {
@@ -413,16 +444,16 @@ class MainActivity : ComponentActivity(), GsRootActions {
                 when (val uid = Shizuku.getUid()) {
                     0 -> "UID 0（Root 后端）"
                     2000 -> "UID 2000（ADB Shell 后端）"
-                    else -> "UID " + uid + "（其他身份）"
+                    else -> "UID $uid（其他身份）"
                 }
             }
-            shizukuStatus = "无线配对：已建立 · 身份：" + identity +
-                " · 应用授权：" + if (permission) "已授权" else "未授权"
-            if (permission && setupStep < SetupStep.Ready) {
-                setupStep = SetupStep.Ready
+            val granted = if (permission) "已授权" else "未授权"
+            shizukuStatus = "无线配对：已建立 · 身份：$identity · 应用授权：$granted"
+            if (permission && setupStep < SetupStep.READY) {
+                setupStep = SetupStep.READY
             }
         } catch (e: Exception) {
-            shizukuStatus = "服务响应异常（" + e.javaClass.simpleName + "）。"
+            shizukuStatus = "服务响应异常（${e.javaClass.simpleName}）。"
         }
     }
 
@@ -435,9 +466,8 @@ class MainActivity : ComponentActivity(), GsRootActions {
     override fun selectPayloadVersion(version: GsPayloadVersion) {
         payloadVersionId = version.id
         rootController.setPayloadVersion(version)
-        getSharedPreferences(PREFS_NAME, MODE_PRIVATE)
-            .edit().putInt("payload_version", version.id).apply()
-        appendReportLine("已选择载荷：" + version.label + "（" + version.status.label + "）")
+        prefs.edit().putInt("payload_version", version.id).apply()
+        appendReportLine("已选择载荷：${version.label}（${version.status.label}）")
     }
 
     override fun openStep(step: Int) {
@@ -463,8 +493,7 @@ class MainActivity : ComponentActivity(), GsRootActions {
 
     override fun selectDevice(id: String?) {
         selectedDeviceId = id
-        getSharedPreferences(PREFS_NAME, MODE_PRIVATE)
-            .edit().putString("selected_device", id ?: "").apply()
+        prefs.edit().putString("selected_device", id ?: "").apply()
         applySelectedDevice()
         sheet = null
     }
@@ -474,18 +503,10 @@ class MainActivity : ComponentActivity(), GsRootActions {
      * match when the picker was cleared.
      */
     private fun applySelectedDevice() {
-        val profile = GsDeviceChoices.byId(selectedDeviceId)
-            ?.let { GsDeviceCatalogue.byId(it.profileId) }
-            ?: GsDeviceCatalogue.match(
-                model = Build.MODEL,
-                device = Build.DEVICE,
-                product = Build.PRODUCT,
-                fingerprint = Build.FINGERPRINT,
-                kernel = System.getProperty("os.version").orEmpty(),
-            )
+        val profile = matchDeviceProfile()
         deviceProfile = profile
         rootController.setDeviceProfile(profile)
-        val resolved = profile?.verified ?: GsPayloadCatalogue.byId(payloadVersionId)
+        val resolved = resolvePayloadVersion(profile, payloadVersionId)
         payloadVersionId = resolved.id
         rootController.setPayloadVersion(resolved)
         publishReport()
@@ -551,7 +572,7 @@ class MainActivity : ComponentActivity(), GsRootActions {
             showToast("请输入 1–65535 之间的配对端口")
             return
         }
-        if (!code.matches(Regex("[0-9]{6}"))) {
+        if (!pairingCodePattern.matches(code)) {
             showToast("请输入系统页面显示的 6 位数字配对码")
             return
         }
@@ -559,7 +580,7 @@ class MainActivity : ComponentActivity(), GsRootActions {
             showToast("请等待当前配对操作结束")
             return
         }
-        appendReportLine("开始无线配对：本机端口 " + port + "。配对码不会写入诊断报告。")
+        appendReportLine("开始无线配对：本机端口 $port。配对码不会写入诊断报告。")
         pairingExecutor.execute {
             val result = runCatching {
                 val keyStore = PreferenceAdbKeyStore(getSharedPreferences("adb_pairing_keys", MODE_PRIVATE))
@@ -581,9 +602,9 @@ class MainActivity : ComponentActivity(), GsRootActions {
                         is AdbInvalidPairingCodeException -> "配对码不正确，请返回系统页面重新确认。"
                         is java.net.ConnectException -> "无法连接本机配对端口，请确认配对页面仍打开且端口正确。"
                         is java.net.SocketTimeoutException -> "配对连接超时，请确认系统配对页面仍处于等待状态。"
-                        else -> "配对失败（" + (error?.javaClass?.simpleName ?: "未知错误") + "）。"
+                        else -> "配对失败（${error?.javaClass?.simpleName ?: "未知错误"}）。"
                     }
-                    appendReportLine("无线调试配对失败：" + reason)
+                    appendReportLine("无线调试配对失败：$reason")
                     showToast(reason)
                 }
             }
@@ -597,7 +618,7 @@ class MainActivity : ComponentActivity(), GsRootActions {
             return
         }
         if (Shizuku.pingBinder()) {
-            advanceTo(SetupStep.Ready)
+            advanceTo(SetupStep.READY)
             showToast("无线配对已建立")
             return
         }
@@ -608,7 +629,7 @@ class MainActivity : ComponentActivity(), GsRootActions {
         val binderLatch = CountDownLatch(1)
         val binderListener = Shizuku.OnBinderReceivedListener { binderLatch.countDown() }
         Shizuku.addBinderReceivedListener(binderListener)
-        appendReportLine("无线配对：启动本机服务；目标端口：" + port + "。")
+        appendReportLine("无线配对：启动本机服务；目标端口：$port。")
         pairingExecutor.execute {
             val result = runCatching {
                 val output = AdbServerStarter(this).start(port)
@@ -642,9 +663,9 @@ class MainActivity : ComponentActivity(), GsRootActions {
                         is java.util.concurrent.TimeoutException ->
                             "启动器已执行，但没有收到服务连接。不要连续重复启动。"
                         else ->
-                            "启动失败（" + (error?.javaClass?.simpleName ?: "未知错误") + "）。"
+                            "启动失败（${error?.javaClass?.simpleName ?: "未知错误"}）。"
                     }
-                    appendReportLine("无线配对失败：" + detail)
+                    appendReportLine("无线配对失败：$detail")
                     showToast(detail)
                 }
             }
@@ -658,7 +679,7 @@ class MainActivity : ComponentActivity(), GsRootActions {
         }
         try {
             if (Shizuku.checkSelfPermission() == PackageManager.PERMISSION_GRANTED) {
-                advanceTo(SetupStep.Ready)
+                advanceTo(SetupStep.READY)
                 showToast("已获得授权")
             } else {
                 // The flag only says that the service wants to explain itself
@@ -670,7 +691,7 @@ class MainActivity : ComponentActivity(), GsRootActions {
                 Shizuku.requestPermission(permissionRequestCode)
             }
         } catch (e: Exception) {
-            showToast("授权请求失败：" + e.javaClass.simpleName)
+            showToast("授权请求失败：${e.javaClass.simpleName}")
         }
     }
 
@@ -759,9 +780,9 @@ class MainActivity : ComponentActivity(), GsRootActions {
                     val stderr = process.errorStream.bufferedReader().use { it.readText() }.trim()
                     val exitCode = process.exitValue()
                     buildList {
-                        add("su 退出码：" + exitCode)
-                        if (stdout.isNotBlank()) add("su 输出：" + stdout)
-                        if (stderr.isNotBlank()) add("su 错误：" + stderr)
+                        add("su 退出码：$exitCode")
+                        if (stdout.isNotBlank()) add("su 输出：$stdout")
+                        if (stderr.isNotBlank()) add("su 错误：$stderr")
                         val rootAvailable = exitCode == 0 &&
                             Regex("(^|\\s)uid=0([(:]|\\s|$)").containsMatchIn(stdout)
                         add(
@@ -772,7 +793,7 @@ class MainActivity : ComponentActivity(), GsRootActions {
                 }
             }.getOrElse {
                 listOf(
-                    "无法调用 su：" + it.javaClass.simpleName + "。",
+                    "无法调用 su：${it.javaClass.simpleName}。",
                     "结论：未确认可用的 UID 0 su 通道。",
                 )
             }
@@ -819,10 +840,7 @@ class MainActivity : ComponentActivity(), GsRootActions {
 
     override fun setAppearance(value: Appearance) {
         appearanceMode = value
-        getSharedPreferences(PREFS_NAME, MODE_PRIVATE)
-            .edit()
-            .putString("appearance", value.name)
-            .apply()
+        prefs.edit().putString("appearance", value.name).apply()
     }
 
     override fun toggleAppearance() {
@@ -859,20 +877,20 @@ class MainActivity : ComponentActivity(), GsRootActions {
             report.append(text).append('\n')
         }
         val stamp = SimpleDateFormat("yyyy-MM-dd HH:mm:ss Z", Locale.US).format(Date())
-        line("GsRoot " + appVersionName())
-        line("检测时间：" + stamp)
+        line("GsRoot ${appVersionName()}")
+        line("检测时间：$stamp")
         line("")
         line("[设备]")
-        line("制造商：" + Build.MANUFACTURER)
-        line("品牌：" + Build.BRAND)
-        line("型号：" + Build.MODEL)
-        line("设备代号：" + Build.DEVICE)
-        line("Android：" + Build.VERSION.RELEASE + " (API " + Build.VERSION.SDK_INT + ")")
-        line("构建指纹：" + Build.FINGERPRINT)
-        line("安全补丁：" + Build.VERSION.SECURITY_PATCH)
+        line("制造商：${Build.MANUFACTURER}")
+        line("品牌：${Build.BRAND}")
+        line("型号：${Build.MODEL}")
+        line("设备代号：${Build.DEVICE}")
+        line("Android：${Build.VERSION.RELEASE} (API ${Build.VERSION.SDK_INT})")
+        line("构建指纹：${Build.FINGERPRINT}")
+        line("安全补丁：${Build.VERSION.SECURITY_PATCH}")
         line("")
         line("[内核]")
-        line("内核版本：" + readProperty("os.version"))
+        line("内核版本：${readProperty("os.version")}")
         line("")
         line("[无线配对]")
         line(shizukuStatus)
@@ -890,8 +908,8 @@ class MainActivity : ComponentActivity(), GsRootActions {
         line("本检测只读取公开设备属性与无线配对状态，不修改系统。")
 
         deviceFacts = listOf(
-            "型号" to (Build.MODEL + " · " + Build.DEVICE),
-            "系统" to (Build.VERSION.RELEASE + " · API " + Build.VERSION.SDK_INT),
+            "型号" to "${Build.MODEL} · ${Build.DEVICE}",
+            "系统" to "${Build.VERSION.RELEASE} · API ${Build.VERSION.SDK_INT}",
             "内核" to readProperty("os.version"),
             "安全补丁" to Build.VERSION.SECURITY_PATCH,
             "适配" to (deviceProfile?.let { "${it.name} · ${it.versions.size} 个构建" } ?: "未适配"),
@@ -909,7 +927,7 @@ class MainActivity : ComponentActivity(), GsRootActions {
     companion object {
         private const val PREFS_NAME = "gsroot_preferences"
         /** How much of the event history a window carries. */
-        private const val MaxEventLogChars = 24_000
+        private const val MAX_EVENT_LOG_CHARS = 24_000
         private const val STATE_EVENT_LOG = "event_log"
     }
 }

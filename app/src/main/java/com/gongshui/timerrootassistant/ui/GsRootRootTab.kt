@@ -311,14 +311,14 @@ private fun heroOf(state: GsRootUiState): HeroModel = when {
         tone = HeroTone.Running,
         icon = GsIcons.Bolt,
         title = "执行中",
-        subtitle = state.rootTitle.ifBlank { "利用链运行中" } + " · 约 30 秒",
+        subtitle = "${state.rootTitle.ifBlank { "利用链运行中" }} · 约 30 秒",
     )
 
     state.ready -> HeroModel(
         tone = HeroTone.Accent,
         icon = GsIcons.Bolt,
         title = "就绪",
-        subtitle = state.payloadVersion.label + " · " + state.deviceProfile,
+        subtitle = "${state.payloadVersion.label} · ${state.deviceProfile}",
     )
 
     else -> HeroModel(

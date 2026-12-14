@@ -326,9 +326,8 @@ internal fun SupportedSheet(state: GsRootUiState, actions: GsRootActions) {
             GlasmioGroupedList(Modifier.fillMaxWidth()) {
                 rows.forEachIndexed { index, entry ->
                     GlasmioListRow(
-                        title = entry.device + (entry.build?.let { build -> " · " + build } ?: ""),
-                        subtitle = entry.family +
-                            if (entry.bundled) " · 已内置" else " · 未内置",
+                        title = entry.device + (entry.build?.let { build -> " · $build" } ?: ""),
+                        subtitle = "${entry.family} · ${if (entry.bundled) "已内置" else "未内置"}",
                         detail = if (entry.bundled) "可执行" else "未内置",
                         showTopSeparator = index != 0,
                     )

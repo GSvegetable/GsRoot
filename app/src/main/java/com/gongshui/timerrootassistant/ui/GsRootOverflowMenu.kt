@@ -12,7 +12,7 @@ import io.github.neoruaa.glasmio.ui.GlasmioMenu
 import io.github.neoruaa.glasmio.ui.GlasmioMenuItem
 
 /** How many rows the overflow menu holds. */
-internal const val GsOverflowItemCount = 3
+internal const val GS_OVERFLOW_ITEM_COUNT = 3
 
 /**
  * Whether the overflow menu is open.
@@ -41,7 +41,7 @@ internal fun GsToolbarOverflowMenu(
     GlasmioMenu(
         expanded = overflow.expanded,
         onExpandedChange = { overflow.expanded = it },
-        itemCount = GsOverflowItemCount,
+        itemCount = GS_OVERFLOW_ITEM_COUNT,
         menuAnchorState = menuAnchor,
         externalAnchorBounds = menuAnchor.bounds,
         expandFromAnchor = Alignment.End,

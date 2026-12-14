@@ -13,7 +13,7 @@ enum class SetupStep(val title: String, val pending: String, val action: String)
 
     companion object {
         /** Every step is done; the exploit chain may run. */
-        const val Ready = 4
+        const val READY = 4
     }
 }
 
@@ -87,7 +87,7 @@ data class GsRootUiState(
     val confirm: GsRootConfirm? = null,
 ) {
     /** Preparation is complete. */
-    val ready: Boolean get() = setupStep >= SetupStep.Ready
+    val ready: Boolean get() = setupStep >= SetupStep.READY
 
     /** The chain is on its way. */
     val running: Boolean
@@ -111,6 +111,19 @@ data class GsRootUiState(
 
     val nextStep: SetupStep
         get() = SetupStep.entries[setupStep.coerceIn(0, SetupStep.entries.lastIndex)]
+
+    /** The heading of the open sheet. */
+    val sheetTitle: String
+        get() = when (sheet) {
+            GsSheet.Step -> SetupStep.entries[sheetStep.coerceIn(0, SetupStep.entries.lastIndex)].title
+            GsSheet.Terminal -> "Root 终端"
+            GsSheet.Log -> "实时日志"
+            GsSheet.Risk -> "执行范围"
+            GsSheet.Supported -> "支持设备"
+            GsSheet.DevicePick -> "选择设备"
+            GsSheet.Licenses -> "开源许可"
+            null -> ""
+        }
 }
 
 /**

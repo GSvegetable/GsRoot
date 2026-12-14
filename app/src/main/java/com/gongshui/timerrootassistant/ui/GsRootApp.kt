@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
@@ -68,7 +69,7 @@ fun GsRootApp(
 
         // The title belongs to the page, so a destination change publishes the
         // new key to the header registry.
-        androidx.compose.runtime.LaunchedEffect(state.tab) {
+        LaunchedEffect(state.tab) {
             if (committedTab != state.tab) {
                 committedTab = state.tab
                 headerMotion.finish(state.tab)
@@ -183,7 +184,7 @@ fun GsRootApp(
                     DeviceRailPanel(state = state, actions = actions)
                 } else if (sheet != null) {
                     GsGlassPane(
-                        title = sheetTitle(state),
+                        title = state.sheetTitle,
                         onDismiss = { actions.closeSheet() },
                     ) {
                         when (sheet) {
@@ -253,15 +254,4 @@ fun GsRootApp(
             }
         }
     }
-}
-
-private fun sheetTitle(state: GsRootUiState): String = when (state.sheet) {
-    GsSheet.Step -> SetupStep.entries[state.sheetStep.coerceIn(0, SetupStep.entries.lastIndex)].title
-    GsSheet.Terminal -> "Root 终端"
-    GsSheet.Log -> "实时日志"
-    GsSheet.Risk -> "执行范围"
-    GsSheet.Supported -> "支持设备"
-    GsSheet.DevicePick -> "选择设备"
-    GsSheet.Licenses -> "开源许可"
-    null -> ""
 }

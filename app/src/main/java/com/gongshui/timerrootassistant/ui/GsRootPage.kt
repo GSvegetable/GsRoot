@@ -83,7 +83,7 @@ internal fun GsPage(
                         }
                     }
                     if (state.toast != null) {
-                        Toast(
+                        GsToast(
                             text = state.toast,
                             modifier = Modifier
                                 .align(Alignment.TopCenter)
@@ -103,7 +103,7 @@ internal fun GsPage(
  * sheet of glass rises from the surface it was pressed into.
  */
 @Composable
-internal fun Toast(text: String, modifier: Modifier = Modifier) {
+internal fun GsToast(text: String, modifier: Modifier = Modifier) {
     val colors = GlasmioTheme.colors
     val appear = remember { Animatable(0f) }
     LaunchedEffect(text) {

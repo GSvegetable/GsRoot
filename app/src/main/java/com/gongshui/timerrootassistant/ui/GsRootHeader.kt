@@ -30,7 +30,6 @@ internal fun gsHeaderSpec(
     onToggleAppearance: () -> Unit,
     onAppearanceOrigin: (Offset) -> Unit,
 ): GlasmioHeaderSpec {
-    val colors = GlasmioTheme.colors
     // On a phone the two round controls live at the bottom edge, so the toolbar
     // holds nothing but the capsule and the space it needs.
     if (compact) {
@@ -45,18 +44,14 @@ internal fun gsHeaderSpec(
                     GlasmioHeaderAction(
                         key = "appearance",
                         visualKey = "appearance",
-                        contentDescription = if (state.isDark) "切换到浅色外观" else "切换到深色外观",
+                        contentDescription = appearanceActionLabel(state.isDark),
                         onClick = onToggleAppearance,
                     ) {
-                        Icon(
-                            imageVector = if (state.isDark) GsIcons.Sun else GsIcons.Moon,
-                            contentDescription = null,
-                            tint = colors.content,
-                            modifier = Modifier
-                                .size(19.dp)
-                                .onGloballyPositioned {
-                                    onAppearanceOrigin(it.boundsInWindow().center)
-                                },
+                        GsAppearanceGlyph(
+                            isDark = state.isDark,
+                            modifier = Modifier.onGloballyPositioned {
+                                onAppearanceOrigin(it.boundsInWindow().center)
+                            },
                         )
                     },
                 ),
@@ -76,13 +71,36 @@ internal fun gsHeaderSpec(
                         Icon(
                             imageVector = GsIcons.More,
                             contentDescription = null,
-                            tint = colors.content,
+                            tint = GlasmioTheme.colors.content,
                             modifier = Modifier.size(19.dp),
                         )
                     },
                 ),
             ),
         ),
+    )
+}
+
+/** What the appearance switch does, in the words a screen reader says. */
+internal fun appearanceActionLabel(isDark: Boolean): String =
+    if (isDark) "切换到浅色外观" else "切换到深色外观"
+
+/**
+ * The glyph of the appearance switch.
+ *
+ * The toolbar and the phone's bottom edge draw the same control; only the
+ * place they put its origin differs.
+ */
+@Composable
+internal fun GsAppearanceGlyph(
+    isDark: Boolean,
+    modifier: Modifier = Modifier,
+) {
+    Icon(
+        imageVector = if (isDark) GsIcons.Sun else GsIcons.Moon,
+        contentDescription = appearanceActionLabel(isDark),
+        tint = GlasmioTheme.colors.content,
+        modifier = modifier.size(19.dp),
     )
 }
 

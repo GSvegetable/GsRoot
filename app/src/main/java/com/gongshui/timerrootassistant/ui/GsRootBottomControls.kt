@@ -36,26 +36,23 @@ internal fun GsBottomControls(
     onAppearanceOrigin: (Offset) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val colors = GlasmioTheme.colors
     Row(
         modifier = modifier.fillMaxWidth(),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.SpaceBetween,
     ) {
         GlasmioIconButton(onClick = onToggleAppearance) {
-            Icon(
-                imageVector = if (state.isDark) GsIcons.Sun else GsIcons.Moon,
-                contentDescription = if (state.isDark) "切换到浅色外观" else "切换到深色外观",
-                tint = colors.content,
-                modifier = Modifier
-                    .size(19.dp)
-                    .onGloballyPositioned { onAppearanceOrigin(it.boundsInWindow().center) },
+            GsAppearanceGlyph(
+                isDark = state.isDark,
+                modifier = Modifier.onGloballyPositioned {
+                    onAppearanceOrigin(it.boundsInWindow().center)
+                },
             )
         }
         GlasmioMenu(
             expanded = overflow.expanded,
             onExpandedChange = { overflow.expanded = it },
-            itemCount = GsOverflowItemCount,
+            itemCount = GS_OVERFLOW_ITEM_COUNT,
             expandFromAnchor = Alignment.End,
             // The liquid morph: the sheet grows out of the button that opened it.
             morphFromAnchor = true,
@@ -64,7 +61,7 @@ internal fun GsBottomControls(
                     Icon(
                         imageVector = GsIcons.More,
                         contentDescription = "更多操作",
-                        tint = colors.content,
+                        tint = GlasmioTheme.colors.content,
                         modifier = Modifier.size(19.dp),
                     )
                 }
