@@ -16,7 +16,6 @@ class SplashInstaller : ContentProvider() {
         app.registerActivityLifecycleCallbacks(
             object : Application.ActivityLifecycleCallbacks {
                 private var done = false
-                private var target: Activity? = null
 
                 override fun onActivityCreated(a: Activity, state: Bundle?) {
                     if (done || state != null) return
@@ -24,17 +23,16 @@ class SplashInstaller : ContentProvider() {
                     // request activity must not swallow it.
                     if (a.intent?.action != Intent.ACTION_MAIN) return
                     done = true
-                    target = a
-                }
-
-                override fun onActivityStarted(a: Activity) {
-                    if (a !== target) return
-                    target = null
+                    // The animation takes the very first frame the window
+                    // draws.  Waiting for onActivityStarted leaves the window
+                    // on its bare background until then.
                     (a.window.decorView as ViewGroup).addView(
                         GsSplashView(a),
                         ViewGroup.LayoutParams(-1, -1),
                     )
                 }
+
+                override fun onActivityStarted(a: Activity) {}
 
                 override fun onActivityResumed(a: Activity) {}
                 override fun onActivityPaused(a: Activity) {}

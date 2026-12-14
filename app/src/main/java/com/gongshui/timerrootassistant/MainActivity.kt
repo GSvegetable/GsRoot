@@ -238,6 +238,14 @@ class MainActivity : ComponentActivity(), GsRootActions {
             )
         }
 
+        // Binder calls and the device read are slow enough to hold the window
+        // on its background before the opening is ever drawn.  The animation
+        // takes the first frames; the device is read once it is under way.
+        window.decorView.postDelayed({ startUp() }, 600)
+    }
+
+    private fun startUp() {
+        if (isFinishing || isDestroyed) return
         Shizuku.addBinderReceivedListener(binderReceivedListener)
         Shizuku.addBinderDeadListener(binderDeadListener)
         Shizuku.addRequestPermissionResultListener(permissionResultListener)
@@ -396,7 +404,7 @@ class MainActivity : ComponentActivity(), GsRootActions {
 
     private fun appVersionName(): String = runCatching {
         packageManager.getPackageInfo(packageName, 0).versionName
-    }.getOrNull() ?: "0.7.3"
+    }.getOrNull() ?: "0.7.4"
 
     private fun appendReportLine(line: String) {
         eventLog.append(line).append('\n')
