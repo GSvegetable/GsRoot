@@ -25,7 +25,7 @@ enum class GsTab(val label: String, val title: String) {
 }
 
 /** Sheets that sit above the tab content. */
-enum class GsSheet { Step, Terminal, Log, Risk, Supported, DevicePick, Licenses, Version }
+enum class GsSheet { Step, Terminal, Log, Risk, Supported, DevicePick, Licenses }
 
 enum class Appearance(val label: String) {
     System("跟随系统"),
@@ -48,7 +48,7 @@ data class GsRootConfirm(
 data class GsRootUiState(
     val isDark: Boolean = false,
     val appearance: Appearance = Appearance.System,
-    val versionName: String = "0.7.2",
+    val versionName: String = "0.7.3",
     val tab: GsTab = GsTab.Root,
     /** The exploit build the flow will deploy. */
     val payloadVersion: GsPayloadVersion = GsPayloadCatalogue.default,
@@ -126,7 +126,6 @@ data class GsRootUiState(
             GsSheet.Supported -> "支持设备"
             GsSheet.DevicePick -> "选择设备"
             GsSheet.Licenses -> "开源许可"
-            GsSheet.Version -> "版本"
             null -> ""
         }
 }
@@ -146,7 +145,6 @@ interface GsRootActions {
     fun openSupported() {}
     fun openDevicePicker() {}
     fun openLicenses() {}
-    fun openVersion() {}
     fun requestDeviceDetails() {}
     fun selectDevice(id: String?) {}
     fun openLink(url: String) {}

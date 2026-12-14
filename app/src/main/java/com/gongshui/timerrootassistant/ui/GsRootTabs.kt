@@ -18,6 +18,10 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
@@ -26,6 +30,8 @@ import io.github.neoruaa.glasmio.core.IosTypography
 import io.github.neoruaa.glasmio.ui.GlasmioButton
 import io.github.neoruaa.glasmio.ui.GlasmioGroupedList
 import io.github.neoruaa.glasmio.ui.GlasmioListRow
+import com.gongshui.timerrootassistant.root.GsPayloadCatalogue
+import com.gongshui.timerrootassistant.root.label
 import io.github.neoruaa.glasmio.ui.GlasmioSectionTitle
 
 /** What the tablet is, and what the last run left behind. */
@@ -121,14 +127,43 @@ internal fun SettingsTab(
             Spacer(Modifier.height(22.dp))
 
             GlasmioSectionTitle("关于")
+            var showVersion by rememberSaveable { mutableStateOf(false) }
+            val latest = GsPayloadCatalogue.versions.lastOrNull()
+            val updateState = when {
+                latest == null -> "目录中没有可用的构建"
+                latest.id == state.payloadVersion.id -> "已是最新构建（${latest.label}）"
+                else -> "目录中有更新的构建 ${latest.label}"
+            }
             GlasmioGroupedList(Modifier.fillMaxWidth()) {
                 GlasmioListRow(
                     title = "版本",
                     detail = state.versionName,
-                    onClick = { actions.openVersion() },
+                    onClick = { showVersion = !showVersion },
                     showTopSeparator = false,
                     showDisclosure = true,
                 )
+                if (showVersion) {
+                    GlasmioListRow(title = "更新状态", detail = updateState)
+                    GlasmioListRow(title = "当前载荷", detail = state.payloadVersion.label)
+                }
+            }
+            if (showVersion) {
+                Spacer(Modifier.height(12.dp))
+                GlasmioGroupedList(Modifier.fillMaxWidth()) {
+                    GlasmioListRow(
+                        title = "支持设备",
+                        detail = state.supportSummary,
+                        onClick = { actions.openSupported() },
+                        showTopSeparator = false,
+                        showDisclosure = true,
+                    )
+                    GlasmioListRow(
+                        title = "开源许可",
+                        detail = "第三方组件",
+                        onClick = { actions.openLicenses() },
+                        showDisclosure = true,
+                    )
+                }
             }
 
             Spacer(Modifier.height(24.dp))

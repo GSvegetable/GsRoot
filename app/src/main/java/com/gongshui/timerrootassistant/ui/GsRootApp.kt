@@ -194,7 +194,6 @@ fun GsRootApp(
                             GsSheet.Supported -> SupportedSheet(state = state, actions = actions)
                             GsSheet.DevicePick -> Unit
                             GsSheet.Licenses -> LicenseSheet()
-                            GsSheet.Version -> VersionSheet(state = state, actions = actions)
                         }
                     }
                 }

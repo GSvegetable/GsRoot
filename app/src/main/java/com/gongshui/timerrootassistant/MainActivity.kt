@@ -396,7 +396,7 @@ class MainActivity : ComponentActivity(), GsRootActions {
 
     private fun appVersionName(): String = runCatching {
         packageManager.getPackageInfo(packageName, 0).versionName
-    }.getOrNull() ?: "0.7.2"
+    }.getOrNull() ?: "0.7.3"
 
     private fun appendReportLine(line: String) {
         eventLog.append(line).append('\n')
@@ -503,10 +503,6 @@ class MainActivity : ComponentActivity(), GsRootActions {
 
     override fun openLicenses() {
         sheet = GsSheet.Licenses
-    }
-
-    override fun openVersion() {
-        sheet = GsSheet.Version
     }
 
     override fun selectDevice(id: String?) {
