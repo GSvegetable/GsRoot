@@ -209,48 +209,7 @@ jobs:
 
           # Every build of the catalogue has to be inside the package, byte
           # for byte: the app verifies the same md5 again on the device.
-          python3 - <<'PY'
-          import hashlib
-          import re
-          import subprocess
-          import sys
-
-          catalogue = open(
-              "app/src/main/java/com/gongshui/timerrootassistant/root/GsPayloadCatalogue.kt",
-              encoding="utf-8",
-          ).read()
-          entries = re.findall(r'id = (\d+),.*?md5 = "([0-9a-f]{32})"', catalogue, re.S)
-          apk = "app/build/outputs/apk/debug/app-debug.apk"
-          for build, digest in entries:
-              name = "timer_vivo%s" % build
-              data = subprocess.run(
-                  ["unzip", "-p", apk, "assets/payload/%s" % name],
-                  capture_output=True,
-                  check=True,
-              ).stdout
-              got = hashlib.md5(data).hexdigest()
-              if got != digest:
-                  print("payload %s: md5 %s, expected %s" % (name, got, digest))
-                  sys.exit(1)
-          print("%d payloads verified inside the APK." % len(entries))
-
-          # The profile the in-house builds read has to be the one in the APK.
-          conf = subprocess.run(
-              ["unzip", "-p", apk, "assets/payload/timer.conf"],
-              capture_output=True,
-              check=True,
-          ).stdout
-          conf_md5 = hashlib.md5(conf).hexdigest()
-          declared = set(
-              digest for build, digest in re.findall(
-                  r'id = (\d+),.*?confMd5 = "([0-9a-f]{32})"', catalogue, re.S
-              )
-          )
-          if declared and conf_md5 not in declared:
-              print("timer.conf md5 %s is not the one the catalogue names" % conf_md5)
-              sys.exit(1)
-          print("kernel profile verified: %s" % conf_md5)
-          PY
+          python3 scripts/verify_apk_payloads.py app/build/outputs/apk/debug/app-debug.apk
 
           echo "GsRoot APK verification passed."
           sha256sum "$APK"

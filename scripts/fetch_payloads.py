@@ -9,15 +9,12 @@ app can never ship a payload that is not the one that was reviewed.
 
 import hashlib
 import os
-import re
 import sys
 import urllib.request
 
+from payload_manifest import manifest_entries
+
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-CATALOGUE = os.path.join(
-    ROOT,
-    "app/src/main/java/com/gongshui/timerrootassistant/root/GsPayloadCatalogue.kt",
-)
 TARGET = os.path.join(ROOT, "app/src/main/assets/payload")
 SOURCES = [
     ("https://cdn.jsdelivr.net/gh/GSvegetable/TimerRoot-vivo@main/ipa2453/{name}", {}),
@@ -27,13 +24,6 @@ SOURCES = [
         {"Accept": "application/vnd.github.raw"},
     ),
 ]
-
-
-def catalogue_entries():
-    """Every build in the catalogue with the md5 it has to arrive with."""
-    text = open(CATALOGUE, encoding="utf-8").read()
-    entries = re.findall(r'id = (\d+),.*?md5 = "([0-9a-f]{32})"', text, re.S)
-    return [(int(build), digest) for build, digest in entries]
 
 
 def fetch(name, expected):
@@ -66,15 +56,15 @@ def fetch(name, expected):
 
 def main():
     os.makedirs(TARGET, exist_ok=True)
-    entries = catalogue_entries()
+    entries = manifest_entries()
     if not entries:
         print("! the catalogue lists no builds")
         return 1
     print("    %d builds in the catalogue" % len(entries))
     missing = []
-    for build, digest in entries:
-        name = "timer_vivo%d" % build
-        if fetch(name, digest):
+    for entry in entries:
+        name = entry.asset
+        if fetch(name, entry.md5):
             print("    + %s" % name)
         else:
             missing.append(name)
