@@ -53,7 +53,7 @@ class RemoteShell(private val session: AdbShellSession) {
         val block = "__GS_OUT=\$( { " + command + " ; } 2>&1 ); " +
             "__GS_RC=\$?; " +
             "printf '" + begin + "\\n%s\\n" + end + "%s\\n' \"\$__GS_OUT\" \"\$__GS_RC\"\n"
-        return await(id, begin, end, block, timeoutMs)
+        return await(begin, end, block, timeoutMs)
     }
 
     /**
@@ -67,7 +67,7 @@ class RemoteShell(private val session: AdbShellSession) {
         val end = "__GS_END_${id}__:"
         val payload = block +
             "__GS_RC=\$?; printf '" + begin + "\\n%s\\n" + end + "%s\\n' '' \"\$__GS_RC\"\n"
-        return await(id, begin, end, payload, timeoutMs)
+        return await(begin, end, payload, timeoutMs)
     }
 
     /** Sends raw text to the remote side without waiting for a marker. */
@@ -75,13 +75,20 @@ class RemoteShell(private val session: AdbShellSession) {
         session.write(text.toByteArray(Charsets.UTF_8))
     }
 
+    /**
+     * The text that was held back because the last character was cut in half.
+     *
+     * The stream ends whenever it ends: the bytes that never completed a
+     * character are returned instead of being dropped.
+     */
+    fun flush(): String = decoder.flush()
+
     /** Quotes [value] so it survives a round trip through the remote shell. */
     fun quote(value: String): String = "'" + value.replace("'", "'\\''") + "'"
 
     private class Match(val body: String, val code: Int)
 
     private fun await(
-        id: Int,
         begin: String,
         end: String,
         payload: String,
@@ -114,8 +121,21 @@ class RemoteShell(private val session: AdbShellSession) {
             }
             Thread.sleep(POLL_INTERVAL_MS)
         }
-        val pending = synchronized(lock) { buffer.toString() }
-        return Result(-1, pending)
+        // The marker never came.  What the command printed before the
+        // timeout is still worth having, but the echo of the command itself
+        // is not: the answer starts after the begin marker.
+        val timedOut = synchronized(lock) {
+            val beginMatch = beginPattern.find(buffer)
+            if (beginMatch == null) {
+                buffer.setLength(0)
+                Match("", -1)
+            } else {
+                val body = buffer.substring(beginMatch.range.last + 1)
+                buffer.delete(0, beginMatch.range.last + 1)
+                Match(body, -1)
+            }
+        }
+        return Result(timedOut.code, timedOut.body)
     }
 
     companion object {
@@ -144,11 +164,23 @@ class Utf8StreamDecoder {
         try {
             decoder.decode(bytes, chars, false)
         } catch (_: CharacterCodingException) {
+            // The stream holds bytes that are not UTF-8 at all.  They are
+            // replaced instead of being kept: keeping them would prepend
+            // the same broken bytes to every chunk that follows.
+            pending = ByteArray(0)
             return String(input, Charsets.UTF_8)
         }
         val consumed = bytes.position()
         pending = if (consumed < input.size) input.copyOfRange(consumed, input.size) else ByteArray(0)
         chars.flip()
         return chars.toString()
+    }
+
+    /** The bytes that were held back because the character was not complete. */
+    fun flush(): String {
+        if (pending.isEmpty()) return ""
+        val text = String(pending, Charsets.UTF_8)
+        pending = ByteArray(0)
+        return text
     }
 }

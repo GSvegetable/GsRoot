@@ -12,6 +12,7 @@ import com.gongshui.timerrootassistant.adb.PreferenceAdbKeyStore
 import java.util.Base64
 import java.util.concurrent.ExecutorService
 import java.util.concurrent.Executors
+import java.util.concurrent.atomic.AtomicBoolean
 
 /**
  * Drives the whole root flow inside the app.
@@ -38,6 +39,15 @@ class RootController(private val context: Context) {
     /** The exploit build the next run deploys. */
     var payloadVersion: GsPayloadVersion = GsPayloadCatalogue.default
         private set
+
+    /**
+     * The build the running flow deployed.
+     *
+     * The picker can arm another build while a chain is running.  The run
+     * itself must not change under its feet, so the build is locked here when
+     * the flow starts and every later decision reads this one.
+     */
+    private var activeVersion: GsPayloadVersion? = null
 
     /** Arms the flow with another build of the chain. */
     fun setPayloadVersion(version: GsPayloadVersion) {
@@ -67,6 +77,13 @@ class RootController(private val context: Context) {
     private var bootstrapSent = false
     private val reportBuilder = StringBuilder()
     private val terminalBuilder = StringBuilder()
+    /** Set when the user stops the session or the window goes away. */
+    private val cancelled = AtomicBoolean(false)
+    /** True once the controller was closed; late updates are dropped. */
+    @Volatile
+    private var closed = false
+    /** True while the exploit session is connected. */
+    private val sessionAlive = AtomicBoolean(false)
 
     fun reset() {
         phase = Phase.IDLE
@@ -95,30 +112,63 @@ class RootController(private val context: Context) {
             phaseDetail = "上次运行残留需重启清理的内核状态。重启后再试。"
             return
         }
+        if (executor.isShutdown) return
+        // The build and the profile are read here, on the thread that owns
+        // the state: a running flow must not change under its own feet.
+        val profile = deviceProfile
+        val version = payloadVersion
         busy = true
         reset()
-        executor.execute {
+        activeVersion = version
+        cancelled.set(false)
+        sessionAlive.set(false)
+        val accepted = executeTask {
             try {
-                runFlow(port)
+                runFlow(port, profile, version)
             } catch (t: Throwable) {
+                if (t is InterruptedException || Thread.currentThread().isInterrupted) {
+                    // The window was closed while the flow was running:
+                    // an interrupted run is not a failed run.
+                    post { busy = false }
+                    return@executeTask
+                }
                 fail("流程中断：${t.message?.takeIf { it.isNotBlank() } ?: t.javaClass.simpleName}")
             }
         }
+        if (!accepted) {
+            // The controller was closed between the check and the hand-off.
+            busy = false
+        }
+    }
+
+    /**
+     * Hands a task to the flow thread.
+     *
+     * The thread belongs to the window: when the window goes away the task is
+     * refused instead of throwing at the caller.
+     */
+    private fun executeTask(task: () -> Unit): Boolean = try {
+        executor.execute(task)
+        true
+    } catch (_: java.util.concurrent.RejectedExecutionException) {
+        false
     }
 
     /** Sends a line to the live root shell. */
     fun sendInput(line: String) {
         // The GhostLock chain has no interactive shell on its own session: the
         // exploit binary exits and the root child keeps the FIFO channel.  The
-        // terminal therefore has to go through that channel.
-        if (payloadVersion.mode == GsPayloadMode.KernelProfile) {
+        // terminal therefore has to go through that channel.  The build of the
+        // running flow decides which of the two it is - not the build that
+        // happens to be armed in the picker right now.
+        if ((activeVersion ?: payloadVersion).mode == GsPayloadMode.KernelProfile) {
             runRootCommand(line) { output ->
                 appendTerminal("\n" + "$" + " " + line + "\n" + output + "\n")
             }
             return
         }
         val shell = exploitShell ?: return
-        executor.execute {
+        executeTask {
             try {
                 shell.send(line + "\n")
             } catch (t: Throwable) {
@@ -129,7 +179,11 @@ class RootController(private val context: Context) {
 
     /** Closes the root session. The root shell dies with it. */
     fun stopSession() {
-        executor.execute {
+        // The flag is set before the work is queued: a flow that is still
+        // waiting for the chain has to notice the stop at once, and it waits
+        // on the same single thread this teardown is queued behind.
+        cancelled.set(true)
+        executeTask {
             try {
                 exploitShell?.send("exit\n")
                 Thread.sleep(400)
@@ -139,6 +193,7 @@ class RootController(private val context: Context) {
             exploitSession?.close()
             exploitSession = null
             exploitShell = null
+            sessionAlive.set(false)
             post {
                 sessionLive = false
                 // The session is gone, so the interface must not say that the
@@ -153,11 +208,11 @@ class RootController(private val context: Context) {
 
     /** Reboots the tablet through the ADB channel. */
     fun rebootDevice() {
-        executor.execute {
+        executeTask {
             try {
                 if (currentPort <= 0) {
                     post { appendTerminal("\n[gsroot] 还没有可用的无线调试端口，无法下发重启指令。\n") }
-                    return@execute
+                    return@executeTask
                 }
                 val shell = deployShell ?: openDeployShell(currentPort)
                 shell.run("reboot", 10_000)
@@ -169,18 +224,23 @@ class RootController(private val context: Context) {
 
     /** Runs a command through the persistent root channel created by the bootstrap. */
     fun runRootCommand(command: String, callback: (String) -> Unit) {
-        executor.execute {
+        executeTask {
             try {
                 if (currentPort <= 0) {
                     post { callback("错误：还没有可用的无线调试端口。") }
-                    return@execute
+                    return@executeTask
                 }
                 val shell = deployShell ?: openDeployShell(currentPort)
-                val offset = shell.run("wc -c < ${RootPayload.CHANNEL_OUT} 2>/dev/null || echo 0")
-                    .output.trim().lines().lastOrNull()?.trim()?.toIntOrNull() ?: 0
+                // The channel grows in bytes and the offset is a byte count,
+                // so the new part is read on the device side.  Cutting the
+                // answer here would cut it at the wrong place as soon as the
+                // output holds a multi byte character.
+                val offset = channelSize(shell)
                 if (command.length > MAX_COMMAND) {
-                    post { callback("错误：命令过长（${command.length} 字符），控制通道最多接受 $MAX_COMMAND 字符。") }
-                    return@execute
+                    post {
+                        callback("错误：命令过长（${command.length} 字符），控制通道最多接受 $MAX_COMMAND 字符。")
+                    }
+                    return@executeTask
                 }
                 val quoted = shell.quote(command)
                 // The command is staged in a file first, so the FIFO write is
@@ -195,19 +255,12 @@ class RootController(private val context: Context) {
                     "( cat ${RootPayload.CHANNEL_DIR}/cmd.txt > ${RootPayload.CHANNEL_IN} ) >/dev/null 2>&1 &\n",
                     20_000,
                 )
-                var size = offset
                 val deadline = System.currentTimeMillis() + 15_000
                 while (System.currentTimeMillis() < deadline) {
                     Thread.sleep(250)
-                    val current = shell.run("wc -c < ${RootPayload.CHANNEL_OUT} 2>/dev/null || echo 0")
-                        .output.trim().lines().lastOrNull()?.trim()?.toIntOrNull() ?: 0
-                    if (current > size) {
-                        size = current
-                        break
-                    }
+                    if (channelSize(shell) > offset) break
                 }
-                val full = shell.run("cat ${RootPayload.CHANNEL_OUT} 2>/dev/null")
-                val body = if (full.output.length > offset) full.output.substring(offset) else full.output
+                val body = shell.run("tail -c +${offset + 1} ${RootPayload.CHANNEL_OUT} 2>/dev/null").output
                 post { callback(body) }
             } catch (t: Throwable) {
                 post {
@@ -217,24 +270,28 @@ class RootController(private val context: Context) {
         }
     }
 
+    /** How many bytes the root command channel holds right now. */
+    private fun channelSize(shell: RemoteShell): Int =
+        shell.run("wc -c < ${RootPayload.CHANNEL_OUT} 2>/dev/null || echo 0")
+            .output.trim().lines().lastOrNull()?.trim()?.toIntOrNull() ?: 0
+
     // ---------------------------------------------------------------- flow
 
+    @Volatile
     private var currentPort = 0
 
-    private fun runFlow(port: Int) {
+    private fun runFlow(port: Int, profile: GsDeviceProfile?, version: GsPayloadVersion) {
         currentPort = port
-        if (deviceProfile?.id == GsDeviceCatalogue.ghostLock.id) {
-            runGhostLockFlow(port)
+        if (profile != null && profile.id == GsDeviceCatalogue.ghostLock.id) {
+            runGhostLockFlow(port, profile)
             return
         }
         appendReport("GsRoot Root 流程")
         appendReport("时间：${java.text.SimpleDateFormat("yyyy-MM-dd HH:mm:ss Z", java.util.Locale.US).format(java.util.Date())}")
-        val profile = deviceProfile
         if (profile == null) {
             fail("不受支持", "当前设备未匹配任何设备档案。已停止，未执行任何特权操作。")
             return
         }
-        val version = payloadVersion
         if (profile.versions.none { it.id == version.id }) {
             fail("档案不一致", "所选构建不属于 ${profile.name} 的设备档案。已停止。")
             return
@@ -349,11 +406,12 @@ class RootController(private val context: Context) {
         exploit.onText = { text -> post { appendTerminal(text) } }
         session.start(object : AdbShellSession.Listener {
             override fun onOpened() {
+                sessionAlive.set(true)
                 post {
                     sessionLive = true
                     appendTerminal("[gsroot] 利用会话已建立，等待利用结果。\n")
                 }
-                if (payloadVersion.mode == GsPayloadMode.Upstream) {
+                if (version.mode == GsPayloadMode.Upstream) {
                     // The upstream build opens a shell without announcing the
                     // identity, so the session is asked who it is.
                     main.postDelayed({
@@ -367,7 +425,10 @@ class RootController(private val context: Context) {
             }
 
             override fun onClosed(reason: String) {
+                sessionAlive.set(false)
                 post {
+                    val tail = exploit.flush()
+                    if (tail.isNotEmpty()) appendTerminal(tail)
                     sessionLive = false
                     appendTerminal("\n[gsroot] 利用会话结束：$reason\n")
                 }
@@ -397,14 +458,11 @@ class RootController(private val context: Context) {
      * `rootsh/ready` and `rootsh/proof` only from the root child, and the
      * proof is the `id` output of that child.
      */
-    private fun runGhostLockFlow(port: Int) {
-        val profile = deviceProfile ?: run {
-            fail("不受支持", "当前设备未匹配任何设备档案。已停止，未执行任何特权操作。")
-            return
-        }
+    private fun runGhostLockFlow(port: Int, profile: GsDeviceProfile) {
         val version = GsGhostLockCatalogue.version
         appendReport("GsRoot · 内核链")
         appendReport("时间：${java.text.SimpleDateFormat("yyyy-MM-dd HH:mm:ss Z", java.util.Locale.US).format(java.util.Date())}")
+        appendReport("设备档案：${profile.name}")
         appendReport("载荷：${version.asset}")
         appendReport("")
 
@@ -463,6 +521,7 @@ class RootController(private val context: Context) {
         exploit.onText = { text -> post { appendTerminal(text) } }
         session.start(object : AdbShellSession.Listener {
             override fun onOpened() {
+                sessionAlive.set(true)
                 post {
                     sessionLive = true
                     appendTerminal("[gsroot] 内核链会话已建立。\n")
@@ -474,7 +533,10 @@ class RootController(private val context: Context) {
             }
 
             override fun onClosed(reason: String) {
+                sessionAlive.set(false)
                 post {
+                    val tail = exploit.flush()
+                    if (tail.isNotEmpty()) appendTerminal(tail)
                     sessionLive = false
                     appendTerminal("\n[gsroot] 利用会话结束：$reason\n")
                 }
@@ -486,10 +548,21 @@ class RootController(private val context: Context) {
         val deadline = System.currentTimeMillis() + 240_000
         var ready = false
         while (System.currentTimeMillis() < deadline) {
+            if (cancelled.get()) {
+                fail("已取消", "内核链已停止等待 root 通道。")
+                return
+            }
             val marker = lastValue(shell.run("cat ${RootPayload.CHANNEL_DIR}/ready 2>/dev/null"))
             if (marker.contains("ready")) {
                 ready = true
                 break
+            }
+            if (!sessionAlive.get()) {
+                // The chain died before it wrote the marker.  The binary
+                // itself may exit as soon as the root child is up, so the
+                // marker is read first.
+                fail("未完成", "内核链会话已结束，未建立 root 通道。")
+                return
             }
             Thread.sleep(1000)
         }
@@ -544,12 +617,18 @@ class RootController(private val context: Context) {
         }
     }
 
-    /** The lines that mean the chain reached uid 0. */
+    /**
+     * The lines that mean the chain reached uid 0.
+     *
+     * The markers belong to the build of the running flow: a build that is
+     * armed while another one runs must not decide what "root" means.
+     */
     private val rootMarkers: List<String>
-        get() = when (payloadVersion.mode) {
+        get() = when (activeVersion?.mode) {
             GsPayloadMode.Protocol -> listOf("ROOT_SHELL_OK", "child confirmed uid=0")
             GsPayloadMode.Upstream -> listOf("uid=0(root)", "ROOT_SHELL_OK")
             GsPayloadMode.KernelProfile -> listOf("GSROOT_CHANNEL_READY", "child is root!")
+            null -> emptyList()
         }
 
     private fun openDeployShell(port: Int): RemoteShell {
@@ -640,6 +719,9 @@ class RootController(private val context: Context) {
      * would leave a thread and a connection behind.
      */
     fun close() {
+        closed = true
+        cancelled.set(true)
+        sessionAlive.set(false)
         runCatching { exploitSession?.close() }
         runCatching { deploySession?.close() }
         exploitSession = null
@@ -685,7 +767,18 @@ class RootController(private val context: Context) {
         deployShell = null
     }
 
+    /**
+     * Appends to the terminal.
+     *
+     * The terminal buffer and the state behind it belong to the main thread:
+     * the flow writes from its own thread, so the text is handed over
+     * instead of being appended there.
+     */
     private fun appendTerminal(text: String) {
+        if (Looper.myLooper() != Looper.getMainLooper()) {
+            post { appendTerminal(text) }
+            return
+        }
         terminalBuilder.append(text)
         if (terminalBuilder.length > MAX_TERMINAL) {
             terminalBuilder.delete(0, terminalBuilder.length - MAX_TERMINAL)
@@ -705,7 +798,11 @@ class RootController(private val context: Context) {
             // The GhostLock root script starts the channel itself, before the
             // manager late-load; sending the bootstrap again would be a second
             // reader on the same FIFO.
-            if (!bootstrapSent && payloadVersion.mode != GsPayloadMode.KernelProfile) {
+            val mode = activeVersion?.mode
+            if (!bootstrapSent &&
+                mode != null &&
+                mode != GsPayloadMode.KernelProfile
+            ) {
                 bootstrapSent = true
                 main.postDelayed({ sendBootstrap() }, 1500)
             }
@@ -734,8 +831,11 @@ class RootController(private val context: Context) {
         post { report = text }
     }
 
+    /** Hands a piece of work to the main thread, unless the window is gone. */
     private fun post(block: () -> Unit) {
-        main.post(block)
+        main.post {
+            if (!closed) block()
+        }
     }
 
     companion object {

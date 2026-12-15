@@ -55,7 +55,17 @@ class AdbShellSession(
      */
     fun start(listener: Listener) {
         require(port in 1..65535) { "ADB port is out of range" }
+        try {
+            connectAndOpen(listener)
+        } catch (t: Throwable) {
+            // A half open socket is a leaked socket: the stream is closed
+            // before the failure travels on.
+            close()
+            throw t
+        }
+    }
 
+    private fun connectAndOpen(listener: Listener) {
         val plain = Socket()
         plain.tcpNoDelay = true
         plain.connect(InetSocketAddress(host, port), CONNECT_TIMEOUT_MS)
@@ -162,6 +172,10 @@ class AdbShellSession(
             runCatching { output?.close() }
             runCatching { tlsSocket?.close() }
             runCatching { socket?.close() }
+            // A write after the close fails with a clear reason instead of
+            // an error from the closed stream.
+            input = null
+            output = null
         }
     }
 
