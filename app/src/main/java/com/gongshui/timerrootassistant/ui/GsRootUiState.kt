@@ -48,7 +48,8 @@ data class GsRootConfirm(
 data class GsRootUiState(
     val isDark: Boolean = false,
     val appearance: Appearance = Appearance.System,
-    val versionName: String = "0.8.2",
+    /** The version of the running package; empty when it cannot be read. */
+    val versionName: String = "",
     val tab: GsTab = GsTab.Root,
     /** The exploit build the flow will deploy. */
     val payloadVersion: GsPayloadVersion = GsPayloadCatalogue.default,

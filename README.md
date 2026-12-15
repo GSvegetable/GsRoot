@@ -29,6 +29,8 @@ Termux 或 adb 命令行。
 | `adbpairing/` | 无线调试配对与 ADB TLS 客户端：上游 ADB/Shizuku starter 源码由脚本生成 |
 | `third_party/Shizuku/` | 固定版本的 Shizuku 子模块（服务端 / starter / API / provider） |
 | `scripts/` | 上游源码的身份改写与生成脚本 |
+| `scripts/payload_manifest.py` | 载荷目录的唯一解析入口：下载与 APK 复核都读它 |
+| `scripts/verify_apk_payloads.py` | 复核 APK 里每个载荷的 md5 与目录一致 |
 | `design/prototype.html` | 早先的界面探索（单文件，双击打开）；当前界面已按 Apple 的做法重做 |
 | `.github/workflows/build-apk.yml` | CI：编译 debug APK 并复核载荷 md5 |
 

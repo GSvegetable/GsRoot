@@ -35,6 +35,8 @@ private const val FG = 0xFFF2F2ED.toInt()
 class GsSplashView(context: Context) : FrameLayout(context) {
     private var time = 0f
     private var started = false
+    /** The opening animation; it is cancelled when the window goes away. */
+    private var animator: ValueAnimator? = null
     private val letters = buildLetters()
     private val drops = buildDrops()
     private val liquid = LiquidView(context)
@@ -63,7 +65,8 @@ class GsSplashView(context: Context) : FrameLayout(context) {
         if (started) return
         started = true
         post {
-            ValueAnimator.ofFloat(0f, 1.8f).apply {
+            if (!isAttachedToWindow) return@post
+            animator = ValueAnimator.ofFloat(0f, 1.8f).apply {
                 // The piece plays faster than it used to: the wait before anything
                 // appears was the part that felt like a black screen.
                 duration = 1150
@@ -81,6 +84,14 @@ class GsSplashView(context: Context) : FrameLayout(context) {
                 start()
             }
         }
+    }
+
+    override fun onDetachedFromWindow() {
+        // An animation that keeps running holds the view and keeps it
+        // drawing; the window is gone, so the piece is over.
+        animator?.cancel()
+        animator = null
+        super.onDetachedFromWindow()
     }
 
     override fun onTouchEvent(event: MotionEvent) = true

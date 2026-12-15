@@ -12,8 +12,6 @@ import android.os.Build
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
-import android.os.SystemClock
-import android.view.ViewTreeObserver
 import android.view.PixelCopy
 import android.content.IntentFilter
 import android.content.SharedPreferences
@@ -23,7 +21,6 @@ import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.core.content.ContextCompat
-import androidx.core.view.ViewCompat
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
@@ -61,6 +58,7 @@ import java.util.Date
 import java.util.Locale
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.Executors
+import java.util.concurrent.RejectedExecutionException
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicBoolean
 
@@ -116,6 +114,15 @@ class MainActivity : ComponentActivity(), GsRootActions {
     private var deviceDetailsGranted by mutableStateOf(false)
 
     private val permissionRequestCode = 1001
+
+    /** The opening work, delayed so the first frames belong to the animation. */
+    private val startupRunnable = Runnable { startUp() }
+
+    /** The note that lands once the refresh wave has passed. */
+    private val refreshToastRunnable = Runnable { showToast("状态已刷新") }
+
+    /** The listener that waits for the service while it is being started. */
+    private var serviceBinderListener: Shizuku.OnBinderReceivedListener? = null
 
     /** The system page shows exactly six digits. */
     private val pairingCodePattern = Regex("[0-9]{6}")
@@ -241,7 +248,7 @@ class MainActivity : ComponentActivity(), GsRootActions {
         // Binder calls and the device read are slow enough to hold the window
         // on its background before the opening is ever drawn.  The animation
         // takes the first frames; the device is read once it is under way.
-        window.decorView.postDelayed({ startUp() }, 600)
+        window.decorView.postDelayed(startupRunnable, 600)
     }
 
     private fun startUp() {
@@ -397,10 +404,17 @@ class MainActivity : ComponentActivity(), GsRootActions {
     }
 
     override fun onDestroy() {
+        // Nothing that was scheduled for later may run against a window that
+        // is already gone.
+        window.decorView.removeCallbacks(startupRunnable)
+        toastHandler.removeCallbacks(clearToast)
+        toastHandler.removeCallbacks(refreshToastRunnable)
         runCatching { unregisterReceiver(pairingReceiver) }
         Shizuku.removeBinderReceivedListener(binderReceivedListener)
         Shizuku.removeBinderDeadListener(binderDeadListener)
         Shizuku.removeRequestPermissionResultListener(permissionResultListener)
+        serviceBinderListener?.let { Shizuku.removeBinderReceivedListener(it) }
+        serviceBinderListener = null
         pairingExecutor.shutdownNow()
         // The root session belongs to the device, not to this window: it is
         // closed with the window so that a rebuilt activity does not leave an
@@ -409,9 +423,23 @@ class MainActivity : ComponentActivity(), GsRootActions {
         super.onDestroy()
     }
 
+    /**
+     * The version of the running package.
+     *
+     * The manifest is the only place the version is written down, so it is
+     * read from there instead of being repeated in the source.
+     */
     private fun appVersionName(): String = runCatching {
-        packageManager.getPackageInfo(packageName, 0).versionName
-    }.getOrNull() ?: "0.9.1"
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            packageManager.getPackageInfo(
+                packageName,
+                PackageManager.PackageInfoFlags.of(0L),
+            ).versionName
+        } else {
+            @Suppress("DEPRECATION")
+            packageManager.getPackageInfo(packageName, 0).versionName
+        }
+    }.getOrNull().orEmpty()
 
     private fun appendReportLine(line: String) {
         eventLog.append(line).append('\n')
@@ -434,6 +462,21 @@ class MainActivity : ComponentActivity(), GsRootActions {
                 append(eventLog)
             }
         }.ifEmpty { "尚未检测。" }
+    }
+
+    /**
+     * Hands a task to the pairing thread.
+     *
+     * The thread belongs to the window: when the window goes away the task
+     * is refused instead of throwing at the caller, and the flag that says
+     * "an operation is running" is released again.
+     */
+    private fun runPairingTask(task: () -> Unit): Boolean = try {
+        pairingExecutor.execute(task)
+        true
+    } catch (_: RejectedExecutionException) {
+        pairingInProgress.set(false)
+        false
     }
 
     private fun showToast(message: String) {
@@ -606,7 +649,7 @@ class MainActivity : ComponentActivity(), GsRootActions {
             return
         }
         appendReportLine("开始无线配对：本机端口 $port。配对码不会写入诊断报告。")
-        pairingExecutor.execute {
+        if (!runPairingTask {
             val result = runCatching {
                 val keyStore = PreferenceAdbKeyStore(getSharedPreferences("adb_pairing_keys", MODE_PRIVATE))
                 val key = AdbKey(keyStore, "GsRoot")
@@ -633,6 +676,9 @@ class MainActivity : ComponentActivity(), GsRootActions {
                     showToast(reason)
                 }
             }
+        }) {
+            // The window was closed before the task could start.
+            showToast("应用正在关闭，请重新打开")
         }
     }
 
@@ -653,9 +699,10 @@ class MainActivity : ComponentActivity(), GsRootActions {
         }
         val binderLatch = CountDownLatch(1)
         val binderListener = Shizuku.OnBinderReceivedListener { binderLatch.countDown() }
+        serviceBinderListener = binderListener
         Shizuku.addBinderReceivedListener(binderListener)
         appendReportLine("无线配对：启动本机服务；目标端口：$port。")
-        pairingExecutor.execute {
+        if (!runPairingTask {
             val result = runCatching {
                 val output = AdbServerStarter(this).start(port)
                 if (!Shizuku.pingBinder() && !binderLatch.await(20, TimeUnit.SECONDS)) {
@@ -669,6 +716,7 @@ class MainActivity : ComponentActivity(), GsRootActions {
             runOnUiThread {
                 pairingInProgress.set(false)
                 Shizuku.removeBinderReceivedListener(binderListener)
+                if (serviceBinderListener === binderListener) serviceBinderListener = null
                 if (isFinishing || isDestroyed) return@runOnUiThread
                 if (result.isSuccess) {
                     appendReportLine("无线配对已建立，本机服务在线。")
@@ -694,6 +742,9 @@ class MainActivity : ComponentActivity(), GsRootActions {
                     showToast(detail)
                 }
             }
+        }) {
+            // The window was closed before the task could start.
+            showToast("应用正在关闭，请重新打开")
         }
     }
 
@@ -820,12 +871,16 @@ class MainActivity : ComponentActivity(), GsRootActions {
         appendReportLine("")
         appendReportLine("[现有 Root 通道检查]")
         appendReportLine("正在进行只读检查；不会尝试获取 Root 或修改系统。")
-        pairingExecutor.execute {
+        if (!runPairingTask {
             val lines = runCatching {
                 val process = Runtime.getRuntime().exec(arrayOf("su", "-c", "id"))
                 val finished = process.waitFor(8, TimeUnit.SECONDS)
                 if (!finished) {
                     process.destroyForcibly()
+                    // The streams are closed with the process: a check that
+                    // times out must not leave a file handle behind.
+                    runCatching { process.inputStream.close() }
+                    runCatching { process.errorStream.close() }
                     listOf(
                         "su 检查超时（8 秒），已停止本次检查。",
                         "结论：未确认可用的 UID 0 su 通道。",
@@ -860,6 +915,9 @@ class MainActivity : ComponentActivity(), GsRootActions {
                 tab = GsTab.Device
                 showToast("检查完成，结果在诊断报告里")
             }
+        }) {
+            // The window was closed before the task could start.
+            showToast("应用正在关闭，请重新打开")
         }
     }
 
@@ -879,7 +937,8 @@ class MainActivity : ComponentActivity(), GsRootActions {
         refreshShizukuStatus()
         refreshDeviceDetails()
         // The wave is the feedback; the note lands once the wave has passed.
-        toastHandler.postDelayed({ showToast("状态已刷新") }, 760)
+        toastHandler.removeCallbacks(refreshToastRunnable)
+        toastHandler.postDelayed(refreshToastRunnable, 760)
     }
 
     override fun shareReport() {

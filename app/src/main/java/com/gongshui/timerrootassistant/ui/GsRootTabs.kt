@@ -137,7 +137,7 @@ internal fun SettingsTab(
             GlasmioGroupedList(Modifier.fillMaxWidth()) {
                 GlasmioListRow(
                     title = "版本",
-                    detail = state.versionName,
+                    detail = state.versionName.ifBlank { "未知" },
                     onClick = { },
                     showTopSeparator = false,
                     showDisclosure = false,

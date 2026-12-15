@@ -248,7 +248,14 @@ internal fun rememberGsSearchIndex(
         )
 
         // Settings, including the version row and the two ways to the author.
-        add(entry(GsSearchKind.Setting, "版本", state.versionName, "版本号 version") { actions.selectTab(GsTab.Settings) })
+        add(
+            entry(
+                GsSearchKind.Setting,
+                "版本",
+                state.versionName.ifBlank { "未知" },
+                "版本号 version",
+            ) { actions.selectTab(GsTab.Settings) },
+        )
         add(entry(GsSearchKind.Setting, "支持设备", state.supportSummary, "机型 名录 support") { actions.openSupported() })
         add(entry(GsSearchKind.Setting, "开源许可", "第三方组件", "许可 license 开源") { actions.openLicenses() })
         add(entry(GsSearchKind.Setting, "联系开发者", "Twitter · Telegram", "联系 contact") { actions.selectTab(GsTab.Settings) })
