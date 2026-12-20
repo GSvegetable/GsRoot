@@ -95,7 +95,7 @@ jobs:
         run: python3 scripts/sync_kernel_profiles.py --check
 
       - name: Apply GsRoot package identity to Shizuku sources
-        run: bash scripts/apply-shizku-identity.sh
+        run: bash scripts/apply-shizuku-identity.sh
 
       - name: Prepare pinned upstream ADB and starter sources
         run: bash scripts/prepare-adb-pairing.sh
