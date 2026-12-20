@@ -32,6 +32,16 @@ adbpairing/src/main/java/com/gongshui/timerrootassistant/adb/AdbProtocol.kt
 app/src/main/assets/payload/timer_vivo*
 ci*.log
 
+# Build outputs and CI transcripts are not worth keeping in the repository.
+# The workflow publishes the APK as an artifact instead.
+/.ci.log
+/apk2/
+/apk3/
+/apk_final/
+/apk2.zip
+/apk3.zip
+/apk_final.zip
+
 .work/
 
 app/src/main/assets/payload/kernel-core

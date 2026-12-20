@@ -3,6 +3,12 @@ plugins {
     id("org.jetbrains.kotlin.plugin.compose")
 }
 
+// The release package is signed with a key the build keeps in its secrets.
+// Without one the build still runs and produces an unsigned package, so a
+// fork can build the app without the maintainer's key.
+val releaseStorePath = System.getenv("GSROOT_KEYSTORE")
+val releaseStoreFile: File? = releaseStorePath?.let { file(it) }
+
 android {
     namespace = "com.gongshui.timerrootassistant"
     compileSdk { version = release(37) { minorApiLevel = 1 } }
@@ -13,6 +19,32 @@ android {
         versionCode = 29
         versionName = "0.8.2"
         ndk { abiFilters += "arm64-v8a" }
+    }
+    signingConfigs {
+        if (releaseStoreFile != null) {
+            create("release") {
+                storeFile = releaseStoreFile
+                storePassword = System.getenv("GSROOT_KEYSTORE_PASSWORD")
+                keyAlias = System.getenv("GSROOT_KEY_ALIAS")
+                keyPassword = System.getenv("GSROOT_KEY_PASSWORD")
+            }
+        }
+    }
+    buildTypes {
+        release {
+            // The debug package carries the whole Compose and Glasmio runtime
+            // and every symbol font; the release package is shrunk, signed and
+            // a fraction of the size.
+            isMinifyEnabled = true
+            isShrinkResources = true
+            proguardFiles(
+                getDefaultProguardFile("proguard-android-optimize.txt"),
+                "proguard-rules.pro",
+            )
+            if (releaseStoreFile != null) {
+                signingConfig = signingConfigs.getByName("release")
+            }
+        }
     }
     sourceSets.getByName("main").jniLibs.srcDir(
         layout.buildDirectory.dir("generated/shizuku-jniLibs").get().asFile
@@ -48,6 +80,13 @@ val copyShizukuStarter by tasks.registering(Copy::class) {
 }
 
 tasks.matching { it.name == "mergeDebugJniLibFolders" }.configureEach {
+    dependsOn(copyShizukuStarter)
+}
+
+// The release package needs the same starter.  The starter is a native
+// helper that the app launches by name; it does not depend on the build type
+// of the Kotlin code around it, so one build of it serves both packages.
+tasks.matching { it.name == "mergeReleaseJniLibFolders" }.configureEach {
     dependsOn(copyShizukuStarter)
 }
 

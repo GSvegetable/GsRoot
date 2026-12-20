@@ -1,25 +1,31 @@
 # GsRoot
 
-GsRoot 是 vivo iQOO Pad 2（iPA2453 / DPD2345）的临时 Root 应用：把
-**CVE-2026-98260** 利用链接进一个 Android 应用，使用者只需要在应用里完成无线调试配对，
-然后点一次按钮，就能看到利用过程，并在成功后直接使用应用内的 uid 0 终端。不需要 PC、
-Termux 或 adb 命令行。
+GsRoot 是一个只用手机就能拿到临时 Root 的 Android 应用：把**内核利用链**链接进
+一个应用，使用者只需要在应用里完成无线调试配对，然后点一次按钮，就能看到利用过程，
+并在成功后直接使用应用内的 uid 0 终端。不需要 PC、Termux 或 adb 命令行。
 
 - 界面：Jetpack Compose + [Glasmio](https://github.com/NEORUAA/Glasmio)（iOS 27 液态玻璃复刻框架）。
-- 利用链：`GSvegetable/TimerRoot-vivo` 的 `ipa2453/` 目录，整条 CVE-2026-98260 的
-  版本目录都在应用里可切换；其中 **V19.1** 是实机跑通 uid=0 的那一个。
+- 利用链：
+  - **内核链**（主力）：上游 [LSPosed/LSPrivilege](https://github.com/LSPosed/LSPrivilege)
+    的 CVE-2026-43499 链。App 内置**全部 87 份内核档案**，覆盖 105 款机型；
+    档案与机型表由 `scripts/sync_kernel_profiles.py` 从上游 release 同步，
+    CI 会拒绝一份落后的档案集。
+  - **自有链**：`GSvegetable/TimerRoot-vivo` 的 `ipa2453/` 目录，整条 CVE-2026-98260 的
+    版本目录都在应用里可切换；其中 **V19.1** 是实机跑通 uid=0 的那一个。
 - 结果：内存态临时 root（uid=0），**重启即失效**；不含完整 capability、KernelSU 集成与重启持久化。
 
 ## 适用范围
 
 | 项目 | 值 |
 | --- | --- |
-| 机型 | vivo iQOO Pad 2（iPA2453 / DPD2345） |
-| 内核 | `6.1.172-android14-11-maybe-dirty`（16k 页变体 `-4k` 亦可） |
+| 内核链机型 | 105 款机型 / 87 份内置内核档案（按 `uname -r` 精确匹配） |
+| 自有链机型 | vivo iQOO Pad 2（iPA2453 / DPD2345） |
+| 内核 | `5.10.209` … `6.12.38`（Android 12 – 16，含 16KB 页 `-4k` 变体） |
 | Android | 12 及以上（`minSdk 31`，AGSL 折射需要 API 33） |
 | ABI | 仅 `arm64-v8a` |
 
-其它机型会被应用内的身份门禁直接拒绝：此时尚未向设备写入任何东西。
+执行只看内核：设备上的 `uname -r` 命中一份内置档案即可执行，机型名只用于显示与
+手册式核对。没有内置档案的内核会被直接拒绝，此时尚未向设备写入任何东西。
 
 ## 仓库结构
 
@@ -31,8 +37,13 @@ Termux 或 adb 命令行。
 | `scripts/` | 上游源码的身份改写与生成脚本 |
 | `scripts/payload_manifest.py` | 载荷目录的唯一解析入口：下载与 APK 复核都读它 |
 | `scripts/verify_apk_payloads.py` | 复核 APK 里每个载荷的 md5 与目录一致 |
+| `scripts/sync_kernel_profiles.py` | 从上游 release 同步内核档案与机型表；`--check` 是 CI 的漂移检查 |
+| `scripts/kernel_profile_bin.py` | 内核档案二进制格式的读取器，与上游的 C++ 解析器一一对应 |
+| `scripts/kernel_profiles.json` | 同步脚本写下的机型表快照，便于比对与复核 |
+| `scripts/verify_apk_profiles.py` | 复核 APK 里每一份内核档案：字节一致、且写着自己那份内核 |
 | `design/prototype.html` | 早先的界面探索（单文件，双击打开）；当前界面已按 Apple 的做法重做 |
-| `.github/workflows/build-apk.yml` | CI：编译 debug APK 并复核载荷 md5 |
+| `.github/workflows/build-apk.yml` | CI：编译 debug APK 并复核载荷 md5 与内核档案 |
+| `.github/workflows/build-release.yml` | 发布构建：R8 收缩、资源压缩与密钥签名 |
 
 ## 载荷与完整性
 
@@ -46,6 +57,20 @@ Termux 或 adb 命令行。
 | `assets/payload/timer_vivo12 … timer_vivo49` | `TimerRoot-vivo` 的 `ipa2453/`（构建时下载） | 清单里的 md5，CI 逐个复核 |
 | `assets/payload/timer.conf` | 本仓库（自有链的 kernel profile） | md5 `253d615fb2b1b48b5359441663fe6cc4` |
 | `assets/payload/gsroot_bootstrap.sh` | 本仓库 | root 证明 + 持久 root 命令通道 |
+| `assets/payload/profiles/*.bin` | LSPosed/LSPrivilege 的 release 包（构建时同步） | 上游字节；每份档案自证它写的是哪款内核 |
+
+### 内核档案的同步
+
+内核链的机型表不是手工维护的清单，而是从上游 release 生成的文件：
+
+```sh
+python3 scripts/sync_kernel_profiles.py          # 取回上游档案，写入 assets，重写机型表
+python3 scripts/sync_kernel_profiles.py --check  # 只报告差异，CI 用这个
+```
+
+上游新增一款内核，同步脚本就多一份档案、多一行机型表；机型表文件
+(`root/GsGhostLockProfiles.kt`) 是生成物，不要手工改。CI 在编译前跑一次
+`--check`，档案集落后于上游时直接拒绝构建。
 
 > **不要**用 `TimerRoot-vivo` 主分支当前的 `ipa2453/timer.conf`（md5 `2a3a6ecc…`）替换它。
 > 那份 profile 属于后来基于上游代码的链（`cred_req = 0xb8`），而自有链（v12–v27）需要的是
@@ -155,7 +180,9 @@ Shizuku 字样。
 - 利用链会把 SELinux 切到 permissive 并停用 vivo 的反 root 探针，两者都要重启才恢复。
 - 利用失败且内核仍持有失效 timer 节点时必须重启设备；应用会提示，不要连续重复执行。
 - 无线调试端口在设备重启后会变化，需要重新读取并重新配对。
-- 目前只产出 debug APK，尚未使用发布密钥签名。
+- debug APK 仍然很大：里面打包了整条 CVE-2026-98260 的载荷目录（约 47 MB），
+  而且 debug 构建不做 R8 与资源压缩。发布构建走 R8 与资源压缩，体积小一个数量级；
+  签名密钥由构建的 secrets 提供（`GSROOT_KEYSTORE` 等），没有密钥时产出未签名包。
 
 ## 第三方
 
