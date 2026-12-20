@@ -720,7 +720,7 @@ class RootController(private val context: Context) {
             offset = end
             chunkIndex++
             post {
-                phaseDetail = "正在推送 ${asset.substringAfterLast('/')}：第 $chunkIndex/$total 块。"
+                phaseDetail = "正在推送 ${remote.substringAfterLast('/')}：第 $chunkIndex/$total 块。"
             }
         }
         // The chain and its binary are a few megabytes, and the device reads
