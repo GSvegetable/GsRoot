@@ -4,17 +4,24 @@
 GsRoot builds its exploit binary from a copy of the upstream engine that
 lives in the repository.  A copy is only worth anything when it is known to
 be the upstream code and nothing else, so this check compares every file of
-the copy with the upstream revision the repository records: the git blob
-hash of each file has to be the one upstream has at that revision.
+the copy with the upstream revision the repository records.
+
+The record is a manifest: one git blob hash per file, together with the
+revision it belongs to.  Comparing against it needs no network, so the build
+never depends on GitHub being reachable.  With --refresh the manifest is
+fetched again from the upstream tree, which is how the record is renewed
+when the engine is moved to a newer revision.
+
+    python3 scripts/verify_engine_revision.py            # check, offline
+    python3 scripts/verify_engine_revision.py --refresh  # renew the record
+    python3 scripts/verify_engine_revision.py --check-upstream
 
 A copy that was edited by hand, that drifted from the revision it claims to
-be, or that lost a file, fails the build.  That is what makes the record in
-UPSTREAM_REVISION mean something.
-
-    python3 scripts/verify_engine_revision.py
+be, or that lost a file, fails the check.
 """
 
 import argparse
+import json
 import os
 import subprocess
 import sys
@@ -24,6 +31,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 ENGINE = os.path.join(ROOT, "third_party/lsprivilege")
 LOCAL = os.path.join(ENGINE, "src")
 REVISION_FILE = os.path.join(ENGINE, "UPSTREAM_REVISION")
+MANIFEST = os.path.join(ENGINE, "UPSTREAM_MANIFEST")
 
 API = "https://api.github.com/repos/LSPosed/LSPrivilege"
 # The upstream tree the copy mirrors.
@@ -51,8 +59,6 @@ def fetch(url, attempts=5):
 
 def upstream_tree(revision):
     """Every file of the upstream tree the copy mirrors."""
-    import json
-
     payload = json.loads(fetch("%s/git/trees/%s?recursive=1" % (API, revision)))
     files = {}
     for entry in payload.get("tree", []):
@@ -69,8 +75,6 @@ def upstream_tree(revision):
 
 def upstream_license(revision):
     """The blob hash of the upstream license at that revision."""
-    import json
-
     payload = json.loads(fetch("%s/git/trees/%s" % (API, revision)))
     for entry in payload.get("tree", []):
         if entry.get("path") == "LICENSE" and entry.get("type") == "blob":
@@ -99,29 +103,77 @@ def local_files():
     return files
 
 
+def read_manifest():
+    """The recorded blob hashes, as a mapping of path to hash."""
+    recorded = {}
+    with open(MANIFEST, encoding="utf-8") as handle:
+        for line in handle:
+            line = line.strip()
+            if not line or line.startswith("#"):
+                continue
+            digest, _, path = line.partition("  ")
+            recorded[path] = digest
+    return recorded
+
+
+def write_manifest(revision, files, license_sha):
+    """Record the upstream tree, so the check needs no network later."""
+    lines = [
+        "# The upstream tree %s mirrors, one git blob hash per file." % revision,
+        "# Recorded by scripts/verify_engine_revision.py --refresh.",
+    ]
+    for path in sorted(files):
+        lines.append("%s  %s" % (files[path], path))
+    if license_sha:
+        lines.append("")
+        lines.append("# The upstream license, at the repository root.")
+        lines.append("%s  ../LICENSE" % license_sha)
+    with open(MANIFEST, "w", encoding="utf-8") as handle:
+        handle.write("\n".join(lines) + "\n")
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument(
-        "--revision",
-        default=None,
-        help="the upstream revision to compare against",
+        "--refresh",
+        action="store_true",
+        help="fetch the upstream tree again and record it",
+    )
+    parser.add_argument(
+        "--check-upstream",
+        action="store_true",
+        help="also compare the record with the upstream tree right now",
     )
     args = parser.parse_args()
 
-    revision = args.revision
-    if revision is None:
+    if args.refresh:
         if not os.path.exists(REVISION_FILE):
             raise SystemExit("the engine records no upstream revision")
         with open(REVISION_FILE, encoding="utf-8") as handle:
             revision = handle.read().strip().split()[0]
+        files = upstream_tree(revision)
+        write_manifest(revision, files, upstream_license(revision))
+        print("recorded the upstream tree of %s: %d files." % (revision, len(files)))
+        return 0
 
-    upstream = upstream_tree(revision)
+    if not os.path.exists(REVISION_FILE):
+        raise SystemExit("the engine records no upstream revision")
+    with open(REVISION_FILE, encoding="utf-8") as handle:
+        revision = handle.read().strip().split()[0]
+
+    if not os.path.exists(MANIFEST):
+        raise SystemExit("the engine records no upstream manifest")
+
+    recorded = read_manifest()
     local = local_files()
 
     problems = []
-    for relative, expected in sorted(upstream.items()):
-        path = local.get(relative)
-        if path is None:
+    for relative, expected in sorted(recorded.items()):
+        if relative == "../LICENSE":
+            path = os.path.join(ENGINE, "LICENSE")
+        else:
+            path = local.get(relative)
+        if path is None or not os.path.exists(path):
             problems.append("missing from the copy: %s" % relative)
             continue
         got = blob_hash(path)
@@ -130,20 +182,8 @@ def main():
                 "differs from upstream: %s (%s, expected %s)" % (relative, got, expected)
             )
 
-    for relative in sorted(set(local) - set(upstream)):
+    for relative in sorted(set(local) - set(recorded) - {"../LICENSE"}):
         problems.append("not part of the upstream tree: %s" % relative)
-
-    license_sha = upstream_license(revision)
-    if license_sha is not None:
-        local_license = os.path.join(ENGINE, "LICENSE")
-        if not os.path.exists(local_license):
-            problems.append("the upstream license is not in the repository")
-        else:
-            got = blob_hash(local_license)
-            if got != license_sha:
-                problems.append(
-                    "the upstream license differs: %s, expected %s" % (got, license_sha)
-                )
 
     if problems:
         print("the vendored engine is not upstream %s:" % revision)
@@ -153,8 +193,20 @@ def main():
 
     print(
         "the vendored engine is upstream %s, %d files, byte for byte."
-        % (revision, len(upstream))
+        % (revision, len(recorded) - 1)
     )
+
+    if args.check_upstream:
+        try:
+            files = upstream_tree(revision)
+        except SystemExit as error:
+            print("! the upstream tree could not be read: %s" % error)
+            return 1
+        if files != {k: v for k, v in recorded.items() if k != "../LICENSE"}:
+            print("! the record does not match the upstream tree any more.")
+            print("  run: python3 scripts/verify_engine_revision.py --refresh")
+            return 1
+        print("the record matches the upstream tree.")
     return 0
 
 
