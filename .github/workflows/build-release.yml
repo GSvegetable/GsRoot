@@ -150,20 +150,20 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          if [ -z "${secrets.GSROOT_KEYSTORE_B64}}" ]; then
+          if [ -z "${{ secrets.GSROOT_KEYSTORE_B64 }}" ]; then
             echo "no signing key in the secrets; the package stays unsigned"
             exit 0
           fi
           key="$RUNNER_TEMP/gsroot-release.jks"
-          printf '%s' "${secrets.GSROOT_KEYSTORE_B64}}" | base64 -d > "$key"
+          printf '%s' "${{ secrets.GSROOT_KEYSTORE_B64 }}" | base64 -d > "$key"
           chmod 600 "$key"
           echo "GSROOT_KEYSTORE=$key" >> "$GITHUB_ENV"
 
       - name: Build native components and release APK
         env:
-          GSROOT_KEYSTORE_PASSWORD: ${secrets.GSROOT_KEYSTORE_PASSWORD}}
-          GSROOT_KEY_ALIAS: ${secrets.GSROOT_KEY_ALIAS}}
-          GSROOT_KEY_PASSWORD: ${secrets.GSROOT_KEY_PASSWORD}}
+          GSROOT_KEYSTORE_PASSWORD: ${{ secrets.GSROOT_KEYSTORE_PASSWORD }}
+          GSROOT_KEY_ALIAS: ${{ secrets.GSROOT_KEY_ALIAS }}
+          GSROOT_KEY_PASSWORD: ${{ secrets.GSROOT_KEY_PASSWORD }}
         run: gradle --no-daemon --parallel --build-cache clean :adbpairing:externalNativeBuildDebug :app:assembleRelease
 
       - name: Verify the release APK
