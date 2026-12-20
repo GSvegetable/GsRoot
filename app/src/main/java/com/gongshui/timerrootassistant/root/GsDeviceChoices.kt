@@ -65,6 +65,7 @@ object GsDeviceChoices {
         device.startsWith("Lenovo") -> "Lenovo"
         device.startsWith("ASUS") || device.startsWith("Zenfone") -> "ASUS"
         device.startsWith("Nothing") -> "Nothing"
+        device.startsWith("CMF") -> "Nothing"
         device.startsWith("Infinix") || device.startsWith("TECNO") -> "Infinix / TECNO"
         device.startsWith("Sharp") -> "Sharp"
         device.startsWith("Red Magic") || device.startsWith("RedMagic") -> "Red Magic"

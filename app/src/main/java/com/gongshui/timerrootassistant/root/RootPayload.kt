@@ -23,6 +23,9 @@ object RootPayload {
     /** Log file the exploit writes on the device. */
     const val REMOTE_LOG = "$REMOTE_DIR/timer_last.log"
 
+    /** Log file the kernel chain writes on the device. */
+    const val ENGINE_LOG = "$REMOTE_DIR/.lsprivilege_ksu.log"
+
     /** Proof file written by the root shell. */
     const val REMOTE_PROOF = "$REMOTE_DIR/root_proof.txt"
 

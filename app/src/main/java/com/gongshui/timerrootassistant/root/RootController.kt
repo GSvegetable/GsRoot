@@ -522,7 +522,7 @@ class RootController(private val context: Context) {
         }
 
         setPhase(Phase.DEPLOY, "部署载荷", "推送内核链与 $profileSource。")
-        shell.run("rm -rf ${RootPayload.CHANNEL_DIR} ${RootPayload.REMOTE_DIR}/.lsprivilege_root.sh ${RootPayload.REMOTE_DIR}/kernel-core ${RootPayload.REMOTE_DIR}/profile.bin")
+        shell.run("rm -rf ${RootPayload.CHANNEL_DIR} ${RootPayload.REMOTE_DIR}/.lsprivilege_root.sh ${RootPayload.REMOTE_DIR}/kernel-core ${RootPayload.REMOTE_DIR}/profile.bin ${RootPayload.ENGINE_LOG}")
         pushAsset(shell, version.asset, "${RootPayload.REMOTE_DIR}/kernel-core", RootPayload.BINARY_MODE)
         pushBytes(shell, profileBytes, "${RootPayload.REMOTE_DIR}/profile.bin", RootPayload.TEXT_MODE)
         pushAsset(shell, RootPayload.BOOTSTRAP_ASSET, "${RootPayload.REMOTE_DIR}/gsroot_bootstrap.sh", RootPayload.TEXT_MODE)
@@ -779,6 +779,19 @@ class RootController(private val context: Context) {
         return null
     }
 
+    /**
+     * The log the running build writes.
+     *
+     * The in-house line writes its own log; the kernel chain writes the
+     * engine's log, under the name the engine uses.  A failure report that
+     * looked at the wrong file would show nothing at all.
+     */
+    private fun remoteLogPath(): String =
+        when ((activeVersion ?: payloadVersion).mode) {
+            GsPayloadMode.KernelProfile -> RootPayload.ENGINE_LOG
+            else -> RootPayload.REMOTE_LOG
+        }
+
     private fun lastValue(result: RemoteShell.Result): String {
         val lines = result.output.split('\n')
             .map { it.trim('\r', ' ', '\t') }
@@ -832,7 +845,7 @@ class RootController(private val context: Context) {
         }
         post { appendTerminal("\n[gsroot] $message\n") }
         val log = try {
-            deployShell?.run("tail -40 ${RootPayload.REMOTE_LOG} 2>/dev/null")?.output?.trim().orEmpty()
+            deployShell?.run("tail -40 ${remoteLogPath()} 2>/dev/null")?.output?.trim().orEmpty()
         } catch (_: Throwable) {
             ""
         }
