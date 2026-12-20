@@ -185,6 +185,7 @@ internal fun rememberGsSearchIndex(
     state.rootReady,
     state.selectedDeviceId,
     state.supportSummary,
+    state.importedProfile,
 ) {
     fun entry(
         kind: GsSearchKind,
@@ -257,6 +258,18 @@ internal fun rememberGsSearchIndex(
             ) { actions.selectTab(GsTab.Settings) },
         )
         add(entry(GsSearchKind.Setting, "支持设备", state.supportSummary, "机型 名录 support") { actions.openSupported() })
+        add(
+            entry(
+                GsSearchKind.Action,
+                "导入内核档案",
+                if (state.importedProfile.isNotBlank()) {
+                    "本机已导入 ${state.importedProfile}"
+                } else {
+                    "上游还没发布的内核，自己提取后导入"
+                },
+                "内核 档案 导入 profile import",
+            ) { actions.importProfile() },
+        )
         add(entry(GsSearchKind.Setting, "开源许可", "第三方组件", "许可 license 开源") { actions.openLicenses() })
         add(entry(GsSearchKind.Setting, "联系开发者", "Twitter · Telegram", "联系 contact") { actions.selectTab(GsTab.Settings) })
         add(entry(GsSearchKind.Action, "Twitter", "@gsyxyc", "X 联系 开发者") { actions.openLink("https://x.com/gsyxyc") })

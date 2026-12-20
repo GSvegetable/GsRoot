@@ -106,6 +106,16 @@ gradle --no-daemon --parallel :adbpairing:externalNativeBuildDebug :app:assemble
 
 产物：`app/build/outputs/apk/debug/app-debug.apk`。
 
+发布构建走 `R8 + 资源压缩`，约 23 MB，签名密钥由构建的 secrets 提供。
+密钥只做一次，不要进仓库：
+
+```sh
+bash scripts/make_release_keystore.sh
+```
+
+脚本会生成密钥并打印把它交给构建的命令。密钥丢了，就再也发不出能覆盖
+已安装版本的包。
+
 > debug APK 约 100 MB，其中约 78% 是未经收缩的 dex（21 个 dex 文件）：debug 构建
 > 不做 R8，也不合并 dex。真正占地方的并不是载荷——整条 CVE-2026-98260 的载荷目录与
 > 87 份内核档案压在一起只有约 15 MB。未使用的 SF Symbol 字体资产（75 MB）已在打包
