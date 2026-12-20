@@ -22,34 +22,12 @@
 # The exploit chain is launched from a shell, not from the app, so nothing
 # here depends on the app's own classes by name.
 
-# The hidden API layer reaches framework classes that are not part of the
-# public SDK.  They are there at runtime; R8 cannot see them, and these are
-# the classes it reported as missing.
--dontwarn android.app.ActivityThread
--dontwarn android.app.ContentProviderHolder
--dontwarn android.app.ContextImpl
--dontwarn android.app.IActivityManager
--dontwarn android.app.IActivityManager$Stub
--dontwarn android.app.IApplicationThread
--dontwarn android.app.IProcessObserver
--dontwarn android.app.IProcessObserver$Stub
--dontwarn android.app.IUidObserver
--dontwarn android.app.IUidObserver$Stub
--dontwarn android.app.ProfilerInfo
--dontwarn android.content.IContentProvider
--dontwarn android.content.pm.ILauncherApps
--dontwarn android.content.pm.IPackageManager
--dontwarn android.content.pm.ParceledListSlice
--dontwarn android.content.pm.UserInfo
--dontwarn android.ddm.DdmHandleAppName
--dontwarn android.hardware.display.IDisplayManager
--dontwarn android.os.IBatteryPropertiesRegistrar
--dontwarn android.os.IDeviceIdleController
--dontwarn android.os.IUserManager
--dontwarn android.os.SELinux
--dontwarn android.os.ServiceManager
--dontwarn android.os.SystemProperties
--dontwarn android.permission.IPermissionManager
--dontwarn android.view.IWindowManager
--dontwarn com.android.internal.app.IAppOpsService
--dontwarn com.android.org.conscrypt.Conscrypt
+# The hidden API layer calls framework classes that are not part of the
+# public SDK: ActivityThread, ServiceManager, SystemProperties, the binder
+# interfaces of PackageManager and the rest.  They are there at runtime, R8
+# cannot see them, and R8 reports every one of them as missing.  The
+# warnings are turned off for those packages; that says nothing about the
+# app's own code, which compiles against the SDK.
+-dontwarn android.**
+-dontwarn com.android.internal.**
+-dontwarn com.android.org.conscrypt.**
