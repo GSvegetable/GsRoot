@@ -9,10 +9,12 @@ import androidx.compose.runtime.setValue
 import com.gongshui.timerrootassistant.adb.AdbKey
 import com.gongshui.timerrootassistant.adb.AdbShellSession
 import com.gongshui.timerrootassistant.adb.PreferenceAdbKeyStore
+import java.io.ByteArrayOutputStream
 import java.util.Base64
 import java.util.concurrent.ExecutorService
 import java.util.concurrent.Executors
 import java.util.concurrent.atomic.AtomicBoolean
+import java.util.zip.GZIPOutputStream
 
 /**
  * Drives the whole root flow inside the app.
@@ -84,6 +86,10 @@ class RootController(private val context: Context) {
     private var closed = false
     /** True while the exploit session is connected. */
     private val sessionAlive = AtomicBoolean(false)
+    /** The tool that takes a gzip file back apart on the device, when it has one. */
+    private var unzipCommand: String? = null
+    /** Whether the device was already asked about that tool. */
+    private var unzipChecked = false
 
     fun reset() {
         phase = Phase.IDLE
@@ -661,10 +667,10 @@ class RootController(private val context: Context) {
     }
 
     private fun pushAsset(shell: RemoteShell, asset: String, remote: String, mode: String) {
-        val bytes = context.assets.open(asset).use { it.readBytes() }
-        val encoded = Base64.getEncoder().encodeToString(bytes)
+        val (payload, packed) = packedBytes(shell, asset)
+        val encoded = Base64.getEncoder().encodeToString(payload)
         val b64 = "$remote.b64"
-        shell.run("rm -f $b64")
+        shell.run("rm -f $b64 $b64.gz")
         var offset = 0
         var chunkIndex = 0
         val total = (encoded.length + CHUNK - 1) / CHUNK
@@ -689,10 +695,61 @@ class RootController(private val context: Context) {
                 phaseDetail = "正在推送 ${asset.substringAfterLast('/')}：第 $chunkIndex/$total 块。"
             }
         }
-        val decode = shell.run("base64 -d $b64 > $remote && chmod $mode $remote && rm -f $b64")
+        // The chain and its binary are a few megabytes, and the device reads
+        // them one chunk at a time.  Compressing them before they are encoded
+        // cuts the number of chunks by the compression ratio; the md5 that is
+        // checked afterwards proves the file came back whole.
+        val decode = if (packed) {
+            val unpack = if (unzipCommand == "gzip") "gzip -dc" else "gunzip -c"
+            shell.run(
+                "base64 -d $b64 > $b64.gz && $unpack $b64.gz > $remote" +
+                    " && chmod $mode $remote && rm -f $b64 $b64.gz",
+            )
+        } else {
+            shell.run("base64 -d $b64 > $remote && chmod $mode $remote && rm -f $b64")
+        }
         if (decode.exitCode != 0) {
             throw IllegalStateException("文件部署异常：解码失败，文件可能不完整。已停止，未执行利用。")
         }
+    }
+
+    /**
+     * The bytes of an asset, compressed when the device can take them back.
+     *
+     * The compress happens in the app: the device is the one that has to read
+     * the bytes, and the base64 text is what it reads them as.
+     */
+    private fun packedBytes(shell: RemoteShell, asset: String): Pair<ByteArray, Boolean> {
+        val bytes = context.assets.open(asset).use { it.readBytes() }
+        val tool = findUnzip(shell) ?: return bytes to false
+        val out = ByteArrayOutputStream()
+        GZIPOutputStream(out).use { it.write(bytes) }
+        val packed = out.toByteArray()
+        // A file that does not get smaller is not worth the round trip.
+        if (packed.size >= bytes.size) return bytes to false
+        return packed to true
+    }
+
+    /**
+     * The tool that takes a gzip file back apart, or null when the device has
+     * none.
+     *
+     * Android has shipped gzip in the shell for years, but an OEM build may
+     * carry a trimmed toybox, so the answer is asked once and the deploy
+     * falls back to sending the bytes as they are.
+     */
+    private fun findUnzip(shell: RemoteShell): String? {
+        if (unzipChecked) return unzipCommand
+        unzipChecked = true
+        for (tool in listOf("gunzip", "gzip")) {
+            val answer = shell.run("command -v $tool >/dev/null 2>&1 && echo yes || echo no")
+                .output.trim().lines().lastOrNull()?.trim()
+            if (answer == "yes") {
+                unzipCommand = tool
+                return tool
+            }
+        }
+        return null
     }
 
     private fun lastValue(result: RemoteShell.Result): String {

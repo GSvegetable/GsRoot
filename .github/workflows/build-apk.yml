@@ -87,6 +87,13 @@ jobs:
           test "$(git -C third_party/Shizuku rev-parse HEAD)" = "b844bc491f1790c72328e1a8e5b2349f8978f0ea"
           test "$(git -C third_party/Shizuku/api rev-parse HEAD)" = "a27f6e4151ba7b39965ca47edb2bf0aeed7102e5"
 
+      - name: Check the kernel profiles against the upstream release
+        # The app ships the kernel profile of every device the upstream chain
+        # supports.  A profile set that lags behind the upstream is a device
+        # the app cannot root, so the build refuses to go on with one.
+        shell: bash
+        run: python3 scripts/sync_kernel_profiles.py --check
+
       - name: Apply GsRoot package identity to Shizuku sources
         run: bash scripts/apply-shizuku-identity.sh
 
@@ -210,6 +217,11 @@ jobs:
           # Every build of the catalogue has to be inside the package, byte
           # for byte: the app verifies the same md5 again on the device.
           python3 scripts/verify_apk_payloads.py app/build/outputs/apk/debug/app-debug.apk
+
+          # Every kernel profile the catalogue names has to be inside the
+          # package, byte for byte, and has to name the kernel it is filed
+          # under: the app picks it by that name.
+          python3 scripts/verify_apk_profiles.py "$APK"
 
           echo "GsRoot APK verification passed."
           sha256sum "$APK"
