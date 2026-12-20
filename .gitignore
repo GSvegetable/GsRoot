@@ -42,6 +42,10 @@ ci*.log
 /apk3.zip
 /apk_final.zip
 
+# The release signing key never belongs in the repository.
+*.jks
+*.keystore
+
 .work/
 
 app/src/main/assets/payload/kernel-core

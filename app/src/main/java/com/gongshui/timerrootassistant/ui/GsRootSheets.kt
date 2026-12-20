@@ -336,7 +336,8 @@ internal fun SupportedSheet(state: GsRootUiState, actions: GsRootActions) {
 
         Spacer(Modifier.height(18.dp))
         Text(
-            text = "已内置的档案可以在 App 内执行；未内置的只是登记，执行链还没打进这个 APK。执行只看内核：uname -r 命中即可。",
+            text = "已内置的档案可以在 App 内执行；未内置的只是登记，执行链还没打进这个 APK。" +
+                "执行只看内核：uname -r 命中即可；上游还没出的内核，可以在「设置」页导入自己提取的档案。",
             style = IosTypography.caption1,
             color = colors.secondaryContent,
         )
