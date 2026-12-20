@@ -109,7 +109,7 @@ gradle --no-daemon --parallel :adbpairing:externalNativeBuildDebug :app:assemble
 > debug APK 约 100 MB，其中约 78% 是未经收缩的 dex（21 个 dex 文件）：debug 构建
 > 不做 R8，也不合并 dex。真正占地方的并不是载荷——整条 CVE-2026-98260 的载荷目录与
 > 87 份内核档案压在一起只有约 15 MB。未使用的 SF Symbol 字体资产（75 MB）已在打包
-> 阶段剔除。发布构建走 R8 + 资源压缩 + dex 合并，体积小一个数量级。
+> 阶段剔除。发布构建走 R8 + 资源压缩 + dex 合并，约 23 MB。
 
 CI 会额外复核：包名与版本号、应用名、`lib/arm64-v8a/libadb.so` 与 `libshizuku.so`
 存在且只有 arm64-v8a、关键类在 dex 内、两个载荷的 md5 与上表一致。
@@ -194,7 +194,7 @@ Shizuku 字样。
 - 利用失败且内核仍持有失效 timer 节点时必须重启设备；应用会提示，不要连续重复执行。
 - 无线调试端口在设备重启后会变化，需要重新读取并重新配对。
 - debug APK 约 100 MB：里面绝大部分是未经收缩的 dex，debug 构建不做 R8，也不
-  合并 dex。发布构建走 R8 与资源压缩，体积小一个数量级；签名密钥由构建的 secrets
+  合并 dex。发布构建走 R8 与资源压缩，约 23 MB；签名密钥由构建的 secrets
   提供（`GSROOT_KEYSTORE` 等），没有密钥时产出未签名包。
 - 内核档案只能覆盖上游已经发布的内核。要覆盖一款上游还没出的机器，需要自己提取
   偏移，然后在「设置」页导入那份档案：档案里写着自己那份内核，App 只会把它用在
