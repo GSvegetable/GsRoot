@@ -4,7 +4,7 @@ package com.gongshui.timerrootassistant.root
  * 内核档案表。
  *
  * 一款内核一份偏移档案，按 uname -r 精确匹配后交给内核链执行。档案由
- * LSPosed/LSPrivilege（Apache-2.0）的 release 导出，内核链二进制由本项目
+ * LSPosed/LSPrivilege（GPL-3.0-or-later）的 release 导出，内核链二进制由本项目
  * 的 CI 编译，两者都随 APK 分发。
  *
  * 档案本身与它对应的机型表由 scripts/sync_kernel_profiles.py 从上游

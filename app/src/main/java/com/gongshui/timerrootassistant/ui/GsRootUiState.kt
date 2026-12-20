@@ -79,6 +79,8 @@ data class GsRootUiState(
     val deviceKernel: String = "",
     /** A short count of the catalogue, for the settings row. */
     val supportSummary: String = "",
+    /** The kernel release of the profile the user imported, when there is one. */
+    val importedProfile: String = "",
     /** The evidence level of this device, or 未收录. */
     val currentSupport: String = "未收录",
     /** The device picked by hand, or null when matching automatically. */
@@ -144,6 +146,8 @@ interface GsRootActions {
     fun openSupported() {}
     fun openDevicePicker() {}
     fun openLicenses() {}
+    fun importProfile() {}
+    fun removeProfile() {}
     fun requestDeviceDetails() {}
     fun selectDevice(id: String?) {}
     fun openLink(url: String) {}

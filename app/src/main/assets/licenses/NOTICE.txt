@@ -1,7 +1,11 @@
 GsRoot 包含以下第三方组件：
 
-内核链核心
+内核链核心与全部内置内核档案
   基于 LSPosed/LSPrivilege（https://github.com/LSPosed/LSPrivilege）
+  GNU GPL v3 或更高版本，全文见 gpl-3.0.txt
+  上游的出处声明见 LSPrivilege-NOTICE.txt
+
+无线配对服务 Shizuku
   Apache License 2.0，全文见 apache-2.0.txt
 
 界面组件 Glasmio
@@ -9,3 +13,6 @@ GsRoot 包含以下第三方组件：
 
 字体 Metamorphous、Cinzel Decorative
   SIL Open Font License 1.1，全文见 metamorphous-OFL.txt、cinzel-OFL.txt
+
+本应用打包了 GPL-3.0-or-later 的代码与内核档案，因此整体以 GPL-3.0-or-later
+许可分发。

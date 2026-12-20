@@ -103,7 +103,7 @@ object GsSupportCatalogue {
                     level = GsSupportLevel.Community,
                     bundled = true,
                     source = LS_PRIVILEGE,
-                    license = "Apache-2.0",
+                    license = "GPL-3.0-or-later",
                     note = "内核链与内核档案均已内置，按 uname -r 精确匹配。",
                 )
             }
@@ -233,7 +233,7 @@ object GsSupportCatalogue {
                     level = GsSupportLevel.Experimental,
                     bundled = false,
                     source = LS_PRIVILEGE,
-                    license = "Apache-2.0",
+                    license = "GPL-3.0-or-later",
                     note = target.note,
                 ),
             )
@@ -249,7 +249,7 @@ object GsSupportCatalogue {
                     level = if (verified) GsSupportLevel.Verified else GsSupportLevel.Experimental,
                     bundled = false,
                     source = "https://github.com/xyxdaily/pixel-ksu-root-cve",
-                    license = "Apache-2.0",
+                    license = "未声明",
                     note = if (verified) {
                         "panther 实机验证；payload 组 ${target.payload}。"
                     } else {

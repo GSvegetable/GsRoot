@@ -50,6 +50,18 @@ jobs:
         run: |
           sdkmanager "platform-tools" "platforms;android-37.1" "build-tools;37.0.0" "build-tools;36.0.0" "ndk;29.0.13113456" "cmake;3.31.0"
 
+      - name: Check the vendored exploit engine against the upstream revision
+        # The engine in the repository has to be the upstream code, byte for
+        # byte, at the revision it records.  GsRoot's own changes to it are
+        # patches next to it, so the difference between upstream and this app
+        # stays one file per change.
+        shell: bash
+        run: python3 scripts/verify_engine_revision.py
+
+      - name: Apply GsRoot's patches to the exploit engine
+        shell: bash
+        run: python3 scripts/patch_engine.py
+
       - name: Build LSPrivilege payload
         shell: bash
         run: |
@@ -127,7 +139,7 @@ jobs:
 
       - name: Fetch the CVE-2026-98260 payloads
         env:
-          PAYLOAD_TOKEN: ${secrets.PAYLOAD_TOKEN}}
+          PAYLOAD_TOKEN: ${{ secrets.PAYLOAD_TOKEN }}
         shell: bash
         run: python3 scripts/fetch_payloads.py
 
@@ -152,6 +164,13 @@ jobs:
 
           python3 scripts/verify_apk_payloads.py "$APK"
           python3 scripts/verify_apk_profiles.py "$APK"
+
+          # The licences of the code the package carries travel with it: the
+          # engine and the kernel profiles are GPL-3.0-or-later, so the full
+          # text and the upstream notice have to be in the package.
+          for asset in assets/licenses/gpl-3.0.txt assets/licenses/LSPrivilege-NOTICE.txt assets/licenses/apache-2.0.txt assets/licenses/NOTICE.txt; do
+            grep -Fxq "$asset" <<< "$entries"
+          done
 
           echo "GsRoot release APK verification passed."
           ls -l "$APK"

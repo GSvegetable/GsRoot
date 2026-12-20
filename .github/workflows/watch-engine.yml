@@ -1,0 +1,51 @@
+name: Watch the upstream exploit engine
+
+on:
+  schedule:
+    # Once a week, early on a Monday.
+    - cron: "17 4 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  watch:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout source
+        uses: actions/checkout@v4
+
+      - name: Read the recorded revision
+        id: recorded
+        shell: bash
+        run: echo "sha=$(cat third_party/lsprivilege/UPSTREAM_REVISION | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
+
+      - name: Look at the upstream tree
+        # The engine is pinned to one upstream revision.  This job only says
+        # whether that revision is still the newest one: moving the engine is
+        # a decision, not something a schedule should make on its own.
+        shell: bash
+        run: |
+          set -euo pipefail
+          latest="$(curl -sS --retry 3 --retry-all-errors \
+            -H 'Accept: application/vnd.github+json' \
+            https://api.github.com/repos/LSPosed/LSPrivilege/commits/main \
+            | python3 -c 'import sys,json; print(json.load(sys.stdin)["sha"])')"
+          recorded="${steps.recorded.outputs.sha}"
+          {
+            echo "## The upstream exploit engine"
+            echo ""
+            echo "The engine in this repository is upstream \`$recorded\`."
+            echo "The newest upstream revision is \`$latest\`."
+            echo ""
+            if [ "$recorded" = "$latest" ]; then
+              echo "The engine is current."
+            else
+              echo "The upstream has moved since the engine was pinned."
+              echo "Moving it is a decision: read the upstream changes, then bump"
+              echo "\`third_party/lsprivilege/UPSTREAM_REVISION\` and run"
+              echo "\`python3 scripts/verify_engine_revision.py --refresh\`."
+            fi
+          } >> "$GITHUB_STEP_SUMMARY"

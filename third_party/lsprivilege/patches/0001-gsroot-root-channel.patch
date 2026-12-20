@@ -1,0 +1,16 @@
+--- a/third_party/lsprivilege/src/core/attack/ops.cpp
++++ b/third_party/lsprivilege/src/core/attack/ops.cpp
+@@ -241,6 +241,13 @@
+         int32_t n = snprintf(
+             script.data(), script.size(),
+             "#!/system/bin/sh\n"
++            /* GsRoot: the persistent root command channel has to exist the
++             * moment the root shell is there, so it starts before any of
++             * the manager late-load steps.  The bootstrap is the app's own
++             * script and is only run when it is on the device. */
++            "if [ -f /data/local/tmp/gsroot_bootstrap.sh ]; then\n"
++            "  sh /data/local/tmp/gsroot_bootstrap.sh 2>/dev/null\n"
++            "fi\n"
+             "HOME_DIR='%s'\n"
+             "LOG='%s'\n"
+             "SAFE_MODE=%d\n"
