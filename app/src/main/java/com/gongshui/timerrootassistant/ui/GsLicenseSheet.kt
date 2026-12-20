@@ -39,9 +39,13 @@ internal fun LicenseSheet() {
         GlasmioSectionTitle("组件")
         GlasmioGroupedList(Modifier.fillMaxWidth()) {
             GlasmioListRow(
-                title = "内核链核心",
-                subtitle = "Apache License 2.0",
+                title = "内核链核心与内核档案",
+                subtitle = "GNU GPL v3 或更高版本",
                 showTopSeparator = false,
+            )
+            GlasmioListRow(
+                title = "无线配对服务",
+                subtitle = "Apache License 2.0",
             )
             GlasmioListRow(
                 title = "Glasmio 界面组件",
@@ -56,5 +60,13 @@ internal fun LicenseSheet() {
                 subtitle = "SIL Open Font License 1.1",
             )
         }
+        Spacer(Modifier.height(18.dp))
+        Text(
+            text = "本应用打包了 GPL-3.0-or-later 的内核链代码与内核档案，" +
+                "因此整体以 GPL-3.0-or-later 许可分发。许可全文与上游的出处声明" +
+                "随包放在 licenses 目录里。",
+            style = IosTypography.caption1,
+            color = colors.secondaryContent,
+        )
     }
 }

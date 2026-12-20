@@ -95,7 +95,12 @@ bash scripts/prepare-adb-pairing.sh
 # 2) 取回 CVE-2026-98260 的全部载荷（md5 与清单不符会失败）
 python3 scripts/fetch_payloads.py
 
-# 3) 编译
+# 3) 核对内核链引擎与上游一致，并打上 GsRoot 自己的补丁
+python3 scripts/verify_engine_revision.py
+python3 scripts/patch_engine.py
+
+# 4) 编译
+
 gradle --no-daemon --parallel :adbpairing:externalNativeBuildDebug :app:assembleDebug
 ```
 
@@ -108,6 +113,12 @@ gradle --no-daemon --parallel :adbpairing:externalNativeBuildDebug :app:assemble
 
 CI 会额外复核：包名与版本号、应用名、`lib/arm64-v8a/libadb.so` 与 `libshizuku.so`
 存在且只有 arm64-v8a、关键类在 dex 内、两个载荷的 md5 与上表一致。
+
+> 内核链引擎放在 `third_party/lsprivilege/src/`，内容与上游
+> [LSPosed/LSPrivilege](https://github.com/LSPosed/LSPrivilege) 的某一个提交逐字节
+> 一致，提交号记在 `third_party/lsprivilege/UPSTREAM_REVISION`。GsRoot 自己需要的改动是独立的一份补丁
+> （`third_party/lsprivilege/patches/`），构建时打上；`scripts/verify_engine_revision.py` 会逐文件核对
+> 这份副本与上游那一次提交完全一致，打不上补丁时构建直接失败。
 
 > Shizuku 的嵌套 `api` 子模块在上游声明的是 SSH 地址。CI 与本地克隆都需要把
 > `git@github.com:` 重写为 HTTPS：
@@ -191,9 +202,15 @@ Shizuku 字样。
 
 ## 第三方
 
+- [LSPosed/LSPrivilege](https://github.com/LSPosed/LSPrivilege) — **GPL-3.0-or-later**，
+  内核链引擎与全部内置内核档案来自它。
 - [Glasmio](https://github.com/NEORUAA/Glasmio) — Apache-2.0，iOS 27 液态玻璃 Compose 框架。
   `ui/GsTopTabs.kt` 与 `ui/GsNavigationTabMotion.kt` 是该框架 0.1.6 顶栏实现的移植版：
   尾端的搜索动作与侧栏动作都留着，玻璃背板、原生透镜与拖拽手感保持原样。
 - [Shizuku](https://github.com/RikkaApps/Shizuku) — Apache-2.0，固定版本子模块。
 - [Playfair Display](https://fonts.google.com/specimen/Playfair+Display) — OFL-1.1，字标字体。
 - 上游 ADB pairing 客户端与 Shizuku starter 源码，Apache-2.0，随 `adbpairing/` 打包。
+
+> 许可：应用打包了 GPL-3.0-or-later 的内核链代码与内核档案，因此整体以
+> GPL-3.0-or-later 许可分发。许可全文与上游的出处声明随 APK 一起打包
+> （`app/src/main/assets/licenses/`）。
