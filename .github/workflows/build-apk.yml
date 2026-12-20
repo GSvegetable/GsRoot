@@ -230,6 +230,11 @@ jobs:
           # for byte: the app verifies the same md5 again on the device.
           python3 scripts/verify_apk_payloads.py app/build/outputs/apk/debug/app-debug.apk
 
+          # The exploit engine in the package has to be the one this build
+          # made: the chain is the whole point of the app.
+          unzip -p "$APK" assets/payload/kernel-core > "$tmp/kernel-core"
+          cmp "$tmp/kernel-core" third_party/lsprivilege/build/native/lsprivilege
+
           # Every kernel profile the catalogue names has to be inside the
           # package, byte for byte, and has to name the kernel it is filed
           # under: the app picks it by that name.

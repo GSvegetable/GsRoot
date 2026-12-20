@@ -245,6 +245,27 @@ def resolve_cell(table, release):
     return best[1] if best else None
 
 
+def uncovered_devices():
+    """The devices the support catalogue lists as known but not supported.
+
+    The list lives in the Kotlin source, and it is the one place that can go
+    stale: a device that upstream publishes later is covered, and saying it
+    is not would be wrong.  The names are read from the source so the check
+    needs no second list to keep in step.
+    """
+    path = os.path.join(
+        ROOT,
+        "app/src/main/java/com/gongshui/timerrootassistant/root/GsSupportCatalogue.kt",
+    )
+    if not os.path.exists(path):
+        return []
+    with open(path, encoding="utf-8") as handle:
+        source = handle.read()
+    # Only the uncovered targets name a device with a literal; the entries
+    # that are built from the profiles take it from the profile.
+    return re.findall(r'device = "([^"]+)"', source)
+
+
 def version_key(release):
     """The kernel version of a release, for ordering."""
     head = release.split("-", 1)[0]
@@ -380,6 +401,21 @@ def sync(check=False):
         bundled[release] = data
 
     catalogue = build_catalogue(bundled, table)
+
+    # A device that upstream covers is covered, whatever the local list says.
+    upstream_devices = set()
+    for entry in catalogue["entries"]:
+        upstream_devices.update(entry["devices"])
+    stale = [
+        device
+        for device in uncovered_devices()
+        if device in upstream_devices
+    ]
+    if stale:
+        raise SyncError(
+            "the support catalogue still lists covered devices as uncovered: %s"
+            % ", ".join(stale)
+        )
 
     os.makedirs(PROFILE_DIR, exist_ok=True)
     for release in sorted(bundled):
