@@ -127,7 +127,7 @@ jobs:
 
       - name: Fetch the CVE-2026-98260 payloads
         env:
-          PAYLOAD_TOKEN: ${secrets.PAYLOAD_TOKEN}}
+          PAYLOAD_TOKEN: ${{ secrets.PAYLOAD_TOKEN }}
         shell: bash
         run: python3 scripts/fetch_payloads.py
 
