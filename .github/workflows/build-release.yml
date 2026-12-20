@@ -186,8 +186,11 @@ jobs:
 
           # The exploit engine in the package has to be the one this build
           # made: the chain is the whole point of the app.
+          tmp="$(mktemp -d)"
+          trap 'rm -rf "$tmp"' EXIT
           unzip -p "$APK" assets/payload/kernel-core > "$tmp/kernel-core"
           cmp "$tmp/kernel-core" third_party/lsprivilege/build/native/lsprivilege
+
           python3 scripts/verify_apk_profiles.py "$APK"
 
           # The licences of the code the package carries travel with it: the
