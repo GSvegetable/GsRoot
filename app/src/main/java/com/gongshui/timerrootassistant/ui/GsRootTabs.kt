@@ -165,6 +165,37 @@ internal fun SettingsTab(
             }
 
             Spacer(Modifier.height(24.dp))
+            GlasmioSectionTitle("内核档案")
+            GlasmioGroupedList(Modifier.fillMaxWidth()) {
+                GlasmioListRow(
+                    title = "本机内核档案",
+                    detail = state.importedProfile.ifBlank { "未导入（使用内置档案）" },
+                    showTopSeparator = false,
+                )
+                GlasmioListRow(
+                    title = "导入内核档案",
+                    detail = "自己提取的 .bin",
+                    onClick = { actions.importProfile() },
+                    showDisclosure = true,
+                )
+                if (state.importedProfile.isNotEmpty()) {
+                    GlasmioListRow(
+                        title = "删除导入的档案",
+                        detail = state.importedProfile,
+                        onClick = { actions.removeProfile() },
+                        showDisclosure = true,
+                    )
+                }
+            }
+            Spacer(Modifier.height(10.dp))
+            Text(
+                text = "上游还没发布的内核，可以导入自己提取的档案：档案里写着自己那份内核，" +
+                    "App 只会把它用在同一款内核上。",
+                style = IosTypography.caption1,
+                color = colors.secondaryContent,
+            )
+
+            Spacer(Modifier.height(24.dp))
             GlasmioSectionTitle("联系开发者")
             GlasmioGroupedList(Modifier.fillMaxWidth()) {
                 GlasmioListRow(

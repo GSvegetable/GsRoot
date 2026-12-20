@@ -499,19 +499,36 @@ class RootController(private val context: Context) {
         // ro.product.model, so requiring the name would reject a device whose
         // offsets are literally in the package.
         val kernelProfile = GsGhostLockCatalogue.byKernel(kernel)
-        if (kernelProfile == null) {
-            fail("内核未内置", "当前内核 $kernel 没有内置 profile。已停止，未执行利用。")
+        // A profile the user brought is used when there is one.  It names the
+        // kernel it was taken from, so it carries the same guarantee a
+        // bundled one does, and it is the only way a kernel the upstream has
+        // not published yet can be rooted.
+        val imported = GsImportedProfile.forKernel(context, kernel)
+        val profileBytes: ByteArray
+        val profileSource: String
+        if (imported != null) {
+            profileBytes = imported.file.readBytes()
+            profileSource = "导入档案 ${imported.release}"
+        } else if (kernelProfile != null) {
+            profileBytes = context.assets.open(kernelProfile.asset).use { it.readBytes() }
+            profileSource = "内置档案 ${kernelProfile.release}"
+        } else {
+            fail(
+                "内核未内置",
+                "当前内核 $kernel 没有内置 profile。可以在「设置」页导入自己提取的内核档案。" +
+                    "已停止，未执行利用。",
+            )
             return
         }
 
-        setPhase(Phase.DEPLOY, "部署载荷", "推送内核链与 ${kernelProfile.release} 的内核档案。")
+        setPhase(Phase.DEPLOY, "部署载荷", "推送内核链与 $profileSource。")
         shell.run("rm -rf ${RootPayload.CHANNEL_DIR} ${RootPayload.REMOTE_DIR}/.lsprivilege_root.sh ${RootPayload.REMOTE_DIR}/kernel-core ${RootPayload.REMOTE_DIR}/profile.bin")
         pushAsset(shell, version.asset, "${RootPayload.REMOTE_DIR}/kernel-core", RootPayload.BINARY_MODE)
-        pushAsset(shell, kernelProfile.asset, "${RootPayload.REMOTE_DIR}/profile.bin", RootPayload.TEXT_MODE)
+        pushBytes(shell, profileBytes, "${RootPayload.REMOTE_DIR}/profile.bin", RootPayload.TEXT_MODE)
         pushAsset(shell, RootPayload.BOOTSTRAP_ASSET, "${RootPayload.REMOTE_DIR}/gsroot_bootstrap.sh", RootPayload.TEXT_MODE)
         appendReport("[部署]")
         appendReport("内核链：${version.asset}")
-        appendReport("profile：${kernelProfile.asset}")
+        appendReport("profile：$profileSource")
         appendReport("")
 
         setPhase(Phase.EXPLOIT, "正在执行利用链", "内核链运行中。成功后由 bootstrap 建立 root 通道。")
@@ -667,7 +684,18 @@ class RootController(private val context: Context) {
     }
 
     private fun pushAsset(shell: RemoteShell, asset: String, remote: String, mode: String) {
-        val (payload, packed) = packedBytes(shell, asset)
+        val bytes = context.assets.open(asset).use { it.readBytes() }
+        pushBytes(shell, bytes, remote, mode)
+    }
+
+    /**
+     * Writes bytes to the device.
+     *
+     * An asset comes out of the package; a kernel profile the user brought
+     * comes out of the app's own directory.  Both travel the same way.
+     */
+    private fun pushBytes(shell: RemoteShell, bytes: ByteArray, remote: String, mode: String) {
+        val (payload, packed) = packedBytes(shell, bytes)
         val encoded = Base64.getEncoder().encodeToString(payload)
         val b64 = "$remote.b64"
         shell.run("rm -f $b64 $b64.gz")
@@ -719,8 +747,7 @@ class RootController(private val context: Context) {
      * The compress happens in the app: the device is the one that has to read
      * the bytes, and the base64 text is what it reads them as.
      */
-    private fun packedBytes(shell: RemoteShell, asset: String): Pair<ByteArray, Boolean> {
-        val bytes = context.assets.open(asset).use { it.readBytes() }
+    private fun packedBytes(shell: RemoteShell, bytes: ByteArray): Pair<ByteArray, Boolean> {
         val tool = findUnzip(shell) ?: return bytes to false
         val out = ByteArrayOutputStream()
         GZIPOutputStream(out).use { it.write(bytes) }

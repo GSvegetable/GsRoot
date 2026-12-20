@@ -41,6 +41,7 @@ GsRoot 是一个只用手机就能拿到临时 Root 的 Android 应用：把**�
 | `scripts/kernel_profile_bin.py` | 内核档案二进制格式的读取器，与上游的 C++ 解析器一一对应 |
 | `scripts/kernel_profiles.json` | 同步脚本写下的机型表快照，便于比对与复核 |
 | `scripts/verify_apk_profiles.py` | 复核 APK 里每一份内核档案：字节一致、且写着自己那份内核 |
+| `root/GsImportedProfile.kt` | 用户自己导入的内核档案：只认档案里写着的那款内核 |
 | `design/prototype.html` | 早先的界面探索（单文件，双击打开）；当前界面已按 Apple 的做法重做 |
 | `.github/workflows/build-apk.yml` | CI：编译 debug APK 并复核载荷 md5 与内核档案 |
 | `.github/workflows/build-release.yml` | 发布构建：R8 收缩、资源压缩与密钥签名 |
@@ -100,10 +101,10 @@ gradle --no-daemon --parallel :adbpairing:externalNativeBuildDebug :app:assemble
 
 产物：`app/build/outputs/apk/debug/app-debug.apk`。
 
-> debug APK 约 130 MB：里面打包了完整的 Shizuku 服务端、内置 ADB 客户端、Compose 与
-> Glasmio，加上整条 CVE-2026-98260 的载荷目录（约 47 MB），而且 debug 构建不做 R8 与
-> 资源压缩。未使用的 SF Symbol 字体资产（75 MB）已在打包阶段剔除。发布版走 R8 + 资源
-> 压缩后体积会低一个数量级。
+> debug APK 约 100 MB，其中约 78% 是未经收缩的 dex（21 个 dex 文件）：debug 构建
+> 不做 R8，也不合并 dex。真正占地方的并不是载荷——整条 CVE-2026-98260 的载荷目录与
+> 87 份内核档案压在一起只有约 15 MB。未使用的 SF Symbol 字体资产（75 MB）已在打包
+> 阶段剔除。发布构建走 R8 + 资源压缩 + dex 合并，体积小一个数量级。
 
 CI 会额外复核：包名与版本号、应用名、`lib/arm64-v8a/libadb.so` 与 `libshizuku.so`
 存在且只有 arm64-v8a、关键类在 dex 内、两个载荷的 md5 与上表一致。
@@ -165,7 +166,8 @@ Shizuku 字样。
 ## 应用内流程
 
 1. **身份门禁**：读取 `uname -r`、`ro.product.model`、`ro.product.device`、构建指纹、
-   `id -u`；机型或内核不匹配立即停止。
+   `id -u`；机型或内核不匹配立即停止。内核链以 `uname -r` 精确匹配一份内置档案，
+   用户自己导入的档案优先于内置的那一份。
 2. **载荷部署**：把当前选中的那个版本（连同它需要的 kernel profile）与引导脚本推到
    `/data/local/tmp`，分块 base64 传输（按 76 字节折行，pty 行规程上限），设备端再校验 md5。
 3. **profile 自检**：只读探针与自检（自有链是 `target` / `selfcheck`，上游实现是 `build`）。
@@ -180,9 +182,12 @@ Shizuku 字样。
 - 利用链会把 SELinux 切到 permissive 并停用 vivo 的反 root 探针，两者都要重启才恢复。
 - 利用失败且内核仍持有失效 timer 节点时必须重启设备；应用会提示，不要连续重复执行。
 - 无线调试端口在设备重启后会变化，需要重新读取并重新配对。
-- debug APK 仍然很大：里面打包了整条 CVE-2026-98260 的载荷目录（约 47 MB），
-  而且 debug 构建不做 R8 与资源压缩。发布构建走 R8 与资源压缩，体积小一个数量级；
-  签名密钥由构建的 secrets 提供（`GSROOT_KEYSTORE` 等），没有密钥时产出未签名包。
+- debug APK 约 100 MB：里面绝大部分是未经收缩的 dex，debug 构建不做 R8，也不
+  合并 dex。发布构建走 R8 与资源压缩，体积小一个数量级；签名密钥由构建的 secrets
+  提供（`GSROOT_KEYSTORE` 等），没有密钥时产出未签名包。
+- 内核档案只能覆盖上游已经发布的内核。要覆盖一款上游还没出的机器，需要自己提取
+  偏移，然后在「设置」页导入那份档案：档案里写着自己那份内核，App 只会把它用在
+  同一款内核上。
 
 ## 第三方
 

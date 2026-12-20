@@ -37,6 +37,7 @@ import com.gongshui.timerrootassistant.adb.PreferenceAdbKeyStore
 import com.gongshui.timerrootassistant.root.GsDeviceCatalogue
 import com.gongshui.timerrootassistant.root.GsDeviceChoices
 import com.gongshui.timerrootassistant.root.GsGhostLockCatalogue
+import com.gongshui.timerrootassistant.root.GsImportedProfile
 import com.gongshui.timerrootassistant.root.GsDeviceProfile
 import com.gongshui.timerrootassistant.root.GsSupportCatalogue
 import com.gongshui.timerrootassistant.root.GsSupportEntry
@@ -53,6 +54,7 @@ import com.gongshui.timerrootassistant.ui.GsSheet
 import com.gongshui.timerrootassistant.ui.GsTab
 import com.gongshui.timerrootassistant.ui.SetupStep
 import rikka.shizuku.Shizuku
+import java.io.ByteArrayOutputStream
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -102,6 +104,10 @@ class MainActivity : ComponentActivity(), GsRootActions {
     private var deviceFacts by mutableStateOf<List<Pair<String, String>>>(emptyList())
     /** The profile the current device matched, if any. */
     private var deviceProfile by mutableStateOf<GsDeviceProfile?>(null)
+    /** The kernel release of the profile the user imported, when there is one. */
+    private var importedProfileReleaseCache: String? = null
+    /** Whether the imported profile has been looked for already. */
+    private var importedProfileKnown = false
     /** The device picked by hand, or null for automatic matching. */
     private var selectedDeviceId by mutableStateOf<String?>(null)
     /** The support catalogue entry for this device, if it is known. */
@@ -142,6 +148,18 @@ class MainActivity : ComponentActivity(), GsRootActions {
         ActivityResultContracts.RequestPermission(),
     ) {
         refreshDeviceDetails()
+    }
+
+    /**
+     * The file the user picked for a kernel profile.
+     *
+     * The picker is the system one, so the app never asks for a storage
+     * permission: the user hands over exactly one file, and only that file.
+     */
+    private val profilePicker = registerForActivityResult(
+        ActivityResultContracts.OpenDocument(),
+    ) { uri ->
+        if (uri != null) onProfilePicked(uri)
     }
 
     /**
@@ -286,6 +304,7 @@ class MainActivity : ComponentActivity(), GsRootActions {
         deviceModel = Build.MODEL,
         deviceKernel = System.getProperty("os.version").orEmpty(),
         supportSummary = GsSupportCatalogue.summary(),
+        importedProfile = importedProfileRelease().orEmpty(),
         currentSupport = currentSupportLabel(),
         selectedDeviceId = selectedDeviceId,
         deviceAuto = selectedDeviceId == null,
@@ -557,6 +576,17 @@ class MainActivity : ComponentActivity(), GsRootActions {
 
     override fun openDevicePicker() {
         sheet = GsSheet.DevicePick
+    }
+
+    override fun importProfile() {
+        profilePicker.launch(arrayOf("*/*"))
+    }
+
+    override fun removeProfile() {
+        val release = importedProfileRelease() ?: return
+        GsImportedProfile.remove(this, release)
+        importedProfileKnown = false
+        showToast("已删除导入的档案")
     }
 
     override fun openLicenses() {
@@ -1039,8 +1069,64 @@ class MainActivity : ComponentActivity(), GsRootActions {
             "不可用"
         }
 
+    /**
+     * Takes the profile the user picked and keeps it.
+     *
+     * The file is read here, checked, and only then kept: a file that is not
+     * a profile of this chain is refused, so the app never keeps something it
+     * cannot use, and never hands the chain offsets it did not check.
+     */
+    private fun onProfilePicked(uri: Uri) {
+        val bytes = readProfileBytes(uri)
+        if (bytes == null) {
+            showToast("读取失败")
+            return
+        }
+        val stored = GsImportedProfile.store(this, bytes)
+        if (stored == null) {
+            showToast("这不是本链可用的内核档案")
+            return
+        }
+        importedProfileKnown = false
+        showToast("已导入 " + stored.release)
+    }
+
+    /** Reads the picked file, up to the size a profile can be. */
+    private fun readProfileBytes(uri: Uri): ByteArray? = try {
+        contentResolver.openInputStream(uri)?.use { stream ->
+            val out = ByteArrayOutputStream()
+            val chunk = ByteArray(8192)
+            while (out.size() <= MAX_PROFILE_BYTES) {
+                val read = stream.read(chunk)
+                if (read <= 0) break
+                out.write(chunk, 0, read)
+            }
+            out.toByteArray()
+        }
+    } catch (t: Throwable) {
+        null
+    }
+
+    /**
+     * The profile the user brought for this device's kernel, when there is one.
+     *
+     * The answer is kept: the interface asks for it on every frame, and the
+     * file behind it only changes when the user imports or removes one.
+     */
+    private fun importedProfileRelease(): String? {
+        if (!importedProfileKnown) {
+            importedProfileReleaseCache = GsImportedProfile
+                .forKernel(this, System.getProperty("os.version").orEmpty())
+                ?.release
+            importedProfileKnown = true
+        }
+        return importedProfileReleaseCache
+    }
+
     companion object {
         private const val PREFS_NAME = "gsroot_preferences"
+        /** How large a picked profile may be before it is refused. */
+        private const val MAX_PROFILE_BYTES = 1024 * 1024
         /** How much of the event history a window carries. */
         private const val MAX_EVENT_LOG_CHARS = 24_000
         private const val STATE_EVENT_LOG = "event_log"
