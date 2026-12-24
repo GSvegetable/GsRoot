@@ -95,6 +95,12 @@ object GsDeviceCatalogue {
      * marketing names in `ro.product.model`.  A kernel without a bundled
      * profile still returns null, so the fallback never widens the set of
      * kernels the app will run.
+     *
+     * [imported] says the user brought a profile for this exact kernel.  That
+     * profile carries the same header a bundled one does and the flow checks
+     * it again against `uname -r` before it runs, so the kernel chain is
+     * usable for a build the package does not ship.  Without the flag the
+     * answer stays null, exactly as before.
      */
     fun match(
         model: String,
@@ -102,7 +108,8 @@ object GsDeviceCatalogue {
         product: String,
         fingerprint: String,
         kernel: String,
+        imported: Boolean = false,
     ): GsDeviceProfile? = profiles.firstOrNull {
         it.matches(model, device, product, fingerprint, kernel)
-    } ?: ghostLock.takeIf { GsGhostLockCatalogue.byKernel(kernel) != null }
+    } ?: ghostLock.takeIf { imported || GsGhostLockCatalogue.byKernel(kernel) != null }
 }

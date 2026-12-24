@@ -81,6 +81,10 @@ class RootController(private val context: Context) {
     /** The stage the flow reached; read by [fail] to say where it stopped. */
     @Volatile
     private var stage = "准备"
+
+    /** When the current stage began, for the timeline in the report. */
+    @Volatile
+    private var stageStartedAt = 0L
     private var deploySession: AdbShellSession? = null
     private var deployShell: RemoteShell? = null
     private var exploitSession: AdbShellSession? = null
@@ -113,6 +117,7 @@ class RootController(private val context: Context) {
         report = ""
         bootstrapSent = false
         stage = "准备"
+        stageStartedAt = 0L
     }
 
     /** Remembers the wireless debugging port so the flow survives a restart. */
@@ -142,6 +147,7 @@ class RootController(private val context: Context) {
         // root child; without the wake lock and the foreground service the
         // system would freeze the process and the wait would never finish.
         runGuard.begin("正在获取 Root", "执行利用链期间保持唤醒；结束或失败后自动停止。")
+        stageStartedAt = System.currentTimeMillis()
         val accepted = executeTask {
             try {
                 runFlow(port, profile, version)
@@ -837,10 +843,13 @@ class RootController(private val context: Context) {
     }
 
     private fun setPhase(phase: Phase, title: String, detail: String) {
+        val now = System.currentTimeMillis()
+        val spent = if (stageStartedAt == 0L) 0L else (now - stageStartedAt) / 1000
+        stageStartedAt = now
         stage = title
         // One line per stage, stamped, so a shared report reads as a timeline:
-        // the reader sees where the run was and how long each stage took.
-        appendReport("[阶段] ${clock()} $title")
+        // the reader sees where the run was and how long the stage before it took.
+        appendReport("[阶段] ${clock()} $title · 上一阶段 ${spent}s")
         runGuard.update(title, detail)
         post {
             this.phase = phase

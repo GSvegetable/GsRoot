@@ -328,6 +328,19 @@ object GsSupportCatalogue {
             val kernelHit = entry.kernels.any { kernelMatches(it, kernel) }
             idHit && buildHit && kernelHit
         }
-        return hits.maxByOrNull { it.device.length }
+        val hit = hits.maxByOrNull { it.device.length }
+        if (hit != null) return hit
+        // A kernel the package can drive is supported even when the vendor
+        // puts a code in ro.product.model that no row names: the kernel is
+        // the unit of support, and the kernel chain picks its offsets by
+        // uname -r alone.  Only bundled kernel-chain rows take this path; the
+        // in-house chain still needs its model.
+        return entries
+            .filter { entry ->
+                entry.bundled &&
+                    entry.family == "内核链" &&
+                    entry.kernels.any { kernelMatches(it, kernel) }
+            }
+            .maxByOrNull { it.device.length }
     }
 }

@@ -142,4 +142,63 @@ class CatalogueTest {
             assertEquals("payload/profiles/${profile.release}.bin", profile.asset)
         }
     }
+
+    @Test
+    fun supportCatalogueFallsBackToTheKernelWhenTheModelIsACode() {
+        // Vendors put codes in ro.product.model; a bundled kernel is still a
+        // supported kernel even when no row's name is contained in that code.
+        val release = GsGhostLockCatalogue.profiles.first().release
+        val entry = GsSupportCatalogue.match(
+            model = "V9999X",
+            device = "unknown",
+            fingerprint = "unknown",
+            buildId = "BP2A.250605.031",
+            kernel = release,
+        )
+        assertEquals(GsSupportLevel.Community, entry?.level)
+        assertEquals("内核链", entry?.family)
+    }
+
+    @Test
+    fun supportCatalogueKernelFallbackDoesNotAnswerForAnUnknownKernel() {
+        assertNull(
+            GsSupportCatalogue.match(
+                model = "V9999X",
+                device = "unknown",
+                fingerprint = "unknown",
+                buildId = "BP2A.250605.031",
+                kernel = "6.6.89-android15-8-000000000000-ab00000000-4k",
+            )
+        )
+    }
+
+    @Test
+    fun deviceCatalogueAcceptsAnImportedProfileForAnUnknownKernel() {
+        val kernel = "6.6.89-android15-8-000000000000-ab00000000-4k"
+        assertNull(GsDeviceCatalogue.match("V9999X", "unknown", "unknown", "unknown", kernel))
+        assertEquals(
+            GsDeviceCatalogue.ghostLock.id,
+            GsDeviceCatalogue.match(
+                model = "V9999X",
+                device = "unknown",
+                product = "unknown",
+                fingerprint = "unknown",
+                kernel = kernel,
+                imported = true,
+            )?.id,
+        )
+    }
+
+    @Test
+    fun payloadCatalogueIdsAreUniqueAndTheDefaultIsVerified() {
+        val ids = GsPayloadCatalogue.versions.map { it.id }
+        assertEquals(ids.size, ids.toSet().size)
+        assertEquals(GsPayloadCatalogue.VERIFIED_ID, GsPayloadCatalogue.default.id)
+        assertEquals(GsPayloadStatus.Verified, GsPayloadCatalogue.default.status)
+        assertEquals(GsPayloadCatalogue.default, GsPayloadCatalogue.byId(-1))
+        GsPayloadCatalogue.versions.forEach { version ->
+            assertEquals("md5 of ${version.label}", 32, version.md5.length)
+            assertEquals("asset of ${version.label}", "payload/timer_vivo${version.id}", version.asset)
+        }
+    }
 }

@@ -326,6 +326,7 @@ class MainActivity : ComponentActivity(), GsRootActions {
         supportEntry?.let { "${it.level.label} · ${it.family}" }
             ?: GsGhostLockCatalogue.byKernel(System.getProperty("os.version").orEmpty())
                 ?.let { "已内置 · 内核链 · ${it.devices.joinToString(" / ")}" }
+            ?: importedProfileRelease()?.let { "已导入 · 内核链 · $it" }
             ?: "未收录"
 
     /**
@@ -341,6 +342,9 @@ class MainActivity : ComponentActivity(), GsRootActions {
                 product = Build.PRODUCT,
                 fingerprint = Build.FINGERPRINT,
                 kernel = System.getProperty("os.version").orEmpty(),
+                // A profile the user brought for this kernel arms the kernel
+                // chain even when the package does not ship that build.
+                imported = importedProfileRelease() != null,
             )
 
     /**
@@ -586,6 +590,9 @@ class MainActivity : ComponentActivity(), GsRootActions {
         val release = importedProfileRelease() ?: return
         GsImportedProfile.remove(this, release)
         importedProfileKnown = false
+        // The armed profile may have been the imported one; re-resolve so the
+        // flow cannot start on a profile that is gone.
+        applySelectedDevice()
         showToast("已删除导入的档案")
     }
 
@@ -1088,6 +1095,9 @@ class MainActivity : ComponentActivity(), GsRootActions {
             return
         }
         importedProfileKnown = false
+        // The imported profile may be the one this device needs: re-resolve
+        // the armed profile now instead of on the next launch.
+        applySelectedDevice()
         showToast("已导入 " + stored.release)
     }
 
