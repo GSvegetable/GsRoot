@@ -41,6 +41,21 @@ object GsGhostLockCatalogue {
     fun byKernel(kernel: String): KernelProfile? =
         profiles.firstOrNull { it.release == kernel.trim() }
 
+    /**
+     * The bundled profiles on the same kernel line (the part before
+     * `-android`) as [kernel].
+     *
+     * A family number is not a build: these rows are hints for the report and
+     * never let the flow run.  They tell the user which exact `uname -r`
+     * strings the package already knows when nothing matches.
+     */
+    fun sameFamily(kernel: String): List<KernelProfile> {
+        val trimmed = kernel.trim()
+        val family = trimmed.substringBefore("-android")
+        if (family.isBlank() || family == trimmed) return emptyList()
+        return profiles.filter { it.release.substringBefore("-android") == family }
+    }
+
     /** Every release string the APK can drive. */
     val releases: List<String> get() = profiles.map { it.release }
 

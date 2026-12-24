@@ -1,6 +1,8 @@
 package com.gongshui.timerrootassistant.root
 
 import android.content.Context
+import android.content.pm.PackageManager
+import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import androidx.compose.runtime.getValue
@@ -72,6 +74,13 @@ class RootController(private val context: Context) {
 
     private val main = Handler(Looper.getMainLooper())
     private val executor: ExecutorService = Executors.newSingleThreadExecutor()
+
+    /** Keeps the device awake and the app in the foreground for one run. */
+    private val runGuard = GsRunGuard(context)
+
+    /** The stage the flow reached; read by [fail] to say where it stopped. */
+    @Volatile
+    private var stage = "准备"
     private var deploySession: AdbShellSession? = null
     private var deployShell: RemoteShell? = null
     private var exploitSession: AdbShellSession? = null
@@ -103,6 +112,7 @@ class RootController(private val context: Context) {
         reportBuilder.setLength(0)
         report = ""
         bootstrapSent = false
+        stage = "准备"
     }
 
     /** Remembers the wireless debugging port so the flow survives a restart. */
@@ -128,6 +138,10 @@ class RootController(private val context: Context) {
         activeVersion = version
         cancelled.set(false)
         sessionAlive.set(false)
+        // The screen may go off during the up-to-four-minute wait for the
+        // root child; without the wake lock and the foreground service the
+        // system would freeze the process and the wait would never finish.
+        runGuard.begin("正在获取 Root", "执行利用链期间保持唤醒；结束或失败后自动停止。")
         val accepted = executeTask {
             try {
                 runFlow(port, profile, version)
@@ -144,6 +158,7 @@ class RootController(private val context: Context) {
         if (!accepted) {
             // The controller was closed between the check and the hand-off.
             busy = false
+            runGuard.end()
         }
     }
 
@@ -189,6 +204,7 @@ class RootController(private val context: Context) {
         // waiting for the chain has to notice the stop at once, and it waits
         // on the same single thread this teardown is queued behind.
         cancelled.set(true)
+        runGuard.end()
         executeTask {
             try {
                 exploitShell?.send("exit\n")
@@ -292,7 +308,7 @@ class RootController(private val context: Context) {
             runGhostLockFlow(port, profile)
             return
         }
-        appendReport("GsRoot Root 流程")
+        appendReport("GsRoot Root 流程 · ${gsVersionName()}")
         appendReport("时间：${java.text.SimpleDateFormat("yyyy-MM-dd HH:mm:ss Z", java.util.Locale.US).format(java.util.Date())}")
         if (profile == null) {
             fail("不受支持", "当前设备未匹配任何设备档案。已停止，未执行任何特权操作。")
@@ -393,8 +409,13 @@ class RootController(private val context: Context) {
             GsPayloadMode.KernelProfile -> target.output.isNotBlank()
         }
         if (target.exitCode != 0 || !handshakeOk || selfcheckFailed) {
+            appendReport(
+                "[自检] target exit=${target.exitCode} · 握手=${if (handshakeOk) "通过" else "未通过"} · " +
+                    "selfcheck exit=${selfcheck.exitCode}"
+            )
             fail(
-                "内核 Profile 自检未通过。未执行利用。将诊断报告发送开发者。"
+                "Profile 自检未通过",
+                "内核 Profile 自检未通过，未执行利用。可把诊断报告分享给开发者（报告带内核串与自检输出）。",
             )
             return
         }
@@ -451,6 +472,7 @@ class RootController(private val context: Context) {
                 "利用链运行中。成功后得到 uid 0 交互式 Shell。"
             }
             busy = false
+            runGuard.end()
         }
     }
 
@@ -466,7 +488,7 @@ class RootController(private val context: Context) {
      */
     private fun runGhostLockFlow(port: Int, profile: GsDeviceProfile) {
         val version = GsGhostLockCatalogue.version
-        appendReport("GsRoot · 内核链")
+        appendReport("GsRoot · 内核链 · ${gsVersionName()}")
         appendReport("时间：${java.text.SimpleDateFormat("yyyy-MM-dd HH:mm:ss Z", java.util.Locale.US).format(java.util.Date())}")
         appendReport("设备档案：${profile.name}")
         appendReport("载荷：${version.asset}")
@@ -513,9 +535,23 @@ class RootController(private val context: Context) {
             profileBytes = context.assets.open(kernelProfile.asset).use { it.readBytes() }
             profileSource = "内置档案 ${kernelProfile.release}"
         } else {
+            // The exact build is the gate.  When it misses, say what the
+            // package does carry on that kernel line: a family number is not a
+            // build, and the user needs to send the exact uname -r or import
+            // a profile of their own.
+            val family = kernel.substringBefore("-android").ifBlank { kernel }
+            val near = GsGhostLockCatalogue.sameFamily(kernel)
+            val hint = if (near.isEmpty()) {
+                "同内核家族（$family）没有内置档案。"
+            } else {
+                "同家族 $family 有 ${near.size} 个档案，但都要求精确的 uname -r：" +
+                    near.joinToString("、") { it.release } + "。"
+            }
+            appendReport("[内核] 未命中：$kernel")
+            appendReport("[内核] $hint")
             fail(
                 "内核未内置",
-                "当前内核 $kernel 没有内置 profile。可以在「设置」页导入自己提取的内核档案。" +
+                "当前内核 $kernel 没有内置 profile。$hint 可以在「设置」页导入自己提取的内核档案。" +
                     "已停止，未执行利用。",
             )
             return
@@ -605,6 +641,7 @@ class RootController(private val context: Context) {
             phaseTitle = "已获得 Root"
             phaseDetail = "root 通道已建立，可在终端执行 root 命令。内存态，重启即失效。"
             busy = false
+            runGuard.end()
         }
     }
 
@@ -800,6 +837,11 @@ class RootController(private val context: Context) {
     }
 
     private fun setPhase(phase: Phase, title: String, detail: String) {
+        stage = title
+        // One line per stage, stamped, so a shared report reads as a timeline:
+        // the reader sees where the run was and how long each stage took.
+        appendReport("[阶段] ${clock()} $title")
+        runGuard.update(title, detail)
         post {
             this.phase = phase
             phaseTitle = title
@@ -819,6 +861,7 @@ class RootController(private val context: Context) {
         closed = true
         cancelled.set(true)
         sessionAlive.set(false)
+        runGuard.end()
         runCatching { exploitSession?.close() }
         runCatching { deploySession?.close() }
         exploitSession = null
@@ -831,7 +874,9 @@ class RootController(private val context: Context) {
     private fun fail(message: String) = fail("未完成", message)
 
     private fun fail(title: String, message: String) {
+        runGuard.end()
         appendReport("[结果]")
+        appendReport("阶段：$stage")
         appendReport("失败：$message")
         // The interface is told at once.  The log of the device is fetched
         // afterwards, on its own, because a half-open channel can hold that
@@ -890,6 +935,7 @@ class RootController(private val context: Context) {
             phase = Phase.ROOTED
             phaseTitle = "已获得 Root"
             phaseDetail = "root shell 已建立，可以直接执行 root 命令。root 是内存态的，重启即失效。"
+            runGuard.end()
             appendReport("[结果]")
             appendReport("已取得 uid 0 shell。")
             // The GhostLock root script starts the channel itself, before the
@@ -927,6 +973,22 @@ class RootController(private val context: Context) {
         val text = reportBuilder.toString()
         post { report = text }
     }
+
+    /** The version of the package, read from the manifest like the page does. */
+    private fun gsVersionName(): String = runCatching {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            context.packageManager.getPackageInfo(
+                context.packageName,
+                PackageManager.PackageInfoFlags.of(0L),
+            ).versionName
+        } else {
+            @Suppress("DEPRECATION")
+            context.packageManager.getPackageInfo(context.packageName, 0).versionName
+        }
+    }.getOrNull().orEmpty().ifBlank { "未知" }
+
+    private fun clock(): String =
+        java.text.SimpleDateFormat("HH:mm:ss", java.util.Locale.US).format(java.util.Date())
 
     /** Hands a piece of work to the main thread, unless the window is gone. */
     private fun post(block: () -> Unit) {

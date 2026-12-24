@@ -16,8 +16,8 @@ android {
         applicationId = "com.gongshui.timerrootassistant"
         minSdk = 31
         targetSdk = 35
-        versionCode = 30
-        versionName = "0.9.0"
+        versionCode = 31
+        versionName = "0.9.1"
         ndk { abiFilters += "arm64-v8a" }
     }
     signingConfigs {
@@ -128,4 +128,8 @@ dependencies {
     implementation(project(":provider"))
     implementation(project(":server"))
     implementation(project(":adbpairing"))
+
+    // JVM unit tests for the pure catalogue / shell logic.  They run without a
+    // device: gradle :app:testDebugUnitTest.
+    testImplementation("junit:junit:4.13.2")
 }

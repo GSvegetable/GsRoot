@@ -121,6 +121,12 @@ bash scripts/make_release_keystore.sh
 > 87 份内核档案压在一起只有约 15 MB。未使用的 SF Symbol 字体资产（75 MB）已在打包
 > 阶段剔除。发布构建走 R8 + 资源压缩 + dex 合并，约 23 MB。
 
+单元测试（纯 JVM，不需要设备）覆盖目录匹配与 UTF-8 流解码：
+
+```sh
+gradle --no-daemon :app:testDebugUnitTest
+```
+
 CI 会额外复核：包名与版本号、应用名、`lib/arm64-v8a/libadb.so` 与 `libshizuku.so`
 存在且只有 arm64-v8a、关键类在 dex 内、两个载荷的 md5 与上表一致。
 
